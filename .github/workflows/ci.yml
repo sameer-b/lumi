@@ -1,0 +1,72 @@
+name: Checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: Python ${{ matrix.python }} / ${{ matrix.profile }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - python: '3.9'
+            profile: core
+            extras: test
+          - python: '3.11'
+            profile: desktop
+            extras: gui,sensors,test
+          - python: '3.14'
+            profile: desktop
+            extras: gui,sensors,test
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - name: Install system test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg libegl1 libopengl0
+      - name: Check installer syntax
+        run: bash -n install.sh uninstall.sh
+      - name: Build source archive and wheel
+        run: |
+          python -m pip install build
+          python -m build
+      - name: Install wheel with selected features
+        run: |
+          python -m pip install "$(find "$PWD/dist" -name '*.whl')[${{ matrix.extras }}]"
+          python -m pip check
+      - name: Verify desktop dependencies are present
+        if: matrix.profile == 'desktop'
+        run: python -c 'from PySide6 import QtWidgets; import psutil'
+      - name: Test installed package using source-archive tests
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir lumi-sdist
+          tar -xzf "$GITHUB_WORKSPACE"/dist/*.tar.gz -C lumi-sdist --strip-components=1
+          python -m pytest -q lumi-sdist/tests
+          lumi --help
+          lumi doctor --no-device --json
+          python lumi-sdist/src/lumi/diagnostics.py --system-only
+      - name: Verify desktop diagnostics
+        if: matrix.profile == 'desktop'
+        working-directory: ${{ runner.temp }}
+        run: lumi doctor --desktop --no-device

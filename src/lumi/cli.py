@@ -391,6 +391,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--reset", action="store_true", help="Reset screen on connect")
     sub = p.add_subparsers(dest="cmd", required=True)
 
+    doctor = sub.add_parser("doctor", help="Check installation and permissions without opening the panel")
+    doctor.add_argument("--json", action="store_true", help="Print a shareable JSON report")
+    doctor.add_argument("--desktop", action="store_true", help="Require GUI and sensor dependencies")
+    doctor.add_argument("--no-device", action="store_true", help="Skip serial device enumeration")
+    doctor.set_defaults(func=cmd_doctor)
+
     sub.add_parser("info", help="Show detected device info").set_defaults(func=cmd_info)
     sub.add_parser("on", help="Turn screen on").set_defaults(func=cmd_on)
     sub.add_parser("off", help="Turn screen off").set_defaults(func=cmd_off)
@@ -476,6 +482,11 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def cmd_doctor(args):
+    from lumi.diagnostics import collect_checks, report
+    return report(collect_checks(desktop=args.desktop, include_devices=not args.no_device), args.json)
+
+
 def cmd_gui(args):
     """Launch the PySide6 GUI."""
     try:
@@ -490,13 +501,13 @@ def cmd_gui(args):
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        args.func(args)
+        result = args.func(args)
     except DeviceError as e:
         logger.error(str(e))
         return 2
     except KeyboardInterrupt:
         return 130
-    return 0
+    return result if isinstance(result, int) else 0
 
 
 if __name__ == "__main__":

@@ -2,6 +2,13 @@
 
 **Lumi is the open-source replacement for ID-COOLING's LCD software on Linux.**
 
+This community fork builds on [Waldo Kilian's Lumi](https://github.com/waldokilian2/lumi).
+Work here prioritizes dependable installation, connection recovery, and shared,
+customizable display faces. See the [roadmap](docs/ROADMAP.md),
+[contribution guide](CONTRIBUTING.md), and [compatibility evidence](docs/COMPATIBILITY.md).
+The face gallery and portable face bundles are planned; current releases use
+the layouts described below.
+
 ID-COOLING's official customization software is **Windows-only** — Lumi brings
 full control of the round display to Linux. Show images, GIFs, and videos on
 your AIO cooler's screen, position them in a live round preview (drag / zoom /
@@ -49,6 +56,11 @@ Lumi wakes it and it re-enumerates as `1d6b:0121`. All of this is automatic.
 
 ## Install (Linux)
 
+Install Python 3.9 or newer with venv support and your distribution's **ffmpeg**
+package (including **ffprobe** and the **libx264** encoder). The installer checks
+these prerequisites before changing an existing installation. Desktop dependency
+availability also depends on the Python version; see [compatibility](docs/COMPATIBILITY.md).
+
 Clone or download this folder **anywhere**, then:
 
 ```bash
@@ -68,6 +80,7 @@ Then `lumi` works in any shell (fish / bash / zsh) with no activation.
 
 ```bash
 lumi gui                  # the desktop app (main interface)
+lumi doctor               # read-only dependency, permission, and service checks
 lumi info                 # detect the panel + show sub-rev / ROM
 lumi brightness 60        # 60 % backlight
 lumi video clip.mp4       # transcode → upload → loop
@@ -153,7 +166,8 @@ Available channels depend on the hardware and installed drivers.
 
 Settings live in `~/.config/lumi/overlay.json` under `stats`, keyed by
 `cpu.freq`, `cpu.temp`, and `gpu.temp`. Each stores `enabled`, `source`, `x`,
-`y`, `size`, `color`, `background_color`, and `background_opacity` (percent);
+`y`, `size`, `color`, `background_color`, and `background_opacity` (percent).
+CPU frequency also stores `unit` (`MHz` or `GHz`);
 the selected layout is `"layout": "sensors"`.
 
 Live readings require Lumi to keep running. When the GUI closes, an enabled
@@ -242,6 +256,13 @@ The device runs Linux and stores media in its onboard flash:
   opcode to actually free space — see `lumi rm --help`.
 
 ## Troubleshooting
+
+Start with `lumi doctor --desktop`. This does not open, wake, or reset the panel.
+Use `lumi doctor --json` for a report you can attach to a bug; review device paths
+and logs before sharing. Blocking errors return exit code 1; optional dependencies,
+absent hardware, and an inactive daemon produce warnings. `--desktop` requires
+the GUI and sensor dependencies. Diagnostics do not prove that a face appeared
+on the screen or that USB reset permissions are available.
 
 - **"could not open port / No such file"** — the panel is asleep or mid-wake.
   Retry; Lumi wakes it automatically and retries several times.

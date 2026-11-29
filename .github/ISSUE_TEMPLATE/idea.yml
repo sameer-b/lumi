@@ -1,0 +1,15 @@
+name: Feature or face idea
+description: Suggest a face, customization, usability improvement, or supported device.
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do?
+      description: Describe the user need and an example of the result. Sketches and screenshots are welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Existing options and compatibility
+      description: Can current layouts do part of this? Include panel dimensions and firmware if relevant.

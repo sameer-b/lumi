@@ -1,3 +1,5 @@
 include 99-lumi.rules lumi.service install.sh uninstall.sh
 include ui_preview.png docs/sensor-overlays.png
+include CONTRIBUTING.md CHANGELOG.md
+recursive-include docs *.md
 recursive-include tests *.py

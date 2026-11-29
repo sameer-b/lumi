@@ -1,0 +1,29 @@
+name: Bug report
+description: Report a failure, installation problem, or regression.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Include steps to reproduce, expected behavior, and actual behavior.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Lumi version or commit
+    validations:
+      required: true
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Hardware and environment
+      description: Panel model, resolution, firmware if known, Linux distribution, desktop, and Wayland/X11.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics and logs
+      description: Run `lumi doctor --json`; review paths and logs for personal information before sharing. Say whether the panel visibly changed; a successful write does not prove it did.
+      render: text
