@@ -2,6 +2,13 @@
 
 ## Unreleased — community fork baseline
 
+- One persistent panel owner with a versioned local socket API and serialized
+  device commands/overlay updates; GUI attach/detach does not reopen the panel.
+- GUI and CLI use the service; it starts on demand and offers explicit status/stop.
+- Bounded queues, progress streaming, duplicate-owner rejection, and reconnect backoff.
+- Accepted transfers survive client disconnects; explicit shutdown finishes an
+  active operation before power-off. New architecture hardware checks are pending.
+
 - Configurable CPU/GPU sensor overlays, persisted styling, and sensor discovery.
 - Fastest-core automatic CPU frequency and selectable MHz/GHz display.
 - Bounded serial transfers, exclusive access, and scoped USB recovery.
@@ -11,5 +18,5 @@
 - Automated package/desktop checks, contributor guidance, and a release checklist.
 
 Known limitations: full overlay refreshes take roughly ten seconds on the tested
-panel; opening/closing the GUI transfers ownership to/from the daemon and can
-interrupt overlays. Other panel sizes and firmware remain experimental.
+panel. The persistent-owner architecture still needs physical continuity/soak
+validation. Other panel sizes and firmware remain experimental.

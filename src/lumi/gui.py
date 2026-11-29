@@ -1,9 +1,8 @@
 """lumi GUI — a PySide6 front-end for the rev C panel driver.
 
-Architecture: a DeviceWorker QObject lives on a background QThread and owns the
-Device for the session (keeps the panel awake, fast responses). The UI sends
-commands to it via signals and receives results/logs via signals — the UI never
-blocks on serial I/O.
+Architecture: a DeviceWorker QObject on a QThread sends local API requests to
+one persistent service. Only that service owns the Device. Opening or closing
+the GUI leaves playback and overlays running.
 
 Run with:  lumi gui
 """
@@ -34,38 +33,11 @@ from PySide6.QtWidgets import (
     QTabWidget, QFormLayout, QSpinBox, QColorDialog,
 )
 
-from lumi import Device, DeviceError, find_panel
 from lumi import media as M
 from lumi import state
 from lumi.log import logger
 from lumi.preview import RoundPreview
 import logging
-import subprocess
-
-
-def _daemon_active() -> bool:
-    return subprocess.run(["systemctl", "--user", "is-active", "-q", "lumi"]).returncode == 0
-
-
-def _daemon_enabled() -> bool:
-    return subprocess.run(["systemctl", "--user", "is-enabled", "-q", "lumi"]).returncode == 0
-
-
-def _daemon_stop():
-    subprocess.run(["systemctl", "--user", "stop", "lumi"],
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-
-def _daemon_start():
-    subprocess.run(["systemctl", "--user", "start", "lumi"],
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-
-def _pause_daemon() -> bool:
-    """Cancel running and queued service starts before taking the serial port."""
-    resume = _daemon_active() or _daemon_enabled()
-    _daemon_stop()
-    return resume
 
 
 class _LogSignal(QObject):
@@ -100,487 +72,201 @@ class SensorControls(NamedTuple):
 # --------------------------------------------------------------------------- worker
 
 class DeviceWorker(QObject):
-    connected = Signal(str)        # device info text
-    log = Signal(str)              # log line
-    busy = Signal(bool)            # toggle UI busy state
-    media_list = Signal(list)      # list of filenames
-    brightness_value = Signal(int) # persisted brightness, to sync the slider
-    capacity_info = Signal(str)    # formatted storage usage
-    now_playing = Signal(str)      # basename now playing ("" = nothing)
-    preview_request = Signal(str)  # device path to restore into the preview
-    progress = Signal(str, float)  # (stage, frac); frac<0 = indeterminate
-    overlay_applied = Signal()     # a clean overlay (re)establish finished
+    """Qt adapter for the persistent service. Owns no serial connection."""
+    connected = Signal(str)
+    log = Signal(str)
+    busy = Signal(bool)
+    media_list = Signal(list)
+    brightness_value = Signal(int)
+    capacity_info = Signal(str)
+    now_playing = Signal(str)
+    preview_request = Signal(str)
+    progress = Signal(str, float)
+    overlay_applied = Signal()
 
-    def __init__(self, size: str = '2.1"'):
+    def __init__(self, size='2.1"'):
         super().__init__()
-        self.size = size
-        self.dev: Device | None = None
-        self.brightness = 50
-        self._playing: str | None = None  # basename currently playing, or None
-        self._lib_mode: str = "video"     # "video" | "image" — which library to list/play
-        self._overlay_renderer = None     # lumi.overlay.OverlayRenderer (clock etc.)
-        self._overlay_timer = None        # QTimer driving overlay ticks (this thread)
+        from lumi.service import ServiceClient
+        self.client = ServiceClient()
+        self._attached = False
+        self._lib_mode = "video"
+        self._status_timer = None
+        self._last_status = {}
 
-    # --- helpers ------------------------------------------------------------
+    def _event(self, event, *args):
+        if event == "progress":
+            self.progress.emit(*args)
 
-    def _ensure(self) -> Device | None:
-        if self.dev is None:
-            self.log.emit("Connecting to panel…")
-            try:
-                self.dev = Device(size=self.size, brightness=state.load_brightness())
-            except Exception as e:
-                # Any failure (DeviceError, SerialException, port race during
-                # handoff, sleep transition…) -> treat as "not connected, retry".
-                self.log.emit(f"Connect failed ({e.__class__.__name__}); will retry.")
-                self.dev = None
-        return self.dev
-
-    def _run(self, fn, *a):
-        """Run a device op; on serial failure drop the stale device so the next
-        call reconnects (the panel may have re-enumerated to a new port)."""
-        dev = self._ensure()
-        if not dev:
-            return None
+    def _request(self, operation, **params):
+        from lumi.service import ensure_service
+        if not self._attached:
+            ensure_service()
+            self._attached = True
         try:
-            return fn(dev, *a)
-        except Exception as e:
-            self.log.emit(f"Device error ({e}); will reconnect next time.")
-            try:
-                dev.close()
-            except Exception:
-                pass
-            self.dev = None
-            return None
+            result = self.client.request(operation, callback=self._event, **params)
+        except (FileNotFoundError, ConnectionRefusedError):
+            # These failures precede acceptance. Never retry a timed-out upload.
+            self._attached = False
+            ensure_service()
+            self._attached = True
+            result = self.client.request(operation, callback=self._event, **params)
+        if isinstance(result, dict):
+            status = result.get("status", result)
+            if "state" in status:
+                self._sync_status(status)
+        return result
 
-    def _set_playing(self, device_path: str | None):
-        """Track + announce what's currently playing (basename), or None.
+    def _sync_status(self, status):
+        previous = self._last_status
+        if status.get("info") != previous.get("info"):
+            self.connected.emit(status["info"])
+        if status.get("brightness") != previous.get("brightness"):
+            self.brightness_value.emit(status["brightness"])
+        if status.get("playing") != previous.get("playing"):
+            path = status.get("playing")
+            self.now_playing.emit(path.rsplit("/", 1)[-1] if path else "")
+            if path:
+                self.preview_request.emit(path)
+        self._last_status = status
 
-        Centralizes preview refresh: every time playback switches to a real
-        file, the preview reloads from the matching local copy so the preview,
-        the 'now playing' label, and the device stay in sync.
-        """
-        if device_path:
-            base = device_path.rsplit("/", 1)[-1] if "/" in device_path else device_path
-            self._playing = base
-            self.now_playing.emit(base)
-            self.preview_request.emit(device_path)
-            # Upload/play paths stop the decoder, which can hide its overlay
-            # compositor. Restore the selected overlay after the media command
-            # and subsequent library refresh have completed on this thread.
-            if self._overlay_renderer is not None:
-                from lumi import overlay
-                if overlay.load_config().get("enabled"):
-                    from PySide6.QtCore import QMetaObject
-                    QMetaObject.invokeMethod(self, "apply_overlay",
-                                             Qt.ConnectionType.QueuedConnection)
-        else:
-            self._playing = None
-            self.now_playing.emit("")
-
-    # --- slots (run on the worker thread) -----------------------------------
+    def _run(self, operation, **params):
+        self.busy.emit(True)
+        try:
+            return self._request(operation, **params)
+        except Exception as exc:
+            self.log.emit(f"Service: {exc}")
+        finally:
+            self.busy.emit(False)
 
     @Slot()
     def connect_dev(self):
-        self.busy.emit(True)
-        self.progress.emit("Connecting to panel…", -1.0)
+        self._run("connect")
+        if self._last_status.get("state") == "ready":
+            self.refresh_media()
+        if self._status_timer is None:
+            self._status_timer = QTimer(self)
+            self._status_timer.setSingleShot(True)
+            self._status_timer.timeout.connect(self._poll_status)
+        self._status_timer.start(5000)
+
+    @Slot()
+    def _poll_status(self):
         try:
-            # Retry connect until the panel is actually ready. After the daemon
-            # is stopped (TURNOFF), the panel drops USB and cycles dormant ->
-            # awake, which can take ~30-60s to stabilise. Each Device() attempt
-            # now fails fast (bounded HELLO handshake) instead of hanging, so we
-            # poll with a short backoff until HELLO succeeds, up to a total cap.
-            import time as _t
-            connect_deadline = _t.time() + 75.0   # overall cap ~75s
-            attempt = 0
-            while self.dev is None and _t.time() < connect_deadline:
-                attempt += 1
-                if self._ensure():
-                    break
-                self.log.emit(f"Connect retry {attempt}… (panel not ready yet)")
-                _t.sleep(3)
-            if self.dev:
-                lcd = self.dev.lcd
-                info = (f"Connected: {getattr(lcd,'sub_revision','?')} "
-                        f"ROM {getattr(lcd,'rom_version','?')}  "
-                        f"{self.dev.width}x{self.dev.height}")
-                self.connected.emit(info)
-                self.log.emit(info)
-                self.brightness_value.emit(state.load_brightness())
-                self.refresh_media()
-                # Resume the last-applied media so a GUI restart shows the right thing
-                last = state.load_last()
-                if last:
-                    try:
-                        if last.get("kind") == "video" and last.get("device_name"):
-                            self.log.emit(f"Resuming last video: {last['device_name']}")
-                            if M.play_stored(lcd, last["device_name"], stop_first=False):
-                                self._set_playing(last["device_name"])
-                        elif last.get("kind") == "image":
-                            from pathlib import Path
-                            if last.get("device_name"):
-                                # Stored image: replay from the device (cmd 140).
-                                self.log.emit(f"Resuming last image: {last['device_name']}")
-                                if M.play_image_stored(lcd, last["device_name"], stop_first=False):
-                                    self._set_playing(last["device_name"])
-                            elif last.get("path") and Path(last["path"]).exists():
-                                # Legacy live image (not stored): show directly.
-                                self.log.emit(f"Resuming last image: {last['path']}")
-                                M.stop_media(lcd)
-                                self.dev.show_image(last["path"], rotate=0)
-                    except Exception as e:
-                        self.log.emit(f"resume failed: {e}")
-                # Auto-start the live overlay if enabled in config (mirrors the
-                # daemon), so opening the GUI shows the clock without a toggle.
-                try:
-                    from lumi import overlay
-                    if overlay.load_config().get("enabled"):
-                        self.set_overlay_enabled(True)
-                except Exception as e:
-                    self.log.emit(f"overlay autostart: {e}")
-        except Exception as e:
-            self.log.emit(f"connect error ({e.__class__.__name__}); use a command to retry.")
+            self._request("status")
+        except Exception as exc:
+            self.log.emit(f"Service status: {exc}")
         finally:
-            self.busy.emit(False)
+            self._status_timer.start(5000)
 
     @Slot(int)
-    def set_brightness(self, level: int):
-        self.brightness = level
-        state.save_brightness(level)
-        self._run(lambda d: d.set_brightness(level))
+    def set_brightness(self, level):
+        self._run("brightness", level=level)
 
     @Slot(str)
-    def show_image_path(self, path: str):
-        """Display a (already-rendered) image file live on the panel."""
-        def _do(d):
-            M.stop_media(d.lcd)  # clear any looping video so the image shows
-            self.log.emit(f"Showing {path}")
-            d.show_image(path, rotate=0)  # positioning already baked in
-        self._run(_do)
+    def show_image_path(self, path):
+        self._run("show_image", path=str(Path(path).resolve()))
 
     @Slot(str)
-    def apply_positioned(self, src_path: str):
-        """Render the preview framing (geometry in self._geom, rotation in
-        self._rotate) and upload to the panel. Runs render + upload on this
-        thread so the UI stays responsive."""
+    def apply_positioned(self, src_path):
         import tempfile
-        from pathlib import Path
         geom = getattr(self, "_geom", None)
-        rotate = getattr(self, "_rotate", 0)
         if not geom:
             self.log.emit("No geometry; load media first.")
             return
-        ext = src_path.lower().rsplit(".", 1)[-1]
+        rotate = getattr(self, "_rotate", 0)
+        temporary = None
         self.busy.emit(True)
-        cb = lambda stage, frac: self.progress.emit(stage, frac)
-
-        def _do(d):
-            if ext in ("png", "jpg", "jpeg", "bmp"):
-                # Render the positioned frame, then STORE it on the device's image
-                # library (same pipeline as video) and show via cmd 140.
+        try:
+            self.progress.emit("Rendering…", -1.0)
+            if Path(src_path).suffix.lower() in (".png", ".jpg", ".jpeg", ".bmp"):
                 out = Path(M.LOCAL_MEDIA_DIR) / (Path(src_path).stem + ".render.png")
                 out.parent.mkdir(parents=True, exist_ok=True)
                 M.render_image_positioned(src_path, geom, out, rotate_cw=rotate)
-                self.progress.emit("Uploading image…", -1.0)
-                dp = M.upload_image(d, str(out), play=True, rotate=0, progress=cb)
-                self.log.emit(f"Stored as {dp}" if dp else "Image upload FAILED")
-                if dp:
-                    state.save_last("image", str(out), device_name=dp, rotate=0)
-                    self._set_playing(dp)
+                self._request("upload", path=str(out.resolve()), mode="image")
             else:
-                tmp = tempfile.NamedTemporaryFile(suffix=".mp4", delete=False).name
-                self.progress.emit("Rendering…", -1.0)
-                M.render_video_positioned(src_path, geom, tmp, rotate_cw=rotate)
-                self.log.emit("Uploading positioned video…")
-                dp = M.upload_video(d, tmp, play=True, progress=cb)  # default lumi_<ts>.mp4
-                self.log.emit(f"Stored as {dp}")
-                if dp:
-                    state.save_last("video", src_path, device_name=dp, rotate=rotate)
-                    self._set_playing(dp)
-        self._run(_do)
-        self.refresh_media()
-        self.busy.emit(False)
-
-    @Slot(str)
-    def upload_media(self, path: str):
-        self.busy.emit(True)
-        cb = lambda stage, frac: self.progress.emit(stage, frac)
-        def _do(d):
-            ext = path.lower().rsplit(".", 1)[-1]
-            if ext in ("gif", "mp4", "mov", "avi", "mkv", "webm"):
-                self.log.emit(f"Uploading {path} …")
-                dp = d.upload_video(path, rotate=0, progress=cb)
-                self.log.emit(f"Stored as {dp}")
-                if dp:
-                    self._set_playing(dp)
-            else:
-                self.log.emit(f"Uploading image {path} …")
-                dp = d.upload_image(path, rotate=0, progress=cb)
-                self.log.emit(f"Stored as {dp}" if dp else "Image upload FAILED")
-                if dp:
-                    self._set_playing(dp)
-        self._run(_do)
-        self.refresh_media()
-        self.busy.emit(False)
-
-    @Slot(str)
-    def play(self, name: str):
-        mode = getattr(self, "_lib_mode", "video")
-        if mode == "image":
-            # Images: display a stored image file (cmd 140). No loop/preview sync.
-            path = name if name.startswith("/") else f"{M.IMG_DIR}/{name}"
-            self.busy.emit(True)
-            self.progress.emit("Showing image…", -1.0)
-            ok = self._run(lambda d: M.play_image_stored(d.lcd, path))
+                with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as stream:
+                    temporary = Path(stream.name)
+                M.render_video_positioned(src_path, geom, temporary, rotate_cw=rotate)
+                self._request("upload", path=str(temporary), mode="video")
+            self.refresh_media()
+        except Exception as exc:
+            self.log.emit(f"Apply failed: {exc}")
+        finally:
+            if temporary:
+                temporary.unlink(missing_ok=True)
             self.busy.emit(False)
-            self.log.emit(f"Show image {name}: {'OK' if ok else 'FAILED'}")
-            return
-        path = name if name.startswith("/") else f"{M.VIDEO_DIR}/{name}"
+
+    @Slot(str)
+    def upload_media(self, path):
+        mode = "image" if Path(path).suffix.lower() in (".png", ".jpg", ".jpeg", ".bmp") else "video"
         self.busy.emit(True)
-        self.progress.emit("Starting playback…", -1.0)
-        ok = self._run(lambda d: M.play_stored(d.lcd, path))
-        self.busy.emit(False)
-        if ok:
-            # Persist so the daemon resumes THIS file after a reboot, not the
-            # previously-uploaded one.
-            state.save_last("video", path, device_name=path, rotate=0)
-            self._set_playing(name)
-        self.log.emit(f"Play {name}: {'OK' if ok else 'FAILED'}")
-
-    @Slot()
-    def delete_files(self):
-        """Delete the selected name(s) from the device (cmd 102).
-
-        Order matters (see media.delete_file): each delete flushes+drains so the
-        line stays clean, then ONE refresh at the end re-lists (which also pulls
-        any previously-hidden files into the 512-byte window) + updates usage.
-        Stops playback first only if the playing clip is among the targets.
-        """
-        names = getattr(self, "_del_names", []) or []
-        self.busy.emit(True)
-
-        def _do(d):
-            lcd = d.lcd
-            mode = getattr(self, "_lib_mode", "video")
-            lib_dir = M.IMG_DIR if mode == "image" else M.VIDEO_DIR
-            last = state.load_last()
-            playing = last.get("device_name") if last and last.get("kind") == "video" else None
-            targets = [(n, (n if n.startswith("/") else f"{lib_dir}/{n}")) for n in names]
-            killed_playing = bool(playing and any(p == playing for _, p in targets))
-            if killed_playing:
-                self.log.emit("Stopping playback before delete…")
-                M.stop_media(lcd)
-            for i, (n, path) in enumerate(targets, 1):
-                M.delete_file(lcd, path)
-                state.forget_upload(path)
-                self.log.emit(f"Deleted {n}")
-                self.progress.emit(f"Deleting {i}/{len(targets)}…", i / len(targets))
-            if killed_playing:
-                # Last-played was just deleted: clear it and auto-resume the top
-                # remaining file (never one we just deleted, in case the device's
-                # stale 512-byte listing still shows it). Safe order: delete ->
-                # listing -> play.
-                state.clear_last()
-                self._set_playing(None)
-                remaining = [f for f in M.list_media(lcd) if f not in names]
-                if remaining:
-                    top = remaining[0]
-                    top_path = top if top.startswith("/") else f"{M.VIDEO_DIR}/{top}"
-                    if M.play_stored(lcd, top_path):
-                        state.save_last("video", top_path, device_name=top_path, rotate=0)
-                        self.log.emit(f"Auto-resumed: {top}")
-                        self._set_playing(top)
-                else:
-                    self.log.emit("Library empty — nothing to resume.")
-        self._run(_do)
-        self.refresh_media()   # safe direction: delete -> listing
-        self.busy.emit(False)
-
-    @Slot()
-    def screen_on(self):
-        # Backlight on + resume last media — does NOT power-down the panel
-        # (rev_c ScreenOff's TURNOFF drops USB, which breaks a live session).
-        self._run(lambda d: d.set_brightness(self.brightness))
-
-    @Slot()
-    def screen_off(self):
-        # Backlight off only — keep the link alive so the GUI stays in control.
-        self._run(lambda d: d.set_brightness(0))
-        self.log.emit("Screen off (backlight)")
-
-    @Slot()
-    def power_off(self):
-        # Real power-down (rev_c ScreenOff incl. TURNOFF) — used on GUI quit.
-        # This drops the USB link, which is fine since we're shutting down.
-        if self.dev is not None:
-            try:
-                self.dev.lcd.ScreenOff()
-            except Exception:
-                pass
-
-    @Slot()
-    def refresh_media(self):
-        mode = getattr(self, "_lib_mode", "video")
-        if mode == "image":
-            files = self._run(lambda d: M.list_dir(d.lcd, M.IMG_DIR)[1])
-        else:
-            files = self._run(lambda d: M.list_media(d.lcd))
-        if files is not None:
-            self.media_list.emit(files)
-        self.refresh_capacity()
-
-    @Slot()
-    def refresh_capacity(self):
-        stores = self._run(lambda d: M.capacity(d.lcd))
-        if not stores:
-            return
-        s = max(stores, key=lambda x: x["total_kb"])  # media store = largest
-        used = s["used_kb"] / 1024
-        total = s["total_kb"] / 1024
-        free = s["free_kb"] / 1024
-        pct = (s["used_kb"] / s["total_kb"] * 100) if s["total_kb"] else 0
-        self.capacity_info.emit(f"{used:.0f} / {total:.0f} MB used  ({free:.0f} MB free · {pct:.0f}% used)")
-
-    # --- overlay (clock) ---------------------------------------------------
-
-    @Slot(bool)
-    def set_overlay_enabled(self, enabled: bool):
-        """Start/stop the live overlay loop on this worker thread. Persists the
-        choice so the daemon (restarted on GUI close) keeps the same setting.
-        Always rebuilds the renderer from the current config so changed settings
-        (format/position/size/colour) take effect on (re)enable."""
-        from lumi import overlay
         try:
-            overlay.set_enabled(bool(enabled))
-        except Exception as e:
-            self.log.emit(f"overlay config: {e}")
-        # Enabling/reconfiguring replaces the complete layer. Never clear it
-        # first: an empty visibility mask can disable the firmware compositor.
-        self._stop_overlay(clear=not enabled)
-        if not enabled:
-            self.log.emit("Overlay off.")
-            return
-        if not self._ensure():
-            self.log.emit("Overlay: no device connected.")
-            return
-        try:
-            cfg = overlay.load_config()
-            self._overlay_renderer = overlay.OverlayRenderer(cfg, panel=self.dev.width)
-            if self._overlay_timer is None:
-                self._overlay_timer = QTimer()
-                self._overlay_timer.setSingleShot(True)
-                self._overlay_timer.timeout.connect(self._overlay_tick)
-            ms = max(100, int(overlay.layout_interval(cfg) * 1000))
-            self._overlay_timer.start(ms)
-            self.log.emit("Overlay on.")
-        except Exception as e:
-            self.log.emit(f"overlay start: {e}")
-
-    @Slot()
-    def _overlay_tick(self):
-        if self._overlay_renderer and self.dev:
-            try:
-                self._overlay_renderer.tick(self.dev)
-            except OSError as e:
-                # The panel dropped off USB (or the link died). Stop pushing —
-                # spamming a dead device churns the serial port and can wedge it
-                # — then drop the stale device and reconnect.
-                self.log.emit(f"Panel link lost ({e.__class__.__name__}); reconnecting…")
-                self._handle_panel_lost()
-            if self.dev and self._overlay_timer is not None:
-                # Measure the refresh interval after a completed transfer. A
-                # repeating timer immediately fired again when sending took
-                # longer than its interval, keeping the compositor busy.
-                self._overlay_timer.start(max(100, int(self._overlay_renderer.interval * 1000)))
-
-    def _handle_panel_lost(self):
-        """Recover from a lost serial link: stop the overlay loop, drop the stale
-        device, and reconnect. Rate-limited so an unstable panel cannot drive a
-        tight reconnect loop; connect_dev's own retry loop bounds each attempt."""
-        import time as _t
-        if self._overlay_timer is not None:
-            self._overlay_timer.stop()
-        if self._overlay_renderer is not None:
-            self._overlay_renderer.reset()
-        if self.dev is not None:
-            try:
-                self.dev.close()
-            except Exception:
-                pass
-            self.dev = None
-        now = _t.time()
-        if now - getattr(self, "_last_reconnect", 0.0) >= 8.0:
-            self._last_reconnect = now
-            self.connected.emit("Reconnecting…")
-            from PySide6.QtCore import QMetaObject, Qt
-            QMetaObject.invokeMethod(self, "connect_dev", Qt.ConnectionType.QueuedConnection)
-        else:
-            self.log.emit("Panel unstable; pausing before retry.")
-
-    def _stop_overlay(self, clear=True):
-        if self._overlay_timer is not None:
-            self._overlay_timer.stop()
-        if self._overlay_renderer is not None:
-            self._overlay_renderer.reset()
-        if clear and self.dev:
-            try:
-                self.dev.clear_overlay()
-            except Exception:
-                pass
-
-    @Slot()
-    def apply_overlay(self):
-        """Replace the selected overlay without touching the media player.
-
-        Consecutive frames were verified on the physical panel. Playback must
-        remain undisturbed while updating settings or restoring an overlay.
-        """
-        from lumi import overlay
-        self.busy.emit(True)
-        self.progress.emit("Applying overlay…", -1.0)
-        try:
-            if self._overlay_timer is not None:
-                self._overlay_timer.stop()
-            if not self._ensure():
-                self.log.emit("Overlay: no device connected.")
-                return
-            overlay.set_enabled(True)
-            cfg = overlay.load_config()
-            # Fresh renderer -> _prev is None -> tick() does a FULL 202+208 push
-            # (replaces colours + mask), swapping the on-device overlay wholesale.
-            self._overlay_renderer = overlay.OverlayRenderer(cfg, panel=self.dev.width)
-            if not self._overlay_renderer.tick(self.dev):
-                raise DeviceError("Overlay frame could not be sent; see the log for details.")
-            if self._overlay_timer is None:
-                self._overlay_timer = QTimer()
-                self._overlay_timer.setSingleShot(True)
-                self._overlay_timer.timeout.connect(self._overlay_tick)
-            self._overlay_timer.start(max(100, int(overlay.layout_interval(cfg) * 1000)))
-            self.log.emit(f"Overlay applied: {cfg.get('layout')}")
-            self.overlay_applied.emit()
-        except Exception as e:
-            self.log.emit(f"overlay apply: {e}")
+            if mode == "video":
+                self.progress.emit("Transcoding…", -1.0)
+                path = M.transcode_cached(path)
+            if self._request("upload", path=str(Path(path).resolve()), mode=mode):
+                self.refresh_media()
+        except Exception as exc:
+            self.log.emit(f"Upload failed: {exc}")
         finally:
             self.busy.emit(False)
 
+    @Slot(str)
+    def play(self, name):
+        self._run("play", name=name, mode=self._lib_mode)
+
     @Slot()
-    def stop_overlay(self):
-        """Stop the overlay QTimer on THIS (worker) thread. Invoked via
-        BlockingQueuedConnection at GUI close so the timer is never stopped or
-        destroyed from the main thread during teardown (which Qt rejects with
-        'Timers cannot be stopped from another thread'). No serial writes here
-        — the resumed daemon re-establishes the overlay."""
-        if self._overlay_timer is not None:
-            self._overlay_timer.stop()
-        if self._overlay_renderer is not None:
-            self._overlay_renderer.reset()
+    def delete_files(self):
+        self._run("delete", names=getattr(self, "_del_names", []), mode=self._lib_mode, resume=True)
+        self.refresh_media()
+
+    @Slot()
+    def screen_on(self):
+        self._run("screen_on")
+
+    @Slot()
+    def screen_off(self):
+        self._run("screen_off")
+
+    @Slot()
+    def power_off(self):
+        self._run("power_off")
+
+    @Slot()
+    def refresh_media(self):
+        result = self._run("library", mode=self._lib_mode)
+        if result:
+            self.media_list.emit(result["files"])
+            self._show_capacity(result["capacity"])
+
+    def _show_capacity(self, stores):
+        if stores:
+            store = max(stores, key=lambda item: item["total_kb"])
+            used, total, free = (store[key] / 1024 for key in ("used_kb", "total_kb", "free_kb"))
+            percent = used / total * 100 if total else 0
+            self.capacity_info.emit(f"{used:.0f} / {total:.0f} MB used  ({free:.0f} MB free · {percent:.0f}% used)")
+
+    @Slot()
+    def refresh_capacity(self):
+        self._show_capacity(self._run("capacity"))
+
+    @Slot(bool)
+    def set_overlay_enabled(self, enabled):
+        self._run("configure_overlay", enabled=enabled)
+
+    @Slot()
+    def apply_overlay(self):
+        result = self._run("configure_overlay", enabled=True)
+        if result and result["state"] == "ready":
+            self.overlay_applied.emit()
+        elif result:
+            self.log.emit("Overlay settings saved; waiting for the panel.")
 
     @Slot()
     def release_panel(self):
-        """Finish worker operations, then release the port for the daemon."""
-        self.stop_overlay()
-        if self.dev is not None:
-            self.dev.close()
-            self.dev = None
+        """Detach the UI. No service shutdown, power-off, or device operations."""
+        if self._status_timer:
+            self._status_timer.stop()
 
 
 # --------------------------------------------------------------------------- preview file dialog
@@ -705,6 +391,7 @@ class MainWindow(QMainWindow):
         self.thread = QThread()
         self.worker = DeviceWorker(size='2.1"')
         self.worker.moveToThread(self.thread)
+        self.thread.finished.connect(self.worker.deleteLater)
         # wire worker signals -> UI
         self.worker.log.connect(self._log)
         self.worker.busy.connect(self._set_busy)
@@ -727,31 +414,7 @@ class MainWindow(QMainWindow):
         logging.getLogger("lumi").addHandler(self._log_handler)
 
         self._build_ui()
-        # Take over from the daemon (they can't share the serial port). The
-        # daemon is restarted on close so boot-resume + shutdown-TURNOFF persist.
-        self._resume_daemon_on_close = _pause_daemon()
-        # Stop also cancels a pending systemd auto-restart. is-active alone
-        # misses that state and allows the daemon to race the GUI for the port.
-        if self._resume_daemon_on_close:
-            self._log("Stopped the lumi daemon to take over the panel.")
-            # Wait for the daemon to release the device.
-            import time as _t
-            for _ in range(20):  # up to ~10s
-                if not _daemon_active():
-                    break
-                _t.sleep(0.5)
-            # The daemon powers the panel down on exit (TURNOFF), which drops the
-            # USB link; the awake port disappears and the device re-enumerates
-            # dormant. Wait for that awake port to go away, so the connect below
-            # wakes a dormant panel cleanly — instead of racing the dying port
-            # (whose mid-handshake drop used to abort the whole process).
-            for _ in range(20):  # up to ~10s for TURNOFF to take effect
-                try:
-                    if find_panel() is None:
-                        break
-                except Exception:
-                    break
-                _t.sleep(0.5)
+        # Attach to the service without transferring device ownership.
         # Auto-connect on start (runs connect_dev on the worker thread)
         from PySide6.QtCore import QMetaObject, Qt
         QMetaObject.invokeMethod(self.worker, "connect_dev", Qt.ConnectionType.QueuedConnection)
@@ -1343,20 +1006,23 @@ class MainWindow(QMainWindow):
         _invoke_method(self.worker, method, arg)
 
     def closeEvent(self, event):
-        """On quit: leave the panel playing its last media; restart the daemon
-        (if it was running) so boot-resume + shutdown-TURNOFF keep working."""
+        """Detach the client; the service keeps playback and overlays running."""
         from PySide6.QtCore import QCoreApplication, QMetaObject, Qt
         if getattr(self, "_closing", False):
             event.accept()
             return
         self._closing = True
+        self._ov_preview_timer.stop()
+        self.preview.set_overlay_enabled(False)
+        self.preview._stop_movie()
+        logging.getLogger("lumi").removeHandler(self._log_handler)
         if getattr(self, "_sensor_scan", None) is not None:
             self._sensor_scan_timer.stop()
             self._sensor_executor.shutdown(wait=False, cancel_futures=True)
             self._sensor_scan = None
         QCoreApplication.processEvents()
-        # Stop the worker's overlay QTimer on its OWN thread before quitting,
-        # so it isn't stopped/destroyed from the main thread at teardown.
+        # Finish the client request and stop its status timer on its own thread.
+        # Accepted service operations continue independently of the window.
         if self.thread.isRunning():
             try:
                 QMetaObject.invokeMethod(self.worker, "release_panel",
@@ -1366,9 +1032,6 @@ class MainWindow(QMainWindow):
         self.thread.quit()
         self.thread.wait(2000)
         super().closeEvent(event)
-        # Hand control back to the daemon so shutdown still TURNOFFs the panel.
-        if self._resume_daemon_on_close or _daemon_enabled():
-            _daemon_start()
 
 
 # Q_ARG helper for str/int args
@@ -1387,16 +1050,14 @@ def main():
     from lumi.theme import apply_theme
     apply_theme(app)
     w = MainWindow()
-    # Finish any in-flight serial transfer before exiting on SIGTERM. Abrupt
-    # termination can leave the panel waiting for the remainder of a frame.
+    # Close the UI cleanly on signals. The service keeps its serial session.
     signal.signal(signal.SIGTERM, lambda *_: w.close())
     signal.signal(signal.SIGINT, lambda *_: w.close())
     w.show()
     try:
         return app.exec()
     finally:
-        # Cover quitting the event loop as well as closing the window, so the
-        # port is released and the daemon resumes for either exit path.
+        # Also stop the client thread when the event loop exits directly.
         if not getattr(w, "_closing", False):
             w.close()
         w.thread.quit()

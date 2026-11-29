@@ -102,9 +102,26 @@ lumi --help               # everything else
   videos (double-click to play).
 - **Bottom** — a log of the serial traffic (ACKs, transcodes, errors).
 
-The GUI and the daemon share one serial port: launching the GUI **pauses the
-daemon** and takes over; closing the GUI **hands back to the daemon**, so
-boot-resume and shutdown power-off keep working.
+One background service owns the serial port. The GUI and CLI send it local
+requests; opening or closing the GUI does not restart playback, power-cycle the
+panel, or transfer ownership. Serial commands and overlay frames use one queue.
+An accepted upload finishes even if its client disconnects.
+
+The GUI and device commands start the installed user service when needed. For
+manual installations without a user unit, they start a detached `lumi daemon`;
+its logs are in `~/.cache/lumi/service.log`. Use `lumi service status` to inspect
+the owner and `lumi service stop` to finish any active transfer and stop it.
+These two inspection/control commands do not start a stopped service. A later
+GUI or device command starts the service again.
+
+After upgrading from a version that transferred ownership between GUI and
+daemon, close the old GUI before installing. The installer stops and restores
+an already running user service, including with `--no-daemon` (which skips new
+service setup). Stop a manually started owner with `lumi service stop` before
+upgrading. If you update the package without the installer, run
+`systemctl --user restart lumi.service` once.
+The new client reports an unavailable control socket if the old daemon is still
+running; it does not stop that daemon automatically.
 
 ## Autostart + clean shutdown
 
@@ -114,6 +131,12 @@ The install enables a systemd **user** daemon that:
 - On **shutdown**: sends a power-off so the panel goes dark.
 
 Logs: `journalctl --user -u lumi -f`. Control: `systemctl --user {start,stop,restart} lumi`.
+
+`lumi off` blanks the backlight while preserving the connection. Stopping the
+service powers the panel down after the active operation finishes. Device target
+options (`--port`, `--size`, `--width`, `--height`, `--reset`) configure `lumi daemon`;
+ordinary client commands use that owner's device. Stop an existing service before
+running a manually configured owner; a second owner is rejected.
 
 ## Uninstall
 
@@ -174,9 +197,10 @@ Live readings require Lumi to keep running. When the GUI closes, an enabled
 `lumi.service` resumes the overlay in the background. Manual installations can
 enable the installed user service with `systemctl --user enable --now lumi`.
 On the tested 2.1" panel, full overlay transfers result in updates roughly every
-10 seconds, despite the layout's two-second polling interval. Closing the GUI
-can leave a gap of about 15 seconds while the daemon resumes playback and sends
-its first overlay. Other panels and firmware versions have not been tested.
+10 seconds, despite the layout's two-second polling interval. The new persistent
+owner removes the GUI/daemon handoff code; physical continuity and soak testing
+of this architecture remain pending. Other panels and firmware versions have
+not been tested.
 
 ### Clock overlay
 
@@ -196,10 +220,10 @@ digits change (once a minute for `HH:MM`). It runs from the daemon, so it stays
 on after you close the GUI.
 
 ```bash
-lumi overlay            # play the last video + run the clock overlay (Ctrl-C to stop)
+lumi overlay            # enable the selected overlay in the background service
 lumi overlay --bg IMG   # clock over a static image instead of video
-lumi overlay --enable   # enable the overlay for the daemon, then exit
-lumi overlay --disable  # disable it, then exit
+lumi overlay --on       # enable the overlay, then exit
+lumi overlay --off      # disable it, then exit
 ```
 
 - **GUI:** choose *Clock* in the Overlay tab and enable the overlay; it is
@@ -273,8 +297,9 @@ on the screen or that USB reset permissions are available.
   `lumi play <name>`); Lumi persists the last-applied media for resume.
 - **Panel didn't turn off at shutdown** — ensure the daemon is running
   (`systemctl --user is-active lumi`) and linger is enabled
-  (`loginctl show-user $USER | grep Linger`). The daemon must own the panel at
-  shutdown (close the GUI first).
+  (`loginctl show-user $USER | grep Linger`). The service owns the panel even
+  while the GUI is open. Manually detached services do not provide systemd's
+  shutdown lifecycle; install/enable the user unit for shutdown integration.
 - **Stats freeze / panel write times out** — Lumi now resets the affected
   panel's USB connection after a failed reconnect and resumes live updates.
   Re-run `./install.sh` to update older udev rules; the USB recovery needs

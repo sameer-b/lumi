@@ -96,6 +96,21 @@ def device_checks():
 
 
 def service_check():
+    # A manually started owner is valid too. Health checks bypass the panel
+    # queue and never start a service or touch the serial connection.
+    try:
+        from lumi import DeviceError
+        from lumi.service import ServiceClient
+        try:
+            ServiceClient(timeout=.5).request("ping")
+            return Check("daemon", "ok", "Panel control API is available")
+        except (FileNotFoundError, ConnectionRefusedError):
+            pass
+        except (OSError, DeviceError) as exc:
+            return Check("daemon", "warning", f"Control API unavailable ({type(exc).__name__})",
+                         "Check the service log and restart it after upgrading.")
+    except ImportError:
+        pass
     executable = shutil.which("systemctl")
     if not executable:
         return Check("daemon", "warning", "systemctl is unavailable",
@@ -103,7 +118,8 @@ def service_check():
     try:
         result = _run([executable, "--user", "is-active", "lumi.service"])
         if result.returncode == 0 and result.stdout.strip() == "active":
-            return Check("daemon", "ok", "User service is active")
+            return Check("daemon", "warning", "User service is active but its control API is unavailable",
+                         "After upgrading, run: systemctl --user restart lumi.service")
         return Check("daemon", "warning", "User service is inactive or unavailable",
                      "If installed, start it with: systemctl --user enable --now lumi.service")
     except (OSError, subprocess.TimeoutExpired):

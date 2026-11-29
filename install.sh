@@ -34,6 +34,44 @@ fi
 VENV="$HOME/.local/share/lumi/venv"
 BIN="$HOME/.local/bin"
 
+# Keep the owner from importing a mixture of old and new modules during upgrade.
+# Restore an already active user service on success or failure.
+RESTORE_SERVICE=0
+restore_service() {
+  install_status=$?
+  trap - EXIT
+  if [[ "$RESTORE_SERVICE" -eq 1 ]]; then
+    if ! systemctl --user start lumi.service; then
+      echo "Lumi was installed, but its service could not restart. Check systemctl --user status lumi." >&2
+      [[ "$install_status" -ne 0 ]] || install_status=1
+    fi
+  fi
+  exit "$install_status"
+}
+trap restore_service EXIT
+if command -v systemctl >/dev/null 2>&1 && systemctl --user is-active -q lumi.service; then
+  RESTORE_SERVICE=1
+  systemctl --user stop lumi.service
+fi
+CONTROL_SOCKET="${XDG_RUNTIME_DIR:-$HOME/.cache}/lumi/control.sock"
+if [[ -S "$CONTROL_SOCKET" ]] && python3 - "$CONTROL_SOCKET" <<'PY'
+import errno
+import socket
+import sys
+
+with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
+    connection.settimeout(1)
+    try:
+        result = connection.connect_ex(sys.argv[1])
+    except OSError:
+        result = errno.EACCES  # Fail closed when ownership cannot be checked.
+sys.exit(1 if result in (errno.ENOENT, errno.ECONNREFUSED) else 0)
+PY
+then
+  echo "A manually started Lumi service is running. Run 'lumi service stop', then retry installation." >&2
+  exit 1
+fi
+
 echo "==> [1/4] Installing Lumi into a persistent venv ($VENV)..."
 mkdir -p "$(dirname "$VENV")"
 if [[ ! -d "$VENV" ]]; then

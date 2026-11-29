@@ -19,6 +19,12 @@ echo "==> Stopping + removing the systemd user service..."
 if systemctl --user is-active -q lumi; then
   systemctl --user stop lumi || true
 fi
+CONTROL_SOCKET="${XDG_RUNTIME_DIR:-$HOME/.cache}/lumi/control.sock"
+if [[ -S "$CONTROL_SOCKET" ]]; then
+  # Wait for a manually started owner to release hardware before deleting its
+  # interpreter or media. An unsuccessful stop aborts rather than removing files.
+  "$VENV/bin/lumi" service stop
+fi
 systemctl --user disable lumi 2>/dev/null || true
 rm -f "$UNIT"
 systemctl --user daemon-reload

@@ -6,7 +6,7 @@ the cooling pump or fans.
 
 | Hardware | Evidence | Limitations |
 | --- | --- | --- |
-| ID-COOLING 2.1-inch round rev C, ROM 89 | Physical development testing of stored video, overlays, and USB recovery | Full overlay updates roughly every 10 seconds; GUI/daemon handoff can hide the overlay for about 15 seconds |
+| ID-COOLING 2.1-inch round rev C, ROM 89 | Physical development testing of stored video, overlays, and USB recovery before the persistent-owner refactor | Full overlay updates roughly every 10 seconds; persistent-owner continuity/soak validation pending |
 | Other rev C sizes and firmware | Transport has size options; no physical validation recorded here | Experimental; UI, empty-mask workaround, and media pipeline assume a round 480×480 panel |
 | NVIDIA sensors | Parser fixtures | No physical NVIDIA validation recorded |
 
