@@ -234,13 +234,13 @@ def cmd_daemon(args):
             if last.get("kind") == "video" and last.get("device_name"):
                 from lumi import media
                 logger.info(f"Resuming last video: {last['device_name']}")
-                media.play_stored(dev.lcd, last["device_name"])
+                media.play_stored(dev.lcd, last["device_name"], stop_first=False)
             elif last.get("kind") == "image":
                 from pathlib import Path
                 from lumi import media
                 if last.get("device_name"):
                     logger.info(f"Resuming last image: {last['device_name']}")
-                    media.play_image_stored(dev.lcd, last["device_name"])
+                    media.play_image_stored(dev.lcd, last["device_name"], stop_first=False)
                 elif last.get("path") and Path(last["path"]).exists():
                     logger.info(f"Resuming last image: {last['path']}")
                     media.stop_media(dev.lcd)
@@ -262,11 +262,15 @@ def cmd_daemon(args):
                 time.sleep(2)  # let the resumed video start before overlaying it
                 overlay_loop = overlay.OverlayLoop(dev, ocfg, panel=dev.width)
                 overlay_loop.start()
-                logger.info("Live overlay enabled (clock).")
+                logger.info(f"Live overlay enabled ({ocfg.get('layout', 'clock')}).")
         except Exception as e:
             logger.warning(f"Overlay not started: {e}")
 
         while not stop["flag"]:
+            if overlay_loop and overlay_loop.error is not None:
+                # Exit with an error so systemd reopens the device, resumes the
+                # media, and restores the overlay with a fresh serial session.
+                raise DeviceError(f"Overlay connection lost: {overlay_loop.error}")
             time.sleep(1)
         # Stop the overlay loop before touching the serial line on shutdown.
         if overlay_loop:
@@ -369,6 +373,8 @@ def cmd_overlay(args):
         print("Overlay running (Ctrl-C to stop).")
         try:
             while True:
+                if loop.error is not None:
+                    raise DeviceError(f"Overlay connection lost: {loop.error}")
                 time.sleep(1)
         except KeyboardInterrupt:
             pass
@@ -384,6 +390,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--height", type=int, default=None)
     p.add_argument("--reset", action="store_true", help="Reset screen on connect")
     sub = p.add_subparsers(dest="cmd", required=True)
+
+    doctor = sub.add_parser("doctor", help="Check installation and permissions without opening the panel")
+    doctor.add_argument("--json", action="store_true", help="Print a shareable JSON report")
+    doctor.add_argument("--desktop", action="store_true", help="Require GUI and sensor dependencies")
+    doctor.add_argument("--no-device", action="store_true", help="Skip serial device enumeration")
+    doctor.set_defaults(func=cmd_doctor)
 
     sub.add_parser("info", help="Show detected device info").set_defaults(func=cmd_info)
     sub.add_parser("on", help="Turn screen on").set_defaults(func=cmd_on)
@@ -470,6 +482,11 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def cmd_doctor(args):
+    from lumi.diagnostics import collect_checks, report
+    return report(collect_checks(desktop=args.desktop, include_devices=not args.no_device), args.json)
+
+
 def cmd_gui(args):
     """Launch the PySide6 GUI."""
     try:
@@ -484,13 +501,13 @@ def cmd_gui(args):
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        args.func(args)
+        result = args.func(args)
     except DeviceError as e:
         logger.error(str(e))
         return 2
     except KeyboardInterrupt:
         return 130
-    return 0
+    return result if isinstance(result, int) else 0
 
 
 if __name__ == "__main__":

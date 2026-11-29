@@ -14,7 +14,22 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$HERE"
 
 WITH_DAEMON=1
-[[ "${1:-}" == "--no-daemon" ]] && WITH_DAEMON=0
+case "${1:-}" in
+  "") ;;
+  --no-daemon) WITH_DAEMON=0 ;;
+  *) echo "Usage: $0 [--no-daemon]" >&2; exit 2 ;;
+esac
+
+# Fail before touching an existing installation or asking for elevated access.
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "Python 3.9 or newer is required. Install Python and its venv support." >&2
+  exit 1
+fi
+python3 "$HERE/src/lumi/diagnostics.py" --system-only
+if ! python3 -c 'import venv, ensurepip' >/dev/null 2>&1; then
+  echo "Python venv/ensurepip support is required (often packaged as python3-venv)." >&2
+  exit 1
+fi
 
 VENV="$HOME/.local/share/lumi/venv"
 BIN="$HOME/.local/bin"
@@ -26,8 +41,8 @@ if [[ ! -d "$VENV" ]]; then
 fi
 # shellcheck disable=SC1091
 source "$VENV/bin/activate"
-pip install --quiet --upgrade pip
-pip install --quiet '.[gui]'   # base + GUI (PySide6) — the GUI is the primary interface
+python -m pip install --quiet '.[gui,sensors]'   # GUI plus live CPU metrics
+python -m lumi.diagnostics --desktop --no-device
 deactivate
 
 echo "==> [2/4] Putting 'lumi' on PATH (~/.local/bin)..."
@@ -39,7 +54,7 @@ if [[ ":$PATH:" != *":$BIN:"* ]]; then
 fi
 
 echo "==> [3/4] Installing udev rule (serial access without root)..."
-if [[ ! -f /etc/udev/rules.d/99-lumi.rules ]]; then
+if ! cmp -s "$HERE/99-lumi.rules" /etc/udev/rules.d/99-lumi.rules; then
   sudo cp "$HERE/99-lumi.rules" /etc/udev/rules.d/
   sudo udevadm control --reload-rules
   sudo udevadm trigger

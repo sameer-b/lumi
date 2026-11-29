@@ -65,8 +65,14 @@ class TextWidget(Widget):
         if s.text:
             return s.text, True
         fmt = self._g("format", "{value:.0f}{unit}")
+        value, unit = s.value, s.unit
+        target_unit = self._g("unit")
+        frequency_units = {"MHz": 1, "GHz": 1000}
+        if target_unit in frequency_units and unit in frequency_units:
+            value = value * frequency_units[unit] / frequency_units[target_unit]
+            unit = target_unit
         try:
-            return fmt.format(value=s.value, unit=s.unit, rate=s.rate), True
+            return fmt.format(value=value, unit=unit, rate=s.rate), True
         except Exception:
             return f"{s.value}{s.unit}", True
 
