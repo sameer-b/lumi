@@ -54,11 +54,13 @@ def test_sensor_controls_persist_and_layout_switch_keeps_settings(sensor_editor)
     controls.size.setValue(42)
     controls.opacity.setValue(45)
     controls.source.setCurrentIndex(controls.source.findData("cpu.freq.core0"))
+    controls.unit.setCurrentText("GHz")
     with patch("lumi.gui.QColorDialog.getColor", return_value=QColor("#223344")):
         sensor_editor._choose_stat_color("cpu.freq", background=True)
     saved = overlay.load_config()["stats"]["cpu.freq"]
     assert (saved["x"], saved["y"], saved["size"]) == (140, 320, 42)
     assert saved["source"] == "cpu.freq.core0"
+    assert saved["unit"] == "GHz"
     assert saved["background_color"] == "#223344"
     assert saved["background_opacity"] == 45
     assert saved["color"] == "#FFFFFF"

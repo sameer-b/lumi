@@ -94,6 +94,7 @@ class SensorControls(NamedTuple):
     color: QPushButton
     background: QPushButton
     opacity: QSpinBox
+    unit: QComboBox
 
 
 # --------------------------------------------------------------------------- worker
@@ -916,7 +917,7 @@ class MainWindow(QMainWindow):
         self.ov_stats = QGroupBox("Sensor readouts")
         grid = QGridLayout(self.ov_stats)
         for col, title in enumerate(("Show", "Sensor", "X", "Y", "Font (px)",
-                                     "Text color", "Background", "Opacity")):
+                                     "Text color", "Background", "Opacity", "Unit")):
             grid.addWidget(QLabel(title), 0, col)
         self._stat_controls: dict[str, SensorControls] = {}
         for row, (key, settings) in enumerate(overlay.stat_settings(cfg).items(), 1):
@@ -947,7 +948,15 @@ class MainWindow(QMainWindow):
             opacity.setSuffix("%")
             opacity.setValue(settings["background_opacity"])
             opacity.setToolTip("Background opacity: 0% transparent, 100% solid. Text stays opaque.")
-            controls = SensorControls(enabled, source, *spins, color, background, opacity)
+            unit = QComboBox()
+            if key == "cpu.freq":
+                unit.addItems(["MHz", "GHz"])
+                unit.setCurrentText(settings["unit"])
+                unit.setToolTip("CPU frequency display unit")
+            else:
+                unit.addItem("°C")
+                unit.setEnabled(False)
+            controls = SensorControls(enabled, source, *spins, color, background, opacity, unit)
             self._stat_controls[key] = controls
             for col, control in enumerate(controls):
                 grid.addWidget(control, row, col)
@@ -956,12 +965,13 @@ class MainWindow(QMainWindow):
             for spin in spins:
                 spin.valueChanged.connect(self._save_stat_settings)
             opacity.valueChanged.connect(self._save_stat_settings)
+            unit.currentIndexChanged.connect(self._save_stat_settings)
         refresh = QPushButton("Refresh available sensors")
         refresh.clicked.connect(self._discover_stat_sensors)
         grid.addWidget(refresh, 4, 0, 1, 2)
         self.ov_sensor_status = QLabel("Automatic selection; unavailable readings show --.")
         self.ov_sensor_status.setWordWrap(True)
-        grid.addWidget(self.ov_sensor_status, 4, 2, 1, 6)
+        grid.addWidget(self.ov_sensor_status, 4, 2, 1, 7)
         self.ov_stats.setVisible(cur == "sensors")
         lay.addWidget(self.ov_stats)
 
@@ -1052,6 +1062,8 @@ class MainWindow(QMainWindow):
                 "background_color": controls.background.text(),
                 "background_opacity": controls.opacity.value(),
             }
+            if key == "cpu.freq":
+                cfg["stats"][key]["unit"] = controls.unit.currentText()
         overlay.save_config(cfg)
         self._refresh_ov_preview()
 

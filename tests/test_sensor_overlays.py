@@ -3,6 +3,7 @@ from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+import pytest
 from PIL import Image
 
 from lumi import overlay, sensors
@@ -42,6 +43,32 @@ def test_invalid_settings_are_bounded():
         30,
         "#FFFFFF",
     )
+    assert settings["unit"] == "MHz"
+    assert overlay.stat_settings({"stats": {"cpu.freq": {"unit": "Hz"}}})["cpu.freq"]["unit"] == "MHz"
+
+
+@pytest.mark.parametrize("unit, expected", [("MHz", "CPU 4250MHz"), ("GHz", "CPU 4.25GHz")])
+@pytest.mark.parametrize("source_key", ["cpu.freq", "cpu.freq.core0"])
+def test_frequency_display_units(unit, expected, source_key, tmp_path, monkeypatch):
+    monkeypatch.setattr(overlay, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(overlay, "CONFIG_FILE", tmp_path / "overlay.json")
+    overlay.save_config({"layout": "sensors", "stats": {
+        "cpu.freq": {"unit": unit, "source": source_key},
+    }})
+    cfg = overlay.load_config()
+    assert cfg["stats"]["cpu.freq"]["unit"] == unit
+    widget = overlay.get_layout(cfg).widgets[0]
+    source = sensors.Source()
+    source.poll = lambda: {source_key: (4250, "MHz", 0)}
+    metrics = sensors.Metrics([source])
+    metrics.poll()
+    ctx = DrawContext(480, datetime.now(), metrics)
+    assert widget._text_string(ctx)[0] == expected
+    assert metrics.get(source_key).value == 4250
+    assert metrics.get(source_key).unit == "MHz"
+    source.poll = lambda: {}
+    metrics.poll()
+    assert widget._text_string(ctx)[0] == "CPU --"
 
 
 def test_layout_uses_selected_sensor_position_color_and_size():

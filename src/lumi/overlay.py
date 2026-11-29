@@ -85,6 +85,8 @@ def stat_settings(cfg: dict) -> dict:
             "background_color": color("background_color", "#0C0E16"),
             "background_opacity": number("background_opacity", 100, 0, 100),
         }
+        if key == "cpu.freq":
+            result[key]["unit"] = "GHz" if raw.get("unit") == "GHz" else "MHz"
     return result
 
 
@@ -101,7 +103,9 @@ def get_layout(cfg: Optional[dict]):
                 label = {"cpu.freq": "CPU", "cpu.temp": "CPU", "gpu.temp": "GPU"}[key]
                 widgets.append({
                     "type": "text", "data": settings["source"],
-                    "format": label + " {value:.0f}{unit}",
+                    "format": label + (" {value:.2f}{unit}" if settings.get("unit") == "GHz"
+                                       else " {value:.0f}{unit}"),
+                    "unit": settings.get("unit"),
                     "placeholder": label + " --",
                     "pos": [settings["x"], settings["y"]],
                     "plate": {

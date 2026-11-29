@@ -126,7 +126,8 @@ Override with `--rotate 0|90|180|270` if your panel is mounted differently.
 Open the **Overlay** tab and choose **Configurable sensors**. Each readout has
 a checkbox, a sensor selector, X/Y position, font size, text color, background
 color, and background opacity (0–100%). Text remains opaque when the background
-is made transparent.
+is made transparent. CPU frequency also has a **Unit** selector for **MHz**
+(the default) or **GHz** (shown with two decimal places).
 Click **Refresh available sensors** to discover individual CPU cores and
 temperature channels. **Automatic** uses the representative CPU/GPU reading;
 you can choose a specific channel or GPU instead. Automatic CPU frequency uses
