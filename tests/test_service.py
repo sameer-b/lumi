@@ -1,0 +1,415 @@
+import json
+import socket
+import threading
+import time
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+import pytest
+
+from lumi import DeviceError, cli, overlay, service, session, state
+
+
+@pytest.fixture
+def panel_session(tmp_path, monkeypatch):
+    for name in ("STATE_FILE", "BRIGHTNESS_FILE", "UPLOADS_FILE"):
+        monkeypatch.setattr(state, name, tmp_path / name)
+    monkeypatch.setattr(state, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(overlay, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(overlay, "CONFIG_FILE", tmp_path / "overlay.json")
+    overlay.save_config({"enabled": False})
+    dev = Mock(width=480, height=480)
+    dev.lcd.sub_revision = "C"
+    dev.lcd.rom_version = 89
+    dev.lcd.display_id = "test"
+    owner = session.PanelSession()
+    owner.dev = dev
+    owner.connection_state = "ready"
+    return owner
+
+
+def test_attach_never_replays_or_reopens_an_existing_session(panel_session):
+    with patch.object(session, "Device") as device, patch.object(session.media, "play_stored") as play:
+        assert panel_session.connect()["state"] == "ready"
+        panel_session.connect()
+    device.assert_not_called()
+    play.assert_not_called()
+    panel_session.dev.close.assert_not_called()
+
+
+def test_initial_connect_restores_media_only_once(panel_session):
+    dev = panel_session.dev
+    panel_session.dev = None
+    state.save_last("video", "/tmp/clip.mp4", device_name="/mnt/SDCARD/video/clip.mp4")
+    with patch.object(session, "Device", return_value=dev) as device, \
+            patch.object(session.media, "play_stored", return_value=True) as play:
+        panel_session.connect()
+        panel_session.connect()
+    device.assert_called_once()
+    play.assert_called_once_with(dev.lcd, "/mnt/SDCARD/video/clip.mp4", stop_first=False)
+
+
+def test_overlay_replacement_does_not_restart_media_or_clear_first(panel_session):
+    dev = panel_session.dev
+    renderer = Mock(interval=2)
+    with patch.object(overlay, "OverlayRenderer", return_value=renderer), \
+            patch.object(session.media, "play_stored") as play:
+        panel_session.configure_overlay(True)
+    renderer.tick.assert_called_once_with(dev)
+    play.assert_not_called()
+    dev.clear_overlay.assert_not_called()
+    assert panel_session.next_frame > time.monotonic()
+    panel_session.configure_overlay(False)
+    dev.clear_overlay.assert_called_once()
+    assert panel_session.renderer is None
+
+
+def test_tick_waits_until_after_completed_transfer(panel_session):
+    renderer = Mock(interval=2)
+    panel_session.renderer = renderer
+    panel_session.next_frame = 0
+    with patch.object(session.time, "monotonic", side_effect=[10, 18]):
+        panel_session.tick()
+    assert panel_session.next_frame == 20
+
+
+def test_lost_link_closes_once_and_respects_reconnect_backoff(panel_session):
+    dev = panel_session.dev
+    panel_session.renderer = Mock()
+    panel_session.renderer.tick.side_effect = OSError("USB stalled")
+    panel_session.next_frame = 0
+    with pytest.raises(OSError, match="USB stalled"):
+        panel_session.tick()
+    dev.close.assert_called_once()
+    assert panel_session.connection_state == "recovering"
+    with patch.object(session, "Device") as reopen:
+        panel_session.tick()
+    reopen.assert_not_called()
+
+
+def test_deliberate_power_off_is_not_undone_by_status_or_ticks(panel_session):
+    dev = panel_session.dev
+    panel_session.power_off()
+    dev.screen_off.assert_called_once()
+    dev.close.assert_called_once()
+    with patch.object(session, "Device") as reopen:
+        panel_session.connect()
+        panel_session.tick()
+    reopen.assert_not_called()
+    assert panel_session.status()["state"] == "powered_off"
+
+
+def test_offline_overlay_settings_apply_on_future_connection(panel_session):
+    panel_session.dev = None
+    with patch.object(session, "Device") as device:
+        panel_session.configure_overlay(False)
+        assert overlay.load_config()["enabled"] is False
+        panel_session.configure_overlay(True)
+        assert overlay.load_config()["enabled"] is True
+    device.assert_not_called()
+
+
+def test_image_playback_is_persisted_for_restart(panel_session):
+    with patch.object(session.media, "play_image_stored", return_value=True):
+        panel_session.play("face.jpg", mode="image")
+    assert state.load_last()["kind"] == "image"
+    assert state.load_last()["device_name"] == "/mnt/SDCARD/img/face.jpg"
+
+
+class FakeSession:
+    """Records actual execution threads to catch accidental handler-thread I/O."""
+    def __init__(self):
+        self.emit = lambda *args: None
+        self.execution_threads = []
+        self.count = 0
+        self.close = Mock()
+        self.lost = Mock()
+        self.started = threading.Event()
+        self.release = threading.Event()
+        self.completed = threading.Event()
+
+    def tick(self):
+        self.execution_threads.append(threading.get_ident())
+
+    def status(self):
+        return {"count": self.count, "state": "ready", "info": "Simulated panel",
+                "width": 480, "height": 480, "brightness": 50, "playing": None}
+
+    def connect(self):
+        return self.status()
+
+    def library(self, mode="video"):
+        return {"files": [], "capacity": []}
+
+    def brightness(self, level):
+        self.execution_threads.append(threading.get_ident())
+        self.emit("progress", "Setting brightness", .5)
+        self.count += 1
+        return {"level": level}
+
+    def upload(self):
+        self.execution_threads.append(threading.get_ident())
+        self.started.set()
+        self.release.wait(3)
+        self.count += 1
+        self.completed.set()
+        return {"uploaded": True}
+
+
+@pytest.fixture
+def running_service(tmp_path):
+    fake = FakeSession()
+    server = service.ControlServer(fake, path=tmp_path / "run" / "control.sock")
+    stop = threading.Event()
+    errors = []
+
+    def run():
+        try:
+            server.run(stop, power_off=False)
+        except Exception as exc:
+            errors.append(exc)
+
+    worker = threading.Thread(target=run)
+    worker.start()
+    assert server.ready.wait(3), errors
+    try:
+        yield server, fake, worker
+    finally:
+        fake.release.set()
+        stop.set()
+        worker.join(4)
+        assert not worker.is_alive()
+        assert not errors
+
+
+def test_concurrent_clients_share_one_serial_execution_thread(running_service):
+    server, fake, owner = running_service
+    results = []
+    clients = [threading.Thread(target=lambda level=level: results.append(
+        service.ServiceClient(server.path).request("brightness", level=level))) for level in range(8)]
+    for client in clients:
+        client.start()
+    for client in clients:
+        client.join(3)
+    assert len(results) == fake.count == 8
+    assert set(fake.execution_threads) == {owner.ident}
+    assert server.path.stat().st_mode & 0o777 == 0o600
+
+
+def test_progress_and_result_roundtrip(running_service):
+    server, fake, _ = running_service
+    events = []
+    result = service.ServiceClient(server.path).request("brightness", level=42,
+                                                       callback=lambda *args: events.append(args))
+    assert result == {"level": 42}
+    assert events == [("progress", "Setting brightness", .5)]
+    fake.close.assert_not_called()
+
+
+def test_client_disconnect_does_not_cancel_accepted_upload(running_service):
+    server, fake, _ = running_service
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+        client.connect(str(server.path))
+        client.sendall(service._encode({"operation": "upload", "params": {}}))
+        assert fake.started.wait(2)
+    fake.release.set()
+    assert fake.completed.wait(2)
+    assert service.ServiceClient(server.path).request("status")["count"] == 1
+    fake.close.assert_not_called()
+
+
+def test_health_check_is_available_during_long_transfer(running_service):
+    server, fake, _ = running_service
+    upload = threading.Thread(target=lambda: service.ServiceClient(server.path).request("upload"))
+    upload.start()
+    try:
+        assert fake.started.wait(2)
+        assert service.ServiceClient(server.path, timeout=.5).request("ping")["lumi_version"]
+    finally:
+        fake.release.set()
+        upload.join(3)
+
+
+def test_second_service_does_not_unlink_or_close_first(running_service):
+    server, fake, _ = running_service
+    with pytest.raises(DeviceError, match="already owns"):
+        service.ControlServer(FakeSession(), server.path).run()
+    assert service.ServiceClient(server.path).request("ping")
+    fake.close.assert_not_called()
+
+
+def test_explicit_service_stop_closes_only_after_active_upload(running_service):
+    server, fake, owner = running_service
+    # Disconnect the uploader so this also exercises shutdown without a caller.
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+        client.connect(str(server.path))
+        client.sendall(service._encode({"operation": "upload", "params": {}}))
+        assert fake.started.wait(2)
+    assert service.ServiceClient(server.path).request("shutdown") == {"stopping": True}
+    fake.close.assert_not_called()
+    fake.release.set()
+    owner.join(3)
+    assert not owner.is_alive()
+    assert fake.completed.is_set()
+    fake.close.assert_called_once_with(power_off=False)
+    assert not server.path.exists()
+
+
+@pytest.mark.parametrize("message", [
+    {"version": 999, "operation": "status"},
+    {"version": 1, "operation": "close"},
+    {"version": 1, "operation": "status", "params": []},
+    ["not", "an", "object"],
+])
+def test_invalid_requests_are_rejected_without_device_work(running_service, message):
+    server, fake, _ = running_service
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+        client.settimeout(2)
+        client.connect(str(server.path))
+        client.sendall((json.dumps(message) + "\n").encode())
+        result = json.loads(client.makefile("rb").readline())
+    assert result["ok"] is False
+    assert fake.count == 0
+
+
+def test_progress_backlog_is_bounded_and_preserves_result():
+    request = service.Request("upload", {})
+    for _ in range(1000):
+        request.publish({"event": "progress", "args": ["Uploading", .5]})
+    request.publish({"ok": True, "result": "done"})
+    assert request.events.qsize() == 128
+    while request.events.qsize() > 1:
+        request.events.get_nowait()
+    assert request.events.get_nowait()["result"] == "done"
+
+
+def test_cli_commands_use_service_without_opening_hardware():
+    with patch.object(service, "ensure_service"), \
+            patch.object(service, "ServiceClient") as client, \
+            patch.object(session, "Device") as device:
+        client.return_value.request.return_value = {}
+        assert cli.main(["brightness", "55"]) == 0
+    client.return_value.request.assert_called_once_with("brightness", level=55)
+    device.assert_not_called()
+
+
+def test_client_timeout_does_not_retry_mutating_operation(monkeypatch, tmp_path):
+    connection = Mock()
+    connection.__enter__ = Mock(return_value=connection)
+    connection.__exit__ = Mock(return_value=False)
+    connection.makefile.side_effect = socket.timeout()
+    with patch.object(service.socket, "socket", return_value=connection):
+        with pytest.raises(DeviceError, match="may still be running"):
+            service.ServiceClient(tmp_path / "unused").request("play", name="clip.mp4")
+    connection.sendall.assert_called_once()
+
+
+def test_service_autostart_is_read_only_when_already_running():
+    with patch.object(service, "ServiceClient") as client, \
+            patch.object(service.subprocess, "run") as systemd, \
+            patch.object(service.subprocess, "Popen") as spawn:
+        client.return_value.request.return_value = {"lumi_version": "test"}
+        service.ensure_service()
+    client.return_value.request.assert_called_once_with("ping")
+    systemd.assert_not_called()
+    spawn.assert_not_called()
+
+
+def test_service_status_does_not_autostart_when_stopped():
+    with patch.object(service, "ServiceClient") as client, \
+            patch.object(service, "ensure_service") as start:
+        client.return_value.request.side_effect = FileNotFoundError()
+        assert cli.main(["service", "status"]) == 1
+    start.assert_not_called()
+
+
+def test_real_gui_client_attaches_without_changing_service_session(running_service, qt_app, tmp_path, monkeypatch):
+    from lumi.gui import MainWindow
+
+    server, fake, _ = running_service
+    monkeypatch.setattr(service, "control_path", lambda: server.path)
+    monkeypatch.setattr(overlay, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(overlay, "CONFIG_FILE", tmp_path / "overlay.json")
+    overlay.save_config({"enabled": False, "layout": "clock"})
+    monkeypatch.setattr(MainWindow, "_refresh_ov_preview", lambda self: None)
+    window = MainWindow()
+    try:
+        deadline = time.monotonic() + 3
+        while window.status_label.text() != "Simulated panel" and time.monotonic() < deadline:
+            qt_app.processEvents()
+            time.sleep(.01)
+        assert window.status_label.text() == "Simulated panel"
+    finally:
+        window.close()
+        qt_app.processEvents()
+    assert not window._ov_preview_timer.isActive()
+    assert fake.count == 0
+    fake.close.assert_not_called()
+    assert service.ServiceClient(server.path).request("status")["state"] == "ready"
+
+
+def test_video_is_prepared_in_client_before_serial_upload(tmp_path):
+    original = tmp_path / "source.gif"
+    converted = tmp_path / "ready.mp4"
+    with patch.object(cli, "_request") as request, \
+            patch.object(session.media, "transcode_cached", return_value=converted) as transcode:
+        request.side_effect = [{"width": 480, "height": 480}, {"destination": "/video/ready.mp4"}]
+        assert cli.main(["gif", str(original)]) == 0
+    transcode.assert_called_once_with(original, (480, 480), 0)
+    assert request.call_args_list[0].args[1] == "connect"
+    assert request.call_args_list[1].kwargs["path"] == str(converted)
+
+
+def test_session_upload_never_runs_transcoder(panel_session, tmp_path):
+    ready = tmp_path / "ready.mp4"
+    ready.write_bytes(b"prepared")
+    panel_session.dev.upload_video.return_value = "/mnt/SDCARD/video/ready.mp4"
+    dev = panel_session.dev
+    result = panel_session.upload(str(ready), play=False)
+    assert result["destination"] == "/mnt/SDCARD/video/ready.mp4"
+    assert dev.upload_video.call_args.kwargs["transcode"] is False
+    assert panel_session.playing is None
+
+
+def test_oversized_control_messages_are_rejected_before_socket_open():
+    with patch.object(service.socket, "socket") as connection:
+        with pytest.raises(DeviceError, match="too large"):
+            service.ServiceClient().request("upload", path="x" * service.MAX_MESSAGE)
+    connection.assert_not_called()
+
+
+def test_explicit_stop_command_waits_for_owner_cleanup():
+    path = Mock()
+    path.exists.side_effect = [True, False]
+    with patch.object(service, "ServiceClient") as client, \
+            patch.object(service, "control_path", return_value=path), \
+            patch("time.sleep") as sleep:
+        client.return_value.request.return_value = {"stopping": True}
+        assert cli.main(["service", "stop"]) == 0
+    client.return_value.request.assert_called_once_with("shutdown")
+    sleep.assert_called_once_with(.1)
+
+
+def test_bad_local_media_does_not_drop_healthy_panel_connection(panel_session, tmp_path):
+    invalid = tmp_path / "invalid.png"
+    invalid.write_bytes(b"not an image")
+    dev = panel_session.dev
+    server = service.ControlServer(panel_session)
+    request = service.Request("upload", {"path": str(invalid), "mode": "image"})
+    with patch.object(session.media, "upload_image", side_effect=OSError("invalid image")):
+        server._execute(request)
+    assert request.events.get_nowait()["ok"] is False
+    assert panel_session.dev is dev
+    dev.close.assert_not_called()
+
+
+def test_serial_command_failure_drops_connection_and_schedules_recovery(panel_session):
+    import serial
+    dev = panel_session.dev
+    dev.set_brightness.side_effect = serial.SerialTimeoutException("USB stalled")
+    request = service.Request("brightness", {"level": 40})
+    service.ControlServer(panel_session)._execute(request)
+    assert request.events.get_nowait()["ok"] is False
+    dev.close.assert_called_once()
+    assert panel_session.connection_state == "recovering"
+    assert panel_session.next_connect > time.monotonic()

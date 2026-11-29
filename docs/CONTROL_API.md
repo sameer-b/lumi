@@ -1,0 +1,52 @@
+# Local control API, version 1
+
+The Qt-independent `PanelSession` owns a single `Device`. `ControlServer` runs
+all session operations and overlay ticks on one thread. The GUI is a Qt adapter
+over `ServiceClient`; CLI device commands use the same client. Python library
+users can still use `Device` directly, but exclusive serial access prevents
+sharing a panel already owned by the service.
+
+The socket is `$XDG_RUNTIME_DIR/lumi/control.sock`, falling back to
+`~/.cache/lumi/control.sock`. The parent must belong to the current user and be
+private; the socket has mode 0600. A lifetime file lock prevents duplicate owners
+from unlinking an active socket or opening hardware. No TCP port is used.
+
+Each connection carries one UTF-8 JSON line:
+
+```json
+{"version": 1, "operation": "brightness", "params": {"level": 50}}
+```
+
+The server can stream progress lines (`event: "progress"`, `args: [stage, fraction]`)
+before a final response (`ok: true, result: ...` or `ok: false, error: ...`). Every
+response includes `version: 1`. Requests/responses have a 64 KiB limit.
+There are at most 16 connection handlers, 32 queued operations, and 128 buffered
+events per operation; slow clients lose old progress events, not the result.
+
+Operations are explicitly allowlisted: `status`, `connect`, `brightness`,
+`screen_on`, `screen_off`, `power_off`, `library`, `capacity`, `play`, `stop`,
+`show_image`, `upload`, `delete`, and `configure_overlay`. `ping` is a health
+check that bypasses the device queue. `shutdown` acknowledges a stop request
+without interrupting the current device operation. Only `screen_on` wakes a
+deliberately powered-off panel. Offline overlay settings are persisted for the
+next connection.
+
+Client disconnection never cancels a partially sent device command. Mutating
+requests are not retried after a timeout or an ambiguous disconnect. Inspect
+state before retrying. Service shutdown finishes the current operation; pending
+queued requests can disconnect and must not be assumed to have run.
+The user unit allows up to five minutes for shutdown before systemd forces exit.
+`lumi service stop` waits up to five minutes for the socket to be removed after
+cleanup. Uninstall uses this before removing a manually running owner's files.
+
+Video conversion runs in the CLI/GUI client before `upload`; the service accepts
+prepared panel-ready video. This keeps live overlays running while ffmpeg prepares
+media. The actual serial upload is exclusive and temporarily pauses overlay writes.
+
+The first startup resumes saved media and creates the overlay renderer. Subsequent
+client attachments read the existing session without replaying media or opening
+the port. Transport failures close the stale connection and schedule a retry
+after five seconds, retaining the existing scoped USB-reset safeguards. Overlay
+timing is scheduled after the previous completed transfer; firmware settle times
+are unchanged. Simulated integration coverage does not establish physical panel
+continuity; use the release checklist for that validation.

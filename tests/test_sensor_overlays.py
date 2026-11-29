@@ -323,47 +323,6 @@ def test_all_readouts_disabled_still_sends_nonempty_mask():
     assert device.lcd.serial_flush_output.call_count == 2
 
 
-def test_gui_enable_does_not_clear_panel_first():
-    import pytest
-
-    qt = pytest.importorskip("PySide6.QtCore")
-    from lumi.gui import DeviceWorker
-
-    app = qt.QCoreApplication.instance() or qt.QCoreApplication([])
-    worker = DeviceWorker(size='2.1"')
-    worker.dev = SimpleNamespace(width=480, clear_overlay=Mock())
-    with (
-        patch.object(overlay, "set_enabled"),
-        patch.object(overlay, "load_config", return_value={"layout": "sensors"}),
-        patch.object(overlay, "OverlayRenderer"),
-    ):
-        worker.set_overlay_enabled(True)
-        worker.dev.clear_overlay.assert_not_called()
-        assert worker._overlay_timer.isActive()
-        assert worker._overlay_timer.isSingleShot()
-        worker.set_overlay_enabled(False)
-        worker.dev.clear_overlay.assert_called_once()
-        assert not worker._overlay_timer.isActive()
-    assert app is not None
-
-
-def test_gui_waits_after_each_completed_transfer():
-    import pytest
-
-    qt = pytest.importorskip("PySide6.QtCore")
-    from lumi.gui import DeviceWorker
-
-    app = qt.QCoreApplication.instance() or qt.QCoreApplication([])
-    worker = DeviceWorker(size='2.1"')
-    worker.dev = object()
-    worker._overlay_renderer = Mock(interval=2.0)
-    worker._overlay_timer = Mock()
-    worker._overlay_tick()
-    worker._overlay_renderer.tick.assert_called_once_with(worker.dev)
-    worker._overlay_timer.start.assert_called_once_with(2000)
-    assert app is not None
-
-
 def test_overlay_read_preserves_an_already_queued_reply():
     lcd = SimpleNamespace(
         serial_flush_input=Mock(),
@@ -381,65 +340,6 @@ def test_serial_poll_uses_nonblocking_pyserial_read():
     assert LcdComm.serial_readall(transport) == b"reply"
     transport.lcd_serial.read_all.assert_called_once_with()
     transport.lcd_serial.readall.assert_not_called()
-
-
-def test_explicit_apply_leaves_playback_undisturbed():
-    import pytest
-
-    qt = pytest.importorskip("PySide6.QtCore")
-    from lumi.gui import DeviceWorker
-
-    app = qt.QCoreApplication.instance() or qt.QCoreApplication([])
-    worker = DeviceWorker(size='2.1"')
-    worker.dev = SimpleNamespace(width=480, height=480, lcd=object())
-    events = []
-    renderer = Mock()
-    renderer.tick.side_effect = lambda dev: events.append("frame") or True
-    cfg = {"layout": "sensors"}
-    with (
-        patch.object(overlay, "set_enabled"),
-        patch.object(overlay, "load_config", return_value=cfg),
-        patch.object(overlay, "OverlayRenderer", return_value=renderer),
-        patch(
-            "lumi.state.load_last",
-            return_value={"kind": "video", "device_name": "/clip.mp4"},
-        ),
-        patch(
-            "lumi.media.play_stored",
-            side_effect=lambda *a, **kw: events.append("play") or True,
-        ) as play,
-    ):
-        worker.apply_overlay()
-        play.assert_not_called()
-        assert events == ["frame"]
-        worker._overlay_timer.stop()
-    assert app is not None
-
-
-def test_media_change_queues_overlay_restore_only_when_enabled():
-    import pytest
-
-    qt = pytest.importorskip("PySide6.QtCore")
-    from lumi.gui import DeviceWorker
-
-    app = qt.QCoreApplication.instance() or qt.QCoreApplication([])
-    worker = DeviceWorker(size='2.1"')
-    worker._overlay_renderer = Mock()
-    with (
-        patch.object(overlay, "load_config", return_value={"enabled": True}),
-        patch.object(qt.QMetaObject, "invokeMethod") as invoke,
-    ):
-        worker._set_playing("/clip.mp4")
-        invoke.assert_called_once_with(
-            worker, "apply_overlay", qt.Qt.ConnectionType.QueuedConnection
-        )
-    with (
-        patch.object(overlay, "load_config", return_value={"enabled": False}),
-        patch.object(qt.QMetaObject, "invokeMethod") as invoke,
-    ):
-        worker._set_playing("/other.mp4")
-        invoke.assert_not_called()
-    assert app is not None
 
 
 def test_overlay_stop_waits_for_transfer_completion():
@@ -466,24 +366,6 @@ def test_overlay_stop_timeout_keeps_thread_reference():
     with pytest.raises(TimeoutError):
         loop.stop(timeout=0.1)
     assert loop._thread is thread
-
-
-def test_gui_releases_serial_port_before_daemon_handoff():
-    import pytest
-
-    qt = pytest.importorskip("PySide6.QtCore")
-    from lumi.gui import DeviceWorker
-
-    app = qt.QCoreApplication.instance() or qt.QCoreApplication([])
-    worker = DeviceWorker(size='2.1"')
-    dev = Mock()
-    worker.dev = dev
-    worker._overlay_timer = Mock()
-    worker.release_panel()
-    worker._overlay_timer.stop.assert_called_once()
-    dev.close.assert_called_once()
-    assert worker.dev is None
-    assert app is not None
 
 
 def test_serial_open_is_exclusive_and_write_has_timeout():

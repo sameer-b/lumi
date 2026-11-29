@@ -82,19 +82,6 @@ def test_device_retries_after_reset_and_redetects_its_port():
     second.InitializeComm.assert_called_once()
 
 
-def test_gui_stops_daemon_even_between_systemd_restarts():
-    pytest.importorskip("PySide6")
-    from lumi import gui
-
-    with (
-        patch.object(gui, "_daemon_active", return_value=False),
-        patch.object(gui, "_daemon_enabled", return_value=True),
-        patch.object(gui, "_daemon_stop") as stop,
-    ):
-        assert gui._pause_daemon() is True
-    stop.assert_called_once()
-
-
 def test_awake_detection_does_not_open_the_wake_interface():
     port = SimpleNamespace(serial_number="20080411", device="/dev/ttyTEST")
     with (

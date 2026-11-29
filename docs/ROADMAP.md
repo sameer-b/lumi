@@ -13,7 +13,7 @@ acceptance criteria rather than promised dates.
 - [x] Document contribution expectations, compatibility, and release checks.
 - [x] Run the new workflow on the fork: Python 3.9 core and 3.11/3.14 desktop passed
   in [the initial adoption run](https://github.com/sameer-b/lumi/actions/runs/46322908396).
-- [ ] Review and promote the adoption branch to the fork's default branch.
+- [x] Review and promote the adoption branch to the fork's default branch (PR #1).
 - [x] Enable issues on the fork.
 - [ ] Configure required checks on the default branch.
 - [ ] Verify clean installation on the first supported distribution.
@@ -22,15 +22,16 @@ acceptance criteria rather than promised dates.
 Exit criterion: a user on the documented supported setup installs a release
 and uses media and sensors without editing source code.
 
-## 2. Installation and device service
+## 2. Installation and device service — in progress
 
 - [ ] Stage upgrades in separate environments and provide rollback.
 - [ ] Add a desktop launcher and clear first-run setup.
-- [ ] Extract operations from GUI code into shared application services.
-- [ ] Define a versioned local API and a single device-operation queue.
-- [ ] Give one background service exclusive ownership of the serial connection.
-- [ ] Route GUI and CLI through that service; keep shutdown power-off explicit.
-- [ ] Model connection/recovery states and stable device identity.
+- [x] Extract operations from GUI code into a Qt-independent panel session.
+- [x] Define a versioned local API and a single device-operation queue.
+- [x] Give one background service exclusive ownership of the serial connection.
+- [x] Route GUI and CLI through that service; keep shutdown power-off explicit.
+- [x] Model connection/recovery states and retain existing USB identity discovery.
+- [ ] Physically verify continuity, suspend/resume, recovery, and shutdown with the new owner.
 - [ ] Make configuration saves atomic, versioned, and migration-tested.
 
 Exit criterion: opening/closing the GUI does not interrupt playback or overlays;

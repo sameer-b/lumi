@@ -2,384 +2,192 @@
 from __future__ import annotations
 
 import argparse
+import subprocess
 import sys
 
-from lumi import Device, DeviceError, find_panel
+from lumi import DeviceError
 from lumi.log import logger
-from lumi import state
 
 
-def _open(args) -> Device:
+def _request(args, operation, **params):
+    from lumi.service import ServiceClient, ensure_service
+    if (args.port != "AUTO" or args.size != '2.1"' or args.width is not None
+            or args.height is not None or args.reset):
+        raise DeviceError("Device options configure the owner service: use them with lumi daemon. "
+                          "Client commands attach to that service without opening another device.")
     try:
-        return Device(
-            com_port=args.port,
-            size=args.size,
-            brightness=state.load_brightness(),
-            width=args.width, height=args.height,
-            reset=args.reset,
-        )
-    except Exception as e:
-        # Serial/open failures now raise (they used to os._exit the process).
-        # Surface them as a DeviceError so main() reports cleanly.
-        raise DeviceError(str(e)) from e
+        ensure_service()
+        return ServiceClient().request(operation, **params)
+    except OSError as exc:
+        raise DeviceError(f"Could not reach the panel service: {exc}") from exc
 
 
 def cmd_info(args):
-    port = find_panel()
-    print(f"Awake COM port: {port}")
-    if not port:
-        print("Panel asleep or not connected; trying to wake via Device()...")
-    with _open(args) as dev:
-        print(f"Display ID : {getattr(dev.lcd, 'display_id', '?')}")
-        print(f"Sub-rev    : {getattr(dev.lcd, 'sub_revision', '?')}")
-        print(f"ROM version: {getattr(dev.lcd, 'rom_version', '?')}")
-        print(f"Size       : {dev.width}x{dev.height} ({dev.size})")
+    status = _request(args, "connect")
+    print(status["info"])
+    print(f"State      : {status['state']}")
+    print(f"Display ID : {status['display_id']}")
+    print(f"Size       : {status['width']}x{status['height']}")
+    if status.get("error"):
+        print(f"Last error : {status['error']}")
 
 
 def cmd_brightness(args):
-    with _open(args) as dev:
-        dev.set_brightness(args.level)
-        state.save_brightness(args.level)
-        print(f"Brightness set to {args.level}")
+    _request(args, "brightness", level=args.level)
+    print(f"Brightness set to {args.level}")
+
+
+def _upload(args, mode, transcode=True):
+    from pathlib import Path
+    path = Path(args.path).resolve()
+    rotate = args.rotate
+    if mode == "video" and transcode:
+        from lumi import media
+        owner = _request(args, "connect")
+        # Prepare media in the client so the service continues live overlays
+        # until the actual upload needs exclusive use of the panel.
+        path = media.transcode_cached(path, (owner["width"], owner["height"]), rotate)
+        rotate = 0
+    result = _request(args, "upload", path=str(path), mode=mode,
+                      name=args.name, rotate=rotate,
+                      play=not getattr(args, "no_play", False))
+    print("Stored -> " + result["destination"])
 
 
 def cmd_image(args):
-    """Convert & store an image on the panel's image library, then show it (cmd 140)."""
-    with _open(args) as dev:
-        dp = dev.upload_image(args.path, dest_name=args.name, rotate=args.rotate)
-        if dp:
-            state.save_last("image", args.path, device_name=dp, rotate=args.rotate)
-        print("Image: " + ("stored -> " + dp if dp else "FAILED"))
-
-
-def cmd_off(args):
-    with _open(args) as dev:
-        dev.screen_off()
-        print("Screen off")
+    _upload(args, "image", False)
 
 
 def cmd_video(args):
-    with _open(args) as dev:
-        device_path = dev.upload_video(
-            args.path, dest_name=args.name, play=not args.no_play,
-            rotate=args.rotate, transcode=not args.no_transcode,
-        )
-        if device_path:
-            state.save_last("video", args.path, device_name=device_path, rotate=args.rotate)
-        print("Video upload: " + ("OK -> " + device_path if device_path else "FAILED"))
-
-
-def cmd_ls(args):
-    from lumi import media
-    with _open(args) as dev:
-        keyword = args.path
-        merged = False
-        if keyword == "video":
-            path = media.VIDEO_DIR
-            merged = True
-        elif keyword in ("img", "images"):
-            path = media.IMG_DIR
-            merged = True
-        else:
-            path = keyword
-        if merged:
-            # The media libraries are merged with our locally-tracked uploads
-            # (the device listing is 512-byte capped); other paths list raw.
-            files = media.list_media(dev.lcd, path)
-            dirs = []
-        else:
-            dirs, files = media.list_dir(dev.lcd, path)
-        tag = "  (merged w/ local uploads)" if merged else ""
-        print(f"{path}  ({len(dirs)} dirs, {len(files)} files){tag}")
-        for d in dirs:
-            print(f"  d  {d}/")
-        for f in files:
-            print(f"  f  {f}")
-
-
-def cmd_play(args):
-    """Play a stored video by name (from /mnt/SDCARD/video/)."""
-    from lumi import media
-    name = args.name
-    device_path = name if name.startswith("/") else f"{media.VIDEO_DIR}/{name}"
-    with _open(args) as dev:
-        ok = media.play_stored(dev.lcd, device_path)
-        if ok:
-            state.save_last("video", device_path, device_name=device_path, rotate=0)
-        print("Play: " + ("OK" if ok else "FAILED (not found / not a video?)"))
-
-
-def cmd_play_img(args):
-    """Display a stored image by name (from /mnt/SDCARD/img/)."""
-    from lumi import media
-    name = args.name
-    device_path = name if name.startswith("/") else f"{media.IMG_DIR}/{name}"
-    with _open(args) as dev:
-        ok = media.play_image_stored(dev.lcd, device_path)
-        print("Play image: " + ("OK" if ok else "FAILED"))
-
-
-def cmd_stop(args):
-    """Stop current playback (cmd 121 STOP_VIDEO + cmd 150 STOP_MEDIA)."""
-    from lumi import media
-    with _open(args) as dev:
-        ok = media.stop_media(dev.lcd)
-        print("Stop: " + ("OK" if ok else "no media_stop ack"))
-
-
-def cmd_rm(args):
-    """Delete file(s) from the device by name (cmd 102).
-
-    Works for ANY known filename, including ones hidden beyond the device's
-    512-byte listing window. With --all, wipes the whole tracked library.
-    Deleting frees space in the listing window, so previously-hidden files
-    may surface in a subsequent `lumi ls`.
-    """
-    from lumi import media
-
-    if args.all:
-        with _open(args) as dev:
-            names = media.list_media(dev.lcd)  # device listing + tracked uploads
-            if not names:
-                print("Nothing to delete.")
-                return
-            last = state.load_last()
-            playing = last.get("device_name") if last and last.get("kind") == "video" else None
-            if playing:
-                media.stop_media(dev.lcd)
-            for n in names:
-                path = n if n.startswith("/") else f"{media.VIDEO_DIR}/{n}"
-                media.delete_file(dev.lcd, path)
-                state.forget_upload(path)
-                print(f"Deleted {n}")
-            state.clear_uploads()
-            if playing:
-                state.clear_last()
-        print(f"Wiped {len(names)} file(s).")
-        return
-
-    with _open(args) as dev:
-        last = state.load_last()
-        playing = last.get("device_name") if last and last.get("kind") == "video" else None
-        targets = [(n, (n if n.startswith("/") else f"{media.VIDEO_DIR}/{n}")) for n in args.names]
-        if playing and any(p == playing for _, p in targets):
-            media.stop_media(dev.lcd)  # don't delete the playing clip live
-        for n, path in targets:
-            media.delete_file(dev.lcd, path)
-            state.forget_upload(path)
-            print(f"Deleted {n}")
-        if playing and any(p == playing for _, p in targets):
-            state.clear_last()
-            print("(cleared last media — it was deleted)")
+    _upload(args, "video", not args.no_transcode)
 
 
 def cmd_gif(args):
-    """Convert a GIF to MP4 (cached) and upload+loop it. Same pipeline as `video`."""
-    with _open(args) as dev:
-        device_path = dev.upload_video(
-            args.path, dest_name=args.name, play=not args.no_play,
-            rotate=args.rotate, transcode=True,
-        )
-        if device_path:
-            state.save_last("video", args.path, device_name=device_path, rotate=args.rotate)
-        print("GIF upload: " + ("OK -> " + device_path if device_path else "FAILED"))
-
-
-def cmd_df(args):
-    """Show device storage capacity / free space (cmd 100)."""
-    from lumi import media
-    with _open(args) as dev:
-        stores = media.capacity(dev.lcd)
-    if not stores:
-        print("No capacity info returned.")
-        return
-    for i, s in enumerate(stores, 1):
-        free = s["free_kb"]
-        print(f"Store {i}: {s['used_kb']/1024:.1f} / {s['total_kb']/1024:.1f} MB used"
-              f"  ({free/1024:.1f} MB free)"
-              + ("  <- media library" if s == max(stores, key=lambda x: x["total_kb"]) else ""))
-
-
-def cmd_ls_local(args):
-    """List locally cached transcoded media (re-apply without re-transcoding)."""
-    from lumi import media
-    files = media.list_local()
-    print(f"{media.LOCAL_MEDIA_DIR}  ({len(files)} files)")
-    for f in files:
-        print(f"  {f.name}  ({f.stat().st_size} B)")
-
-
-def cmd_daemon(args):
-    """Keep the panel alive and show an idle image; TURNOFF on SIGTERM/SIGINT.
-
-    Designed for a systemd user service: starts at boot (with enable-linger),
-    and on shutdown/stop the signal handler blanks the screen before exit.
-    """
-    import signal
-    import time
-
-    stop = {"flag": False}
-
-    def on_signal(signum, frame):
-        logger.info(f"Received signal {signum}; turning screen off and exiting.")
-        stop["flag"] = True
-
-    signal.signal(signal.SIGTERM, on_signal)
-    signal.signal(signal.SIGINT, on_signal)
-
-    with _open(args) as dev:
-        # Resume last media if any (so reboots / restarts restore state).
-        last = state.load_last()
-        if last:
-            if last.get("kind") == "video" and last.get("device_name"):
-                from lumi import media
-                logger.info(f"Resuming last video: {last['device_name']}")
-                media.play_stored(dev.lcd, last["device_name"], stop_first=False)
-            elif last.get("kind") == "image":
-                from pathlib import Path
-                from lumi import media
-                if last.get("device_name"):
-                    logger.info(f"Resuming last image: {last['device_name']}")
-                    media.play_image_stored(dev.lcd, last["device_name"], stop_first=False)
-                elif last.get("path") and Path(last["path"]).exists():
-                    logger.info(f"Resuming last image: {last['path']}")
-                    media.stop_media(dev.lcd)
-                    dev.show_image(last["path"], rotate=last.get("rotate", 0))
-                else:
-                    logger.warning("Last image gone")
-        elif args.image:
-            dev.show_image(args.image, rotate=args.rotate)
-            logger.info(f"Showing idle image {args.image}")
-        else:
-            logger.info("Daemon running (no last media / idle image); panel kept awake.")
-
-        # Start the live overlay (e.g. clock) over the playing media, if enabled.
-        overlay_loop = None
-        try:
-            from lumi import overlay
-            ocfg = overlay.load_config()
-            if ocfg.get("enabled"):
-                time.sleep(2)  # let the resumed video start before overlaying it
-                overlay_loop = overlay.OverlayLoop(dev, ocfg, panel=dev.width)
-                overlay_loop.start()
-                logger.info(f"Live overlay enabled ({ocfg.get('layout', 'clock')}).")
-        except Exception as e:
-            logger.warning(f"Overlay not started: {e}")
-
-        while not stop["flag"]:
-            if overlay_loop and overlay_loop.error is not None:
-                # Exit with an error so systemd reopens the device, resumes the
-                # media, and restores the overlay with a fresh serial session.
-                raise DeviceError(f"Overlay connection lost: {overlay_loop.error}")
-            time.sleep(1)
-        # Stop the overlay loop before touching the serial line on shutdown.
-        if overlay_loop:
-            overlay_loop.stop()
-        # Clean shutdown: blank the panel before the USB link drops.
-        try:
-            dev.screen_off()
-        except Exception as e:
-            logger.warning(f"TURNOFF failed during shutdown: {e}")
+    _upload(args, "video")
 
 
 def cmd_on(args):
-    with _open(args) as dev:
-        dev.screen_on()
-        print("Screen on")
+    _request(args, "screen_on")
+    print("Screen on")
+
+
+def cmd_off(args):
+    _request(args, "screen_off")
+    print("Screen off (backlight; the service keeps the connection)")
+
+
+def cmd_ls(args):
+    if args.path in ("video", "images", "img"):
+        mode = "video" if args.path == "video" else "image"
+        result = _request(args, "library", mode=mode)
+    else:
+        result = _request(args, "library", path=args.path)
+    for name in result["directories"]:
+        print(f"  d  {name}/")
+    for name in result["files"]:
+        print(f"  f  {name}")
+
+
+def cmd_play(args):
+    _request(args, "play", name=args.name)
+    print("Playback requested: " + args.name)
+
+
+def cmd_play_img(args):
+    _request(args, "play", name=args.name, mode="image")
+    print("Image requested: " + args.name)
+
+
+def cmd_stop(args):
+    _request(args, "stop")
+    print("Playback stopped")
+
+
+def cmd_rm(args):
+    result = _request(args, "delete", names=args.names, all_files=args.all)
+    for name in result["deleted"]:
+        print(f"Delete sent: {name}")
+
+
+def cmd_df(args):
+    stores = _request(args, "capacity")
+    if not stores:
+        print("No capacity info returned.")
+    for index, store in enumerate(stores, 1):
+        print(f"Store {index}: {store['used_kb']/1024:.1f} / {store['total_kb']/1024:.1f} MB used"
+              f"  ({store['free_kb']/1024:.1f} MB free)")
+
+
+def cmd_ls_local(args):
+    from lumi import media
+    files = media.list_local()
+    print(f"{media.LOCAL_MEDIA_DIR}  ({len(files)} files)")
+    for path in files:
+        print(f"  {path.name}  ({path.stat().st_size} B)")
+
+
+def cmd_daemon(args):
+    from lumi.service import run_service
+    run_service({"com_port": args.port, "size": args.size, "width": args.width,
+                 "height": args.height, "reset": args.reset}, args.image, args.rotate)
+
+
+def cmd_service(args):
+    import time
+    from lumi.service import ServiceClient, control_path
+    try:
+        result = ServiceClient().request("status" if args.action == "status" else "shutdown")
+    except (FileNotFoundError, ConnectionRefusedError):
+        print("Panel service is not running.")
+        return 1 if args.action == "status" else 0
+    except OSError as exc:
+        raise DeviceError(f"Could not reach the panel service: {exc}") from exc
+    if args.action == "status":
+        print(result["info"])
+        print(f"State: {result['state']}")
+        if result.get("error"):
+            print(f"Last error: {result['error']}")
+    else:
+        print("Finishing any active transfer and stopping the service…")
+        deadline = time.monotonic() + 300
+        while control_path().exists():
+            if time.monotonic() >= deadline:
+                raise DeviceError("Service is still stopping. Check its log before removing or upgrading Lumi.")
+            time.sleep(.1)
+        print("Service stopped.")
 
 
 def cmd_overlay(args):
-    """Run / toggle the live overlay (clock, system stats, ...) over the panel.
-
-    By default this plays the last-applied video (or a black background if there
-    is none) and runs the overlay loop, which establishes a PERSISTENT overlay
-    via cmd 202 (colours) + cmd 208 (mask) -- the overlay stays on top of the
-    playing video and updates when it changes.
-
-    With --on/--off it only edits the config (for the daemon) and exits.
-    --list/--show print info and exit. --layout selects an overlay then runs.
-    --metrics / --sample KEY inspect sensor data without touching the device.
-    """
-    import time
-    from PIL import Image
-    from lumi import overlay, media, sensors
-
-    if args.on:
-        overlay.set_enabled(True)
-        print("Overlay enabled (the daemon will show it after media resume).")
-        return
-    if args.off:
-        overlay.set_enabled(False)
-        print("Overlay disabled.")
-        return
+    from lumi import overlay, sensors
     if args.list:
         active = overlay.load_config().get("layout")
-        for p in overlay.list_layouts():
-            mark = " *" if p["id"] == active else ""
-            print(f"{p['id']:<12} {p['label']}{mark}")
+        for layout in overlay.list_layouts():
+            print(f"{layout['id']:<12} {layout['label']}" + (" *" if layout["id"] == active else ""))
         return
-    if args.metrics:
-        m = sensors.Metrics()
-        m.poll()
-        if not m.keys():
-            print("No metrics available (install psutil / lm-sensors for more).")
-            return
-        for k in sorted(m.keys()):
-            s = m.get(k)
-            tail = f"  text={s.text!r}" if s.text else ""
-            print((f"{k:<14} {s.value} {s.unit}").rstrip() + tail)
-        return
-    if args.sample:
-        m = sensors.Metrics()
-        m.poll()
-        s = m.get(args.sample)
-        if s is None:
+    if args.metrics or args.sample:
+        metrics = sensors.Metrics()
+        metrics.poll()
+        if args.sample and metrics.get(args.sample) is None:
             print(f"unknown metric: {args.sample!r} (try: lumi overlay --metrics)")
             return 2
-        extra = f" (rate {s.rate:.3f})" if not s.text else f" text={s.text!r}"
-        print(f"{args.sample}: {s.value}{s.unit}{extra}")
+        for key in [args.sample] if args.sample else sorted(metrics.keys()):
+            sample = metrics.get(key)
+            print(f"{key}: {sample.text if sample.text else str(sample.value) + sample.unit}")
         return
     if args.show:
         import json
         print(json.dumps(overlay.load_config(), indent=2))
         return
-    layout = getattr(args, "layout", None) or args.preset
+    layout = args.layout or args.preset
     if layout:
         overlay.set_layout(layout)
-        logger.info(f"overlay: layout <- {layout}")
-
-    with _open(args) as dev:
-        if args.bg:
-            # Static image background instead of video.
-            bg = Image.open(args.bg).convert("RGB")
-            bg.thumbnail((dev.width, dev.height))
-            dev.show_image(bg)
-            logger.info(f"overlay: static background <- {args.bg}")
-        else:
-            # Play the last video so the overlay has a video to sit on.
-            last = state.load_last()
-            vname = last.get("device_name") if last and last.get("kind") == "video" else None
-            if vname:
-                media.play_stored(dev.lcd, vname)
-                logger.info(f"overlay: playing {vname}")
-            else:
-                dev.show_image(Image.new("RGB", (dev.width, dev.height), (0, 0, 0)))
-                logger.info("overlay: black background (no last video)")
-            time.sleep(2)  # let the video start before establishing the overlay
-
-        cfg = overlay.load_config()
-        loop = overlay.OverlayLoop(dev, cfg, panel=dev.width)
-        loop.start()
-        print("Overlay running (Ctrl-C to stop).")
-        try:
-            while True:
-                if loop.error is not None:
-                    raise DeviceError(f"Overlay connection lost: {loop.error}")
-                time.sleep(1)
-        except KeyboardInterrupt:
-            pass
-        finally:
-            loop.stop()
+    if args.bg:
+        from pathlib import Path
+        _request(args, "show_image", path=str(Path(args.bg).resolve()))
+    status = _request(args, "configure_overlay", enabled=not args.off)
+    print("Overlay disabled." if args.off else "Overlay enabled in the background service.")
+    if status["state"] != "ready":
+        print("Settings saved; they will apply when the panel is available.")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -390,6 +198,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--height", type=int, default=None)
     p.add_argument("--reset", action="store_true", help="Reset screen on connect")
     sub = p.add_subparsers(dest="cmd", required=True)
+
+    control = sub.add_parser("service", help="Inspect or stop the owner service without starting it")
+    control.add_argument("action", choices=("status", "stop"))
+    control.set_defaults(func=cmd_service)
 
     doctor = sub.add_parser("doctor", help="Check installation and permissions without opening the panel")
     doctor.add_argument("--json", action="store_true", help="Print a shareable JSON report")
@@ -420,7 +232,7 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("--no-play", action="store_true", help="Upload without starting playback")
     v.set_defaults(func=cmd_video)
 
-    d = sub.add_parser("daemon", help="Keep panel awake; TURNOFF on shutdown (for systemd)")
+    d = sub.add_parser("daemon", help="Run the persistent panel service; TURNOFF on shutdown")
     d.add_argument("--image", default=None, help="Idle image to show (optional)")
     d.add_argument("--rotate", type=int, default=0, help="Degrees CW for idle image (default 0)")
     d.set_defaults(func=cmd_daemon)
@@ -460,7 +272,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     ov = sub.add_parser("overlay", help="Run/toggle the live overlay (clock, system stats, ...) over the panel")
     ov.add_argument("--on", action="store_true",
-                    help="Enable the overlay in config (for the daemon) and exit")
+                    help="Enable the overlay in the background service")
     ov.add_argument("--off", action="store_true",
                     help="Disable the overlay in config and exit")
     ov.add_argument("--list", action="store_true",
@@ -502,7 +314,7 @@ def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     try:
         result = args.func(args)
-    except DeviceError as e:
+    except (DeviceError, OSError, ValueError, subprocess.CalledProcessError) as e:
         logger.error(str(e))
         return 2
     except KeyboardInterrupt:

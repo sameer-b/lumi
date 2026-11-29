@@ -89,8 +89,19 @@ def test_absent_panel_is_warning():
 
 
 def test_service_query_failure_is_warning(monkeypatch, system_tools):
+    from lumi import service
+    monkeypatch.setattr(service.ServiceClient, "request", Mock(side_effect=FileNotFoundError()))
     system_tools.side_effect = subprocess.TimeoutExpired("systemctl", 5)
     assert diagnostics.service_check().status == "warning"
+
+
+def test_diagnostics_accept_manual_owner_without_starting_systemd():
+    from lumi import service
+    with patch.object(service.ServiceClient, "request", return_value={"lumi_version": "test"}) as ping, \
+            patch.object(diagnostics, "_run") as systemd:
+        assert diagnostics.service_check().status == "ok"
+    ping.assert_called_once_with("ping")
+    systemd.assert_not_called()
 
 
 @pytest.mark.parametrize("status, exit_code", [("error", 1), ("warning", 0), ("ok", 0)])
@@ -123,4 +134,23 @@ def test_installer_aborts_before_mutation_when_preflight_fails(tmp_path):
     calls = log.read_text().splitlines()
     assert len(calls) == 1
     assert calls[0].endswith("src/lumi/diagnostics.py --system-only")
+    assert "Installing Lumi" not in result.stdout
+
+
+def test_installer_restores_active_service_if_stop_fails(tmp_path):
+    fake_python = tmp_path / "python3"
+    fake_python.write_text("#!/bin/sh\nexit 0\n")
+    fake_python.chmod(0o755)
+    fake_systemd = tmp_path / "systemctl"
+    fake_systemd.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$LUMI_TEST_LOG"\n'
+                           'case "$*" in *" stop "*) exit 1;; *) exit 0;; esac\n')
+    fake_systemd.chmod(0o755)
+    log = tmp_path / "service-calls"
+    env = dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", LUMI_TEST_LOG=str(log))
+    installer = Path(__file__).resolve().parents[1] / "install.sh"
+    result = subprocess.run(["bash", str(installer), "--no-daemon"], env=env,
+                            capture_output=True, text=True, timeout=10)
+    assert result.returncode == 1
+    assert log.read_text().splitlines() == ["--user is-active -q lumi.service",
+                                            "--user stop lumi.service", "--user start lumi.service"]
     assert "Installing Lumi" not in result.stdout
