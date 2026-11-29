@@ -11,9 +11,11 @@ acceptance criteria rather than promised dates.
 - [x] Add read-only diagnostics and installation prerequisite checks.
 - [x] Add a CI definition covering core, desktop, wheels, and source archives.
 - [x] Document contribution expectations, compatibility, and release checks.
-- [ ] Run the new workflow on the fork and resolve failures.
+- [x] Run the new workflow on the fork: Python 3.9 core and 3.11/3.14 desktop passed
+  in [the initial adoption run](https://github.com/sameer-b/lumi/actions/runs/46322908396).
 - [ ] Review and promote the adoption branch to the fork's default branch.
-- [ ] Enable issues and configure required checks on that branch.
+- [x] Enable issues on the fork.
+- [ ] Configure required checks on the default branch.
 - [ ] Verify clean installation on the first supported distribution.
 - [ ] Publish a numbered release with artifacts and known limitations.
 
