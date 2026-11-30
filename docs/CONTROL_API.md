@@ -57,6 +57,13 @@ Client disconnection never cancels a partially sent device command. Mutating
 requests are not retried after a timeout or an ambiguous disconnect. Inspect
 state before retrying. Service shutdown finishes the current operation; pending
 queued requests can disconnect and must not be assumed to have run.
+Upload requests pin a read-only descriptor before acceptance, so unlinking or
+atomically replacing a client's temporary/conversion file cannot invalidate an
+accepted queued transfer. Inputs must be nonempty regular files of at most
+512 MiB. Descriptors are released on completion, queue rejection, and shutdown
+cancellation. The original client path is persisted rather than the temporary
+`/proc/self/fd` path. Editing the same inode in place during a transfer remains
+unsupported; producers should publish completed files by atomic replacement.
 The user unit allows up to five minutes for shutdown before systemd forces exit.
 `lumi service stop` waits up to five minutes for the socket to be removed after
 cleanup. Uninstall uses this before removing a manually running owner's files.

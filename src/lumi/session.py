@@ -184,7 +184,7 @@ class PanelSession:
         self._restore_overlay()
         return self.status()
 
-    def upload(self, path, mode="video", name=None, rotate=0, play=True):
+    def upload(self, path, mode="video", name=None, rotate=0, play=True, source_path=None):
         if mode not in ("video", "image"):
             raise ValueError("Library must be video or image.")
         if not isinstance(path, str) or not Path(path).is_file():
@@ -202,7 +202,7 @@ class PanelSession:
         if not destination:
             raise DeviceError("Panel did not confirm the upload.")
         if play:
-            state.save_last(mode, path, device_name=destination, rotate=rotate)
+            state.save_last(mode, source_path or path, device_name=destination, rotate=rotate)
             self.playing = destination
             self._restore_overlay()
         else:

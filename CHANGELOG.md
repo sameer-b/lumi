@@ -2,6 +2,11 @@
 
 ## Unreleased — community fork baseline
 
+- Accepted upload inputs stay open across client disconnects and atomic source
+  replacement. Regular-file/size checks run before queue acceptance; completion,
+  queue rejection, and shutdown release descriptors. Saved state keeps the
+  original source path.
+
 - GUI/CLI Face duplication, styling reset, and default-face restoration;
   concurrent imports/copies use a library lock. Sample previews use a bounded
   64-entry/8 MiB content cache and return independent images.
