@@ -109,7 +109,7 @@ def test_reply_measurements_separate_polling_from_drain_sleeps():
     now = [0.]
     replies = [b"ack"]
     lcd = SimpleNamespace(serial_readall=lambda: replies.pop() if replies else b"", serial_flush_input=Mock())
-    with recording(recorder), patch.object(media.time, "time", side_effect=lambda: now[0]), \
+    with recording(recorder), patch.object(media.time, "monotonic", side_effect=lambda: now[0]), \
             patch.object(media.time, "sleep", side_effect=lambda seconds: now.__setitem__(0, now[0] + seconds)):
         assert media.read_text(lcd, .1, flush_input=False) == "ack"
     assert recorder.counters["usb.reply_bytes"] == 3
@@ -147,3 +147,26 @@ def test_perf_cli_never_autostarts_and_benchmark_json_is_clean(capsys):
     assert cli.main(["benchmark", "--frames", "2", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["counters"]["overlay.frames_sent"] == 2
     assert cli.main(["benchmark", "--frames", "1001"]) == 2
+
+
+def test_noisy_reply_drains_have_absolute_time_and_byte_bounds():
+    now = [0.]
+    def noisy():
+        now[0] += .1
+        return b'noise'
+    lcd = SimpleNamespace(serial_readall=noisy)
+    with patch.object(media.time, "monotonic", side_effect=lambda: now[0]):
+        with pytest.raises(OSError, match='did not settle'):
+            media.read_text(lcd, .1, flush_input=False)
+    assert now[0] <= 1.3
+    lcd.serial_readall = lambda: b'x' * (64 * 1024 + 1)
+    with pytest.raises(OSError, match='64 KiB'):
+        media.read_text(lcd, .1, flush_input=False)
+
+
+@pytest.mark.parametrize('timeout', [float('inf'), float('nan'), -1, 31, True])
+def test_invalid_reply_windows_are_rejected_before_flushing(timeout):
+    lcd = Mock()
+    with pytest.raises(ValueError):
+        media.read_text(lcd, timeout)
+    lcd.serial_flush_input.assert_not_called()

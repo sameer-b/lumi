@@ -238,6 +238,13 @@ def cmd_performance(args):
     report(result, args.json)
 
 
+def cmd_soak(args):
+    from lumi.soak import capture
+    result = capture(args.output, args.duration, args.interval, args.label)
+    print(f"Soak evidence saved to {args.output}: {result['samples']} samples, {result['errors']} errors.")
+    return 0 if result['completed'] else 2
+
+
 def cmd_benchmark(args):
     from lumi.performance import benchmark, report
     report(benchmark(args.face, args.frames, not args.static), args.json)
@@ -269,6 +276,12 @@ def build_parser() -> argparse.ArgumentParser:
     cache.add_argument("--json", action="store_true")
     cache.set_defaults(func=cmd_cache)
 
+    soak = sub.add_parser("soak", help="Record finite read-only evidence from an already running owner")
+    soak.add_argument("--output", required=True, help="New JSONL file; existing files are never replaced")
+    soak.add_argument("--duration", type=float, default=28800, help="Seconds, up to 86400 (default: eight hours)")
+    soak.add_argument("--interval", type=float, default=60, help="Seconds between reports, 10–3600 (default: 60)")
+    soak.add_argument("--label", default="", help="Panel/firmware/commit/Face/desktop notes, at most 300 characters")
+    soak.set_defaults(func=cmd_soak)
     performance = sub.add_parser("perf", help="Read measurements from the running owner without starting it")
     performance.add_argument("--json", action="store_true")
     performance.set_defaults(func=cmd_performance)

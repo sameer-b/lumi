@@ -2,6 +2,10 @@
 
 ## 0.2.0rc1 — community adoption preview
 
+- Monotonic, byte/time-bounded firmware reply drains prevent noisy devices from
+  holding the owner indefinitely; ordinary conservative windows remain.
+- Read-only bounded `lumi soak` evidence recording and an explicit physical
+  validation/protocol-investigation handoff.
 - Portable attributed image/font Face bundles with bounded native decoding,
   checksum/path validation, staged mask-budget checks, and recovery behavior.
 - Visual Face editing with snapping, groups, palettes, variables, validated

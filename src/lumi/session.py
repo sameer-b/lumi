@@ -30,7 +30,12 @@ class PanelSession:
 
     def performance(self):
         """Return a snapshot without touching the panel or configuration."""
-        return self.telemetry.snapshot()
+        from lumi import __version__
+        result = self.telemetry.snapshot()
+        result['lumi_version'] = __version__
+        result['owner'] = {'state': self.connection_state, 'face_id': self.face_id,
+                           'last_error': self.last_error, 'media_playing': bool(self.playing)}
+        return result
 
     def status(self):
         dev = self.dev

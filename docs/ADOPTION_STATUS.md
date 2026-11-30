@@ -79,3 +79,9 @@ Release preparation targets **0.2.0rc1**, a qualified community adoption preview
 The tag workflow reruns exact-commit checks and attaches audited distributions,
 checksums, provenance and explicit limitations. Stable hardware/native-desktop
 claims remain blocked on issue #10; release publication alone does not close it.
+
+PR #20 completed the curated catalog and passed required CI. The remaining
+physical protocol/performance checks now have a concrete handoff in
+docs/HARDWARE_VALIDATION.md and finite read-only `lumi soak` evidence recording.
+A newly found unbounded noisy reply drain is fixed without lowering normal
+protocol waits. These tools do not check off physical evidence requirements.

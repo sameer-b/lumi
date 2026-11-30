@@ -328,7 +328,7 @@ def test_overlay_read_preserves_an_already_queued_reply():
         serial_flush_input=Mock(),
         serial_readall=Mock(return_value=b"seq_png_init_sucess\x00"),
     )
-    with patch("lumi.media.time.time", side_effect=[0, 0, 0.05, 1]):
+    with patch("lumi.media.time.monotonic", side_effect=[0, 0, 0.05, 1]):
         reply = read_text(lcd, 0.1, flush_input=False)
     assert reply == "seq_png_init_sucess"
     lcd.serial_flush_input.assert_not_called()
