@@ -1,0 +1,51 @@
+# Autonomous adoption status
+
+The maintainer authorized continuing the established roadmap, creating audit
+PRs and merging them after checks pass without waiting for human review.
+Required checks protect master, including administrators. Human approval is not
+required. Feature branches run CI through their PR; master also runs CI after
+each merge. Repository auto-merge is enabled.
+
+## Completed baseline
+
+PRs #1–#9 established diagnostics, a persistent owner/API, staged upgrades and
+rollback, atomic settings, the local Faces gallery, desktop Setup, performance
+reports, and measured encoding optimizations. The existing suite has 253 passing
+desktop tests plus the separately run installed-environment smoke check.
+
+## Execution order
+
+1. Complete local sharing controls and bounded caches.
+2. Share sensor snapshots, schedule providers independently, and schedule clocks
+   at visible boundaries while preserving serial exclusivity.
+3. Add portable assets with bounded decoding, path validation, and round-trip tests.
+4. Add the visual editor: snapping, groups, palettes, and declarative variables.
+5. Add a curated community catalog using repository contributions and verified imports.
+6. Exercise clean-install/release automation, build numbered preview artifacts,
+   and finish every independently verifiable release check.
+7. Keep physical-only checks open until actual evidence is available.
+
+The roadmap remains the acceptance checklist. Do not check an item off merely
+because a related foundation exists. Each implementation PR records its tests,
+observed results, and limits. Update this document as work is merged.
+
+## Maintainer issue list
+
+Physical/native-desktop validation is tracked in the repository issue titled
+**Physical and native-desktop validation needed before stable release**. This
+includes visual output/continuity, clean native-desktop use, disruptive lifecycle
+tests, overnight physical soak, kernel-wakeup measurements, and safe minimum
+settle times. Simulated behavior and USB replies cannot complete those checks.
+
+Use conservative protocol defaults while these checks remain open. A numbered
+preview can carry explicit limitations; a stable hardware-validation claim
+requires the evidence in the release checklist. Do not suspend/reboot this host
+or claim visual success while the maintainer is away.
+
+## Resuming work
+
+Read this file, docs/ROADMAP.md, open issues, and the latest merged audit PRs;
+inspect the checkout before editing. The active conversation goal tracks the
+remaining roadmap. No tool in this session can guarantee resuming this coding
+thread when account usage resets. Durable commits, PRs, and this record are the
+recovery path if execution is interrupted by usage limits.

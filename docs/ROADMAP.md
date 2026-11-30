@@ -15,7 +15,8 @@ acceptance criteria rather than promised dates.
   in [the initial adoption run](https://github.com/sameer-b/lumi/actions/runs/46322908396).
 - [x] Review and promote the adoption branch to the fork's default branch (PR #1).
 - [x] Enable issues on the fork.
-- [ ] Configure required checks on the default branch.
+- [x] Configure required Python 3.9 core and Python 3.11/3.14 desktop checks on
+  master, including administrators; PRs can merge automatically without human approval.
 - [ ] Verify clean installation on the first supported distribution.
 - [ ] Publish a numbered release with artifacts and known limitations.
 
