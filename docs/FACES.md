@@ -14,7 +14,7 @@ transfer runs; only the latest pending GUI choice is sent afterward. Accepted
 transfers finish even if you close the GUI. The new gallery has automated,
 simulated coverage; physical-panel validation remains on the release checklist.
 
-Use **Import face…** to add a JSON file, then click its tile to apply it.
+Use **Import face…** to add a JSON file or `.lumiface` bundle, then click its tile to apply it.
 **Export selected face…** includes the selected accent, unit, and sensor mappings
 as its defaults. Imports do not automatically apply. Built-in and imported IDs
 use separate namespaces; an import cannot replace a built-in. An identical
@@ -78,8 +78,8 @@ Start by exporting a built-in and changing its ID/name. A minimal complete face:
 
 Schema 1 accepts text, bars, and solid plates. Coordinates use panel pixels;
 text positions default to the center anchor. Text uses installed fallback fonts.
-Images, videos, custom font files, scripts, remote assets, and archives are not
-part of this schema. Use the Media tab for the underlying image/video.
+Schema 2 adds bundled static images and fonts (see below). Videos, scripts,
+and remote assets are not accepted in Face definitions. Use the Media tab for the underlying image/video.
 
 | Widget | Fields |
 | --- | --- |
@@ -103,7 +103,7 @@ to discover channel IDs on your machine. If a mapped channel disappears, the
 automatic role is used when available. Portable faces should prefer automatic
 roles over machine-specific channel IDs.
 
-Files are limited to 64 KiB and 32 widgets, with a 2–60 second scheduling interval.
+JSON manifests are limited to 256 KiB and 32 widgets, with a 2–60 second scheduling interval.
 Physical transfer time determines the actual refresh rate. Imports are rendered
 with normal and extreme sample readings to check the panel's mask budget;
 opaque text backings usually reduce fragmentation. Every changed live face frame
@@ -128,5 +128,49 @@ No device protocol can promise an atomic visible switch after a partial USB
 write. See [settings recovery](SETTINGS.md) and [the control API](CONTROL_API.md).
 
 The Overlay tab still offers the earlier sensor editor and custom layouts.
-Community catalog downloads, bundled media assets, and a visual editor remain
+Community catalog downloads and a visual editor remain
 on the [roadmap](ROADMAP.md).
+
+## Portable image and font bundles
+
+Schema 1 remains supported. Schema 2 adds `assets`, a map of IDs to metadata:
+
+```json
+"assets": {
+  "logo": {
+    "path": "assets/logo.png", "kind": "image",
+    "sha256": "<64 lowercase hexadecimal digits>", "bytes": 1234,
+    "author": "Artist", "license": "CC0-1.0", "notice": "Optional attribution"
+  }
+}
+```
+
+The manifest entry's bytes and checksum must match the actual file. Image widgets
+use `{"type":"image","asset":"logo","pos":[240,240],"size":[64,64]}`;
+anchors are `center` or `nw`. Text widgets may set `"font":"font-id"` for
+a declared font asset. No paths from widgets are accepted. An opaque 480×480
+image can supply a background; underlying device video remains in the Media tab.
+
+A `.lumiface` is a plain ZIP with `face.json`, the exact declared
+`assets/ID.extension` files, and an optional regenerated `preview.png`. Each asset
+requires author/license metadata; export preserves notices. Only bundle assets
+you have permission to redistribute. Bundles have at most 16 assets and 32 MiB
+of file/uncompressed content. Images support static PNG/JPEG/WebP, at most
+16 MiB, 4096 pixels per dimension and four million pixels. Fonts support
+TTF/OTF at most 2 MiB. Manifests have at most 32 widgets.
+
+Imports reject traversal, unknown/duplicate members, symlinks, encryption,
+ZIP64, ZIP comments, oversized directories and checksum mismatches. Native
+decoding runs in a separate worker with a ten-second timeout, four CPU seconds
+and a 512 MiB address-space limit. These resource limits contain accidental
+resource exhaustion; they are not an operating-system security sandbox. The
+staged rendered layout must pass its mask budget before persistent publication.
+
+Assets live by SHA-256 under `~/.local/share/lumi/face-assets/`, independently
+of the original download. Imports are explicit permanent library additions;
+they are not conversion-cache entries and `lumi cache clear` retains them.
+Export asset-bearing Faces as `.lumiface`; JSON alone cannot carry their files.
+Asset-free Faces can use either format. Missing/changed assets produce a useful
+error; reimport the original bundle to repair them. Gallery errors are isolated
+to the affected Face. Rendering failures keep the last working physical frame,
+and saved resources are checked before opening the panel.

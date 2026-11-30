@@ -392,6 +392,7 @@ class OverlayRenderer:
         self.metrics = metrics if metrics is not None else Metrics(sources_for_keys(self.layout.keys))
         self._face_budget = cfg.get("layout") == "face"
         self._budget_warned = False
+        self._render_error = None
         self.fonts = FontResolver()
         self._prev: Optional[np.ndarray] = None  # previous layer (H,W,4) uint8
         self._ticks = 0
@@ -444,8 +445,17 @@ class OverlayRenderer:
             self._checked_clock = tuple(rendered)
         ctx = DrawContext(panel=self.panel, now=now,
                           metrics=self.metrics, fonts=self.fonts)
-        with measure("overlay.render"):
-            new = np.asarray(self.layout.render(ctx))
+        try:
+            with measure("overlay.render"):
+                new = np.asarray(self.layout.render(ctx))
+            self._render_error = None
+        except Exception as exc:
+            count("overlay.render_failures")
+            message = str(exc)
+            if message != self._render_error:
+                logger.warning("Overlay rendering failed; keeping the previous frame: %s", message)
+                self._render_error = message
+            return False
         with measure("overlay.diff"):
             changed = self._prev is None or bool(np.any(new != self._prev))
         due = (self._ticks % 60 == 0)

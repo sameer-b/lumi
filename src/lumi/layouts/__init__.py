@@ -35,6 +35,7 @@ class Layout:
     label: str = ""
     interval: float = 1.0
     widgets: list = field(default_factory=list)
+    strict: bool = False
     _static: ByteCache = field(default_factory=lambda: ByteCache(max_entries=64, max_bytes=512 * 1024), repr=False, compare=False)
 
     @classmethod
@@ -44,12 +45,15 @@ class Layout:
             try:
                 widgets.append(make_widget(w))
             except Exception as e:
+                if spec.get("strict"):
+                    raise
                 logger.warning(f"layout {spec.get('id')}: bad widget {w!r}: {e}")
         return cls(
             id=str(spec.get("id", "layout")),
             label=str(spec.get("label", spec.get("id", "layout"))),
             interval=float(spec.get("interval", 1.0)),
             widgets=widgets,
+            strict=bool(spec.get("strict", False)),
         )
 
     @property
@@ -80,6 +84,8 @@ class Layout:
             try:
                 layer = w.render(ctx)
             except Exception as e:
+                if self.strict:
+                    raise
                 logger.warning(f"widget {getattr(w, 'type', w)} render failed: {e}")
                 continue
             if layer is not None:

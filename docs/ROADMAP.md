@@ -42,7 +42,8 @@ disconnects recover predictably without competing device owners.
 
 - [x] Define a versioned declarative JSON overlay face with metadata, compatibility,
   sensor roles, and generated sample previews.
-- [ ] Add bundled media/font assets with bounded decoding and path validation.
+- [x] Add bundled static image/font assets with bounded decoding, path validation,
+  attribution, and round-trip sharing; device video stays in Media.
 - [x] Separate definitions from local accent/unit overrides and sensor mappings.
 - [x] Validate JSON imports and resource limits; fall back for missing sensors.
 - [x] Ship a local gallery of useful faces and immediate local previews.

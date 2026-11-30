@@ -7,11 +7,14 @@ clock digits don't jitter as they change.
 from __future__ import annotations
 
 import os
+import hashlib
+from io import BytesIO
 from pathlib import Path
 
 from PIL import ImageFont
 
 from lumi.log import logger
+from lumi.cache import ByteCache
 
 _FONT_DIRS = [
     "/usr/share/fonts/TTF",
@@ -35,20 +38,39 @@ class FontResolver:
     """Resolves a TrueType font at a given pixel size, caching the result."""
 
     def __init__(self) -> None:
-        self._cache: dict = {}
+        self._cache = ByteCache(max_entries=128, max_bytes=16 * 1024 * 1024)
         self.cache_token = object()
 
-    def get(self, size: int):
-        size = max(1, int(size))
-        if size in self._cache:
-            return self._cache[size]
+    def get(self, size: int, asset=None):
+        size = max(1, min(512, int(size)))
+        if asset is not None:
+            key = ("asset", asset["sha256"], size)
+            cached = self._cache.get(key)
+            if cached is not None:
+                return cached
+            path = Path(asset["path"])
+            if path.is_symlink() or path.stat().st_size != asset["bytes"] or asset["bytes"] > 2 * 1024 * 1024:
+                raise ValueError("Bundled font changed or exceeds its size limit.")
+            data = path.read_bytes()
+            if hashlib.sha256(data).hexdigest() != asset["sha256"]:
+                raise ValueError("Bundled font checksum changed.")
+            font = ImageFont.truetype(BytesIO(data), size)
+            self._cache.put(key, font, 2 * len(data) + size * size * 4)
+            return font
+        key = ("default", size)
+        cached = self._cache.get(key)
+        if cached is not None:
+            return cached
         for name in _FONT_FILES:
             for d in _FONT_DIRS:
                 p = os.path.join(d, name)
                 if os.path.isfile(p):
                     try:
-                        f = ImageFont.truetype(p, size)
-                        self._cache[size] = f
+                        if os.path.getsize(p) > 16 * 1024 * 1024:
+                            continue
+                        data = Path(p).read_bytes()
+                        f = ImageFont.truetype(BytesIO(data), size)
+                        self._cache.put(key, f, 2 * len(data) + size * size * 4)
                         return f
                     except Exception:  # pragma: no cover - corrupt font
                         pass
@@ -60,5 +82,5 @@ class FontResolver:
             f = ImageFont.load_default(size=size)  # type: ignore[call-arg]
         except TypeError:
             f = ImageFont.load_default()
-        self._cache[size] = f
+        self._cache.put(key, f, size * size * 4 + 4096)
         return f
