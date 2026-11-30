@@ -1,4 +1,4 @@
-"""Bounded, in-memory measurements for one owner thread; no polling or log sink."""
+"""Bounded, thread-safe owner/sampler measurements; no polling or log sink."""
 from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import wraps
@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import resource
 import time
+import threading
 
 _ACTIVE = ContextVar("lumi_performance", default=None)
 MAX_STAGES = 64
@@ -15,6 +16,7 @@ MAX_COUNTERS = 32
 
 class Recorder:
     def __init__(self):
+        self._lock = threading.Lock()
         self.started = time.perf_counter()
         self.cpu_started = time.process_time()
         usage = resource.getrusage(resource.RUSAGE_SELF)
@@ -23,6 +25,10 @@ class Recorder:
         self.counters = {}
 
     def duration(self, name, seconds, failed=False):
+        with self._lock:
+            self._duration(name, seconds, failed)
+
+    def _duration(self, name, seconds, failed=False):
         if not math.isfinite(seconds) or seconds < 0:
             return
         if name not in self.stages:
@@ -40,9 +46,10 @@ class Recorder:
         item["last_ms"] = milliseconds
 
     def increment(self, name, amount=1):
-        if name not in self.counters and len(self.counters) >= MAX_COUNTERS:
-            return
-        self.counters[name] = self.counters.get(name, 0) + amount
+        with self._lock:
+            if name not in self.counters and len(self.counters) >= MAX_COUNTERS:
+                return
+            self.counters[name] = self.counters.get(name, 0) + amount
 
     def snapshot(self):
         elapsed = max(0., time.perf_counter() - self.started)
@@ -54,15 +61,17 @@ class Recorder:
                       if line.startswith(("VmRSS:", "VmHWM:"))}
         except (OSError, ValueError, IndexError):
             memory = {}
+        with self._lock:
+            stages = {name: {**item, "mean_ms": item["total_ms"] / item["count"]}
+                      for name, item in sorted(self.stages.items())}
+            counters = dict(sorted(self.counters.items()))
         return {"schema_version": 1, "elapsed_s": elapsed,
                 "process": {"pid": os.getpid(), "cpu_s": cpu,
                             "cpu_percent": 100 * cpu / elapsed if elapsed else 0.,
                             "rss_bytes": memory.get("VmRSS"), "peak_rss_bytes": memory.get("VmHWM"),
                             "voluntary_context_switches": usage.ru_nvcsw - self.switches[0],
                             "involuntary_context_switches": usage.ru_nivcsw - self.switches[1]},
-                "stages": {name: {**item, "mean_ms": item["total_ms"] / item["count"]}
-                           for name, item in sorted(self.stages.items())},
-                "counters": dict(sorted(self.counters.items()))}
+                "stages": stages, "counters": counters}
 
 
 @contextmanager

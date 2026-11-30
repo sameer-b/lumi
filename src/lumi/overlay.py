@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
@@ -230,22 +230,25 @@ def list_presets() -> list:
 # --- rendering -------------------------------------------------------------
 
 _preview_metrics = {}
-_preview_source_metrics: Optional[Metrics] = None
 _preview_fonts = FontResolver()
 _preview_poll_lock = threading.Lock()
 _preview_last_poll = 0.0
 
 
-def _poll_preview_metrics():
-    global _preview_metrics, _preview_source_metrics, _preview_last_poll
+def _poll_preview_metrics(keys):
+    global _preview_metrics, _preview_last_poll
     try:
-        if _preview_source_metrics is None:
-            _preview_source_metrics = Metrics()
-        _preview_source_metrics.poll()
-        # Publish a complete snapshot; Qt never waits for external sensor tools.
-        _preview_metrics = _preview_source_metrics.snapshot()
+        from lumi.service import ServiceClient
+        from lumi.sensor_hub import decode_samples
+        snapshot = {}
+        keys = list(dict.fromkeys(keys))
+        for offset in range(0, len(keys), 16):
+            response = ServiceClient(timeout=2).request("metrics", keys=keys[offset:offset + 16])
+            snapshot.update(decode_samples(response["samples"]))
+        _preview_metrics = snapshot
     except Exception as e:
-        logger.warning(f"overlay: preview sensor poll failed: {e}")
+        _preview_metrics = {}
+        logger.debug(f"overlay: preview snapshot unavailable: {e}")
     finally:
         _preview_last_poll = time.monotonic()
         _preview_poll_lock.release()
@@ -253,11 +256,11 @@ def _poll_preview_metrics():
 
 def render_layer(cfg: dict, panel: int, now: datetime) -> Image.Image:
     """Render the active layout to a transparent RGBA layer. Shared by the
-    device push path and the GUI preview (WYSIWYG). Shares a background-polled
-    snapshot between previews so external sensor tools never block Qt."""
+    device push path and the GUI preview (WYSIWYG). Reads owner snapshots in the
+    background so external sensor tools never block Qt or duplicate normal polling."""
     layout = get_layout(cfg)
     if time.monotonic() - _preview_last_poll >= 1 and _preview_poll_lock.acquire(False):
-        threading.Thread(target=_poll_preview_metrics, name="lumi-preview-sensors",
+        threading.Thread(target=_poll_preview_metrics, args=(layout.keys,), name="lumi-preview-sensors",
                          daemon=True).start()
     ctx = DrawContext(panel=panel, now=now, metrics=_preview_metrics, fonts=_preview_fonts)
     return layout.render(ctx)
@@ -367,6 +370,10 @@ class OverlayRenderer:
         self.panel = panel
         self._log_frames = log_frames
         self.layout = get_layout(cfg)
+        self._clock_keys = frozenset(self.layout.keys)
+        self._clock_only = bool(self._clock_keys) and self._clock_keys <= {"clock.time", "clock.date"}
+        self._checked_at = self._sent_at = None
+        self._checked_clock = self._sent_clock = None
         self.metrics = metrics if metrics is not None else Metrics(sources_for_keys(self.layout.keys))
         self._face_budget = cfg.get("layout") == "face"
         self._budget_warned = False
@@ -381,7 +388,22 @@ class OverlayRenderer:
 
     @property
     def interval(self) -> float:
+        if self._clock_only and self._prev is not None and self._sent_at is not None:
+            now = datetime.now()
+            if self._clock_bucket(now) == self._sent_clock:
+                boundary = now.replace(second=0, microsecond=0) + timedelta(minutes=1) if "clock.time" in self._clock_keys else (
+                    now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1))
+                return max(.1, (boundary - now).total_seconds())
         return float(self.layout.interval)
+
+    def _clock_bucket(self, now):
+        return (now.strftime("%H:%M") if "clock.time" in self._clock_keys else None,
+                now.strftime("%b %d") if "clock.date" in self._clock_keys else None)
+
+    @property
+    def clock_changed(self):
+        return (self._clock_only and self._prev is not None and self._checked_at is not None
+                and self._clock_bucket(datetime.now()) != self._checked_clock)
 
     def reset(self) -> None:
         self._prev = None
@@ -397,6 +419,14 @@ class OverlayRenderer:
         except Exception as e:
             logger.warning(f"overlay: metric poll failed: {e}")
         now = datetime.now()
+        self._checked_at = now
+        if self._clock_only:
+            rendered = list(self._clock_bucket(now))
+            for index, key in enumerate(("clock.time", "clock.date")):
+                sample = self.metrics.get(key) if key in self._clock_keys else None
+                if sample is not None and sample.text is not None:
+                    rendered[index] = sample.text
+            self._checked_clock = tuple(rendered)
         ctx = DrawContext(panel=self.panel, now=now,
                           metrics=self.metrics, fonts=self.fonts)
         with measure("overlay.render"):
@@ -424,6 +454,8 @@ class OverlayRenderer:
             # was cleared externally (media change, glitch).
             self._prev = new
             dev.push_overlay_frame(frame)
+            self._sent_at = now
+            self._sent_clock = self._checked_clock
             count("overlay.frames_sent")
             if self._log_frames:
                 logger.info("overlay frame sent (cmd 202 + 208; visual display is not acknowledged)")

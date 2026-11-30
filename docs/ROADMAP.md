@@ -71,13 +71,16 @@ application. Imported faces must not execute arbitrary code.
 - [x] Vectorize mask run detection and compare against the reference encoder
   across exhaustive, randomized, capped, and full-panel inputs.
 - [ ] Establish physical-session CPU, memory, kernel wakeups, and subprocess baselines.
-- [ ] Share metric snapshots; poll only needed sources at independent intervals.
+- [x] Share owner/preview metric snapshots; poll needed native providers in one
+  background sampler at independent intervals with expiring preview demand.
 - [x] Filter overlay polling to providers needed by the active layout.
 - [x] Pause hidden GUI previews and defer media decoding/listing and sensor discovery.
-- [ ] Schedule clocks at their visible change boundaries.
+- [x] Schedule digital clocks/dates at visible boundaries and catch wall-clock
+  jumps and transfers crossing a boundary.
 - [x] Bound conversion/thumbnail caches and retain bounded sensor history.
 - [ ] Cache static layout layers.
-- [ ] Keep only the latest pending frame; never overlap protocol transfers.
+- [x] Generate periodic frames only when the owner is ready, without a periodic
+  frame backlog; retain only the latest pending GUI Face and serialize transfers.
 - [ ] Measure required settle times separately from reply deadlines.
 - [ ] Experiment with parsed replies, write batching, and firmware-supported deltas.
 - [ ] Keep conservative fallbacks and prove improvements with hardware soak tests.

@@ -239,6 +239,22 @@ def test_progress_and_result_roundtrip(running_service):
     fake.close.assert_not_called()
 
 
+def test_sensor_snapshot_endpoint_bypasses_an_active_transfer(running_service):
+    server, fake, _ = running_service
+    sender = threading.Thread(target=lambda: service.ServiceClient(server.path).request("upload"))
+    sender.start()
+    try:
+        assert fake.started.wait(2)
+        start = time.monotonic()
+        result = service.ServiceClient(server.path, timeout=.5).request("metrics", keys=["cpu.freq"])
+        assert time.monotonic() - start < .5
+        assert result == {"available": False, "samples": {}}
+        assert not fake.completed.is_set()
+    finally:
+        fake.release.set()
+        sender.join(3)
+
+
 def test_client_disconnect_does_not_cancel_accepted_upload(running_service):
     server, fake, _ = running_service
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
