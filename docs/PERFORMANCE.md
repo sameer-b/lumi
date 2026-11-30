@@ -35,6 +35,7 @@ duration, while process resource totals include all owner activity.
 | `sensors.poll` | Overall renderer poll, including initial priming |
 | `sensors.clock`, `.psutil`, `.lm_sensors`, `.nvidia`, `.other` | Per-provider polling; custom providers share one bucket |
 | `sensors.subprocess_attempts` | Built-in lm-sensors/NVIDIA process launch attempts, including failed attempts |
+| `media.fingerprint`, `media.upload_cache_hits`, `media.upload_cache_misses` | Upload identity hashing and connection-scoped reuse decisions |
 | `overlay.render`, `.diff`, `.budget` | Layout rendering, frame comparison, and Face mask-budget validation using the prepared mask |
 | `overlay.bgra`, `.mask` | Color serialization and transfer mask encoding |
 | `overlay.tick` | Complete renderer tick, including polling and any transfer |
