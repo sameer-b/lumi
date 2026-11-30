@@ -78,7 +78,7 @@ Start by exporting a built-in and changing its ID/name. A minimal complete face:
 
 Schema 1 accepts text, bars, and solid plates. Coordinates use panel pixels;
 text positions default to the center anchor. Text uses installed fallback fonts.
-Schema 2 adds bundled static images and fonts (see below). Videos, scripts,
+Schemas 2 and 3 add bundled static images and fonts (see below). Videos, scripts,
 and remote assets are not accepted in Face definitions. Use the Media tab for the underlying image/video.
 
 | Widget | Fields |
@@ -174,3 +174,21 @@ Asset-free Faces can use either format. Missing/changed assets produce a useful
 error; reimport the original bundle to repair them. Gallery errors are isolated
 to the affected Face. Rendering failures keep the last working physical frame,
 and saved resources are checked before opening the panel.
+
+## Reusable design elements (schema 3)
+
+Schema 3 retains assets and adds three optional maps. `palette` holds up to 16
+named `#RRGGBB` colors, referenced by widget color fields as `$palette.name`.
+`variables` holds up to 16 printable strings (80 characters) or finite numbers
+with absolute value at most one million. A whole widget value can reference
+`$variable.name`; static text can insert `${name}`. Substitution is one pass,
+with no expressions, scripts, recursive interpolation, or attribute access.
+Resolved fields still pass the normal widget validation.
+
+`groups` holds up to eight named lists of 1–32 widgets. Place a reusable group
+with `{"type":"group","group":"heading","offset":[20,10]}`. Offsets shift
+member `pos` or `rect` coordinates; final coordinates must remain valid. Groups
+cannot contain other groups. The expanded layout still has at most 32 widgets,
+and unused group definitions are validated too. Names use lowercase letters,
+digits and hyphens, begin with a letter, and have at most 32 characters.
+Definitions retain their authoring maps when saved/exported.
