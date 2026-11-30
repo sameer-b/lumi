@@ -1,87 +1,73 @@
 # Autonomous adoption status
 
-The maintainer authorized continuing the established roadmap, creating audit
-PRs and merging them after checks pass without waiting for human review.
-Required checks protect master, including administrators. Human approval is not
-required. Feature branches run CI through their PR; master also runs CI after
-each merge. Repository auto-merge is enabled.
+The maintainer authorized executing the established roadmap, creating audit PRs
+and merging them automatically after required checks. Master is protected,
+including administrators, by Python 3.9 core and Python 3.11/3.14 desktop checks.
+No human approval is required; all implementation PRs used that path.
 
-## Completed baseline
+## Implemented and merged
 
-PRs #1–#9 established diagnostics, a persistent owner/API, staged upgrades and
-rollback, atomic settings, the local Faces gallery, desktop Setup, performance
-reports, and measured encoding optimizations. The existing suite has 253 passing
-desktop tests plus the separately run installed-environment smoke check.
+| Audit PRs | Result |
+| --- | --- |
+| #1–#9 | Maintained baseline, diagnostics/CI, persistent owner/API, staged install/rollback, atomic settings, local Faces, Setup, performance instrumentation and mask optimizations |
+| #11–#14 | Governance/status, sharing controls, bounded previews, durable accepted upload inputs, conversion cache/leases and connection-scoped upload reuse |
+| #15–#16 | Shared asynchronous sensor snapshots, independent provider scheduling, clock boundaries, bounded static raster/image caches |
+| #17–#18 | Attributed portable image/font bundles, bounded native inspection, resource recovery, declarative groups/palettes/variables |
+| #19–#20 | Visual editor with snapping and bounded undo, validated save-copy/application, opt-in verified community gallery and contribution workflow |
+| #21–#22 | Qualified preview automation, artifact audits/provenance, bounded noisy reply drains, finite read-only soak capture and hardware handoff |
 
-## Execution order
+The complete desktop suite has **370 passing tests** plus a separately executed
+real installed-environment smoke test. CI installs built wheels and tests shipped
+in source archives outside the checkout, checks desktop dependencies, and runs
+real isolated staged upgrades/rollback. Every implementation PR passed required
+CI before merge. Offscreen editor/catalog captures were inspected; these are
+not native desktop or physical-panel evidence.
 
-1. Complete local sharing controls and bounded caches.
-2. Share sensor snapshots, schedule providers independently, and schedule clocks
-   at visible boundaries while preserving serial exclusivity.
-3. Add portable assets with bounded decoding, path validation, and round-trip tests.
-4. Add the visual editor: snapping, groups, palettes, and declarative variables.
-5. Add a curated community catalog using repository contributions and verified imports.
-6. Exercise clean-install/release automation, build numbered preview artifacts,
-   and finish every independently verifiable release check.
-7. Keep physical-only checks open until actual evidence is available.
+## Numbered preview
 
-PR #12 completed local duplicate/reset/default controls and an 8 MiB
-content-keyed preview cache. PR #13 pins accepted upload inputs across client
-disconnects and source replacement. Current work adds bounded content/recipe
-conversion caching with consumer leases and connection-scoped upload reuse.
-PR #14 completed bounded conversion caching and connection-scoped upload reuse.
-PR #15 shares owner/preview snapshots through one background native sampler
-and schedules clock/date layouts at visible boundaries. PR #16 caches bounded static tiles and legacy images. Portable image/font
-bundles are implemented next, including isolated decoding and recovery behavior.
-Next: the visual editor and curated catalog, followed by release automation and
-qualified artifacts.
+Release candidate **0.2.0rc1** is tagged at
+`9fae8b7a39dd8410275b9a8d4284852c954960d6`. Master CI passed before tagging.
+The [release workflow](https://github.com/sameer-b/lumi/actions/runs/46468884069)
+reruns exact-tag checks, audits distributions and publishes a qualified
+prerelease with wheel/source artifacts, checksums, provenance and limitations.
+[The preview is published](https://github.com/sameer-b/lumi/releases/tag/v0.2.0rc1).
+A fresh download passed checksum verification, matching-artifact audits,
+`pip check`, desktop diagnostics and **371 source-archive tests against the
+installed wheel**, including real isolated staged upgrades/rollback. The wheel
+was imported from its fresh environment's site-packages, outside the checkout.
+See [release evidence](releases/0.2.0rc1-evidence.md). The numbered-preview
+publication checkbox is complete; stable/native/physical validation is not.
 
-The roadmap remains the acceptance checklist. Do not check an item off merely
-because a related foundation exists. Each implementation PR records its tests,
-observed results, and limits. Update this document as work is merged.
+## Remaining roadmap work and maintainer handoff
 
-## Maintainer issue list
+The unchecked roadmap items require native desktop or physical observations:
 
-Physical/native-desktop validation is tracked in [issue #10](https://github.com/sameer-b/lumi/issues/10),
-**Physical and native-desktop validation needed before stable release**. This
-includes visual output/continuity, clean native-desktop use, disruptive lifecycle
-tests, overnight physical soak, kernel-wakeup measurements, and safe minimum
-settle times. Simulated behavior and USB replies cannot complete those checks.
+- Clean supported native-desktop installation, menus/taskbar and source-free use.
+- Media continuity, cold boot, suspend/resume, unplug/replug, recovery and shutdown.
+- Physical-session CPU/RSS/kernel wakeups/subprocess baseline and overnight soak.
+- Required settle times versus reply deadlines, parsed replies/write batching,
+  firmware-supported overlay deltas, and physical soak proof for any changes.
 
-Use conservative protocol defaults while these checks remain open. A numbered
-preview can carry explicit limitations; a stable hardware-validation claim
-requires the evidence in the release checklist. Do not suspend/reboot this host
-or claim visual success while the maintainer is away.
+These are tracked in [issue #10](https://github.com/sameer-b/lumi/issues/10).
+The concrete procedure and read-only `lumi soak` recorder are documented in
+[HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md). Context switches are not
+kernel-wakeup measurements; successful ACKs are not visual validation. The
+vendored direct-bitmap partial-update opcode does not establish overlay-delta
+support while video plays.
+
+Workaround: retain conservative full-frame protocol behavior and publish only a
+qualified preview until evidence is supplied. Do not close these checkboxes from
+mocks, logs or synthetic benchmarks. The roadmap remains incomplete while these
+checks are open. No stable hardware/native-desktop validation claim is made.
+The live host installation has not been changed, rebooted or suspended during
+this unattended adoption run. Local diagnostics report the existing user daemon
+as active with an unavailable control API; it was left running. Use the normal
+staged installation/service restart during the supervised hardware validation.
 
 ## Resuming work
 
-Read this file, docs/ROADMAP.md, open issues, and the latest merged audit PRs;
-inspect the checkout before editing. The active conversation goal tracks the
-remaining roadmap. No tool in this session can guarantee resuming this coding
-thread when account usage resets. Durable commits, PRs, and this record are the
-recovery path if execution is interrupted by usage limits.
-
-PR #17 completed portable static image/font bundles: attributed/checksummed
-manifests, isolated bounded decoding, staged budget validation, round-trip sharing,
-and missing-asset recovery. All three required CI profiles passed before merge.
-The visual editor now builds on a schema-3 declarative design model for reusable
-groups, palettes, and variables; script execution remains unsupported.
-
-PR #18 completed the validated schema-3 design model and passed required CI.
-The next implementation adds the visual editor, preserving originals and using
-the shared owner queue for explicit application.
-
-PR #19 completed the visual editor and all three required CI profiles passed.
-Current work adds the opt-in curated community gallery and contribution checks;
-release automation and qualified preview artifacts follow.
-
-Release preparation targets **0.2.0rc1**, a qualified community adoption preview.
-The tag workflow reruns exact-commit checks and attaches audited distributions,
-checksums, provenance and explicit limitations. Stable hardware/native-desktop
-claims remain blocked on issue #10; release publication alone does not close it.
-
-PR #20 completed the curated catalog and passed required CI. The remaining
-physical protocol/performance checks now have a concrete handoff in
-docs/HARDWARE_VALIDATION.md and finite read-only `lumi soak` evidence recording.
-A newly found unbounded noisy reply drain is fixed without lowering normal
-protocol waits. These tools do not check off physical evidence requirements.
+Read this file, docs/ROADMAP.md, issue #10 and the latest audit PRs; inspect the
+checkout before editing. Progress is durable in merged commits, audit PRs and
+release evidence. No tool in this session can guarantee resuming this coding
+thread automatically when account usage resets. Do not create an unrelated
+application schedule and represent it as a coding-thread restart timer.

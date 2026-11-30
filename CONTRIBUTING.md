@@ -47,7 +47,10 @@ not proof of a broken installation.
 
 Face ideas should describe the intended appearance, sensor needs, and panel
 size. The [Faces guide](docs/FACES.md) describes the portable JSON format and
-local gallery. Include attribution/license metadata and test imports with both
+local gallery and visual editor. For curated catalog contributions, follow
+[community/README.md](community/README.md), export a `.lumiface` bundle, and run
+the catalog generator/check before submitting. Include attribution/license
+metadata and test imports with both
 frequency units and unavailable sensors. Existing custom overlay JSON remains supported.
 
 Maintainers should acknowledge reports, explain decisions, and keep the roadmap

@@ -24,6 +24,9 @@ rotate), then push them to the panel. Open-source and built natively for Linux.
 
 - **Faces gallery** — choose a built-in or imported face over your current media;
   preview accent and MHz/GHz changes immediately, then send them through the service.
+- **Visual Face editor and sharing** — snapped layers, reusable groups, palettes,
+  literal variables and attributed image/font bundles. Browse verified community
+  Faces on demand, import a local copy and apply it through the same owner.
 - **Live round preview** — load an image, GIF, or video, then **drag to pan,
   scroll to zoom**, and rotate (0 / 90 / 180 / 270°). What you see is exactly
   what shows on the device, corners clipped by the bezel.
@@ -141,7 +144,8 @@ lumi --help               # everything else
   Faces**. Later launches open Faces; the **Setup** tab stays available for
   troubleshooting and copying a diagnostic report. See [setup help](docs/SETUP.md).
 - **Faces tab** — click a face to apply it, customize its accent and CPU frequency
-  unit, or import/export JSON. Previews use sample readings. Physical transfers
+  unit, edit a copy visually, import/export JSON or `.lumiface` bundles, or browse
+  the opt-in community catalog. Previews use sample readings. Physical transfers
   still take roughly ten seconds; the latest pending selection replaces earlier ones.
 - **Media tab, left** — the round preview. **Load Media…**, position it (drag / scroll /
   rotate), then **Apply to Panel**.
