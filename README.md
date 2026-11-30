@@ -63,7 +63,11 @@ package (including **ffprobe** and the **libx264** encoder). The installer check
 these prerequisites before changing an existing installation. Desktop dependency
 availability also depends on the Python version; see [compatibility](docs/COMPATIBILITY.md).
 
-Clone or download this folder **anywhere**, then:
+Download the numbered [preview release](https://github.com/sameer-b/lumi/releases),
+verify its checksums, and extract the source archive, or clone this repository.
+The preview has automated installation coverage; native desktop and physical
+validation remain tracked in [issue #10](https://github.com/sameer-b/lumi/issues/10).
+From the extracted folder or checkout, run:
 
 ```bash
 ./install.sh

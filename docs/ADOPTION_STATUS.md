@@ -74,3 +74,8 @@ the shared owner queue for explicit application.
 PR #19 completed the visual editor and all three required CI profiles passed.
 Current work adds the opt-in curated community gallery and contribution checks;
 release automation and qualified preview artifacts follow.
+
+Release preparation targets **0.2.0rc1**, a qualified community adoption preview.
+The tag workflow reruns exact-commit checks and attaches audited distributions,
+checksums, provenance and explicit limitations. Stable hardware/native-desktop
+claims remain blocked on issue #10; release publication alone does not close it.

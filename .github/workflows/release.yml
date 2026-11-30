@@ -1,0 +1,45 @@
+name: Preview release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+  publish:
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+      RELEASE_COMMIT: ${{ github.sha }}
+      RELEASE_CHECKS_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.11'
+      - name: Build and audit artifacts
+        run: |
+          python -m pip install build twine
+          python -m build
+          python -m twine check dist/*
+          python tools/prepare_release.py --tag "$RELEASE_TAG" --commit "$RELEASE_COMMIT" --checks-url "$RELEASE_CHECKS_URL"
+      - name: Publish qualified preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          RELEASE_VERSION="${RELEASE_TAG#v}"
+          gh release create "$RELEASE_TAG" dist/*.whl dist/*.tar.gz dist/SHA256SUMS dist/PROVENANCE.json --verify-tag --prerelease --title "Lumi $RELEASE_VERSION — preview" --notes-file "docs/releases/$RELEASE_VERSION.md"
