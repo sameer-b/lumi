@@ -10,6 +10,7 @@ target, including when settings are linked from a dotfiles directory.
 | File | Format | Compatibility |
 | --- | --- | --- |
 | `overlay.json` | Object with `schema_version: 1` | Legacy `preset` remains an alias of `layout`; unknown extension fields are retained |
+| `gui.json` | Object with `schema_version: 1` and `setup_seen` | Remembers that Setup was seen; unknown extension fields are retained |
 | `state.json` | Playback object with `schema_version: 1`, or `null` when cleared | Older releases can still read kind/path/device name/rotation and the null tombstone |
 | `brightness` | Plain integer | Retains the format used by older releases; values are bounded to 0–100 |
 | `uploads.json` | List of device file names | Retains the format used by older releases; entries are validated and deduplicated |

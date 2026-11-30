@@ -25,7 +25,7 @@ and uses media and sensors without editing source code.
 ## 2. Installation and device service — in progress
 
 - [x] Stage upgrades in separate environments and provide rollback, including legacy venv migration and interrupted-activation recovery.
-- [ ] Add a desktop launcher and clear first-run setup.
+- [x] Add a desktop launcher and clear first-run setup with background diagnostics.
 - [x] Extract operations from GUI code into a Qt-independent panel session.
 - [x] Define a versioned local API and a single device-operation queue.
 - [x] Give one background service exclusive ownership of the serial connection.
