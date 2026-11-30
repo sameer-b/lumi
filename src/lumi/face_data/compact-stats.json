@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "id": "compact-stats",
+  "name": "Compact Stats",
+  "description": "CPU usage, temperature, and memory usage.",
+  "author": "Lumi contributors",
+  "license": "GPL-3.0-or-later",
+  "version": "1.0",
+  "panel": {
+    "width": 480,
+    "height": 480,
+    "shape": "round"
+  },
+  "defaults": {
+    "accent": "#6FD8FF",
+    "frequency_unit": "GHz"
+  },
+  "layout": {
+    "interval": 2,
+    "widgets": [
+      {
+        "type": "text",
+        "data": "cpu.load",
+        "pos": [
+          240,
+          175
+        ],
+        "size": 54,
+        "color": "$accent",
+        "plate": {
+          "color": "#0C0E16",
+          "alpha": 255,
+          "pad": 7,
+          "radius": 6
+        },
+        "format": "CPU {value:.0f}{unit}",
+        "placeholder": "CPU load --"
+      },
+      {
+        "type": "bar",
+        "data": "cpu.load",
+        "rect": [
+          155,
+          224,
+          170,
+          10
+        ],
+        "radius": 4,
+        "fg": "$accent",
+        "bg": "#222638"
+      },
+      {
+        "type": "text",
+        "data": "cpu.temp",
+        "pos": [
+          240,
+          278
+        ],
+        "size": 28,
+        "color": "#F0F4FA",
+        "plate": {
+          "color": "#0C0E16",
+          "alpha": 255,
+          "pad": 7,
+          "radius": 6
+        },
+        "format": "CPU {value:.0f}{unit}",
+        "placeholder": "CPU temp --"
+      },
+      {
+        "type": "text",
+        "data": "mem.used",
+        "pos": [
+          240,
+          332
+        ],
+        "size": 24,
+        "color": "#B7BDCA",
+        "plate": {
+          "color": "#0C0E16",
+          "alpha": 255,
+          "pad": 7,
+          "radius": 6
+        },
+        "format": "RAM {value:.1f}{unit}",
+        "placeholder": "RAM --"
+      }
+    ]
+  }
+}

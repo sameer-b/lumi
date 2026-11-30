@@ -33,4 +33,4 @@ Upstream = "https://github.com/waldokilian2/lumi"
 where = ["src"]
 
 [tool.setuptools.package-data]
-lumi = ["lcd/*.py"]
+lumi = ["lcd/*.py", "face_data/*.json"]

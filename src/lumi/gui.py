@@ -8,7 +8,7 @@ Run with:  lumi gui
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QObject, QThread, Signal, Slot, Qt, QTimer
+from PySide6.QtCore import QObject, QThread, Signal, Slot, Qt, QTimer, QSize
 from PySide6.QtGui import QPixmap, QIcon, QMovie, QColor
 from pathlib import Path
 from datetime import datetime
@@ -28,7 +28,7 @@ def _find_logo() -> Path:
 LOGO_PATH = _find_logo()
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QFrame, QVBoxLayout, QHBoxLayout, QPushButton,
-    QSlider, QLabel, QListWidget, QFileDialog, QStatusBar, QGroupBox, QMessageBox,
+    QSlider, QLabel, QListWidget, QListWidgetItem, QListView, QFileDialog, QStatusBar, QGroupBox, QMessageBox,
     QComboBox, QAbstractItemView, QProgressDialog, QGridLayout, QCheckBox,
     QTabWidget, QFormLayout, QSpinBox, QColorDialog,
 )
@@ -38,6 +38,8 @@ from lumi import state
 from lumi.log import logger
 from lumi.preview import RoundPreview
 import logging
+import threading
+from copy import deepcopy
 
 
 class _LogSignal(QObject):
@@ -83,6 +85,9 @@ class DeviceWorker(QObject):
     preview_request = Signal(str)
     progress = Signal(str, float)
     overlay_applied = Signal()
+    face_applying = Signal(int, str)
+    face_applied = Signal(int, str, dict)
+    face_failed = Signal(int, str, str)
 
     def __init__(self, size='2.1"'):
         super().__init__()
@@ -92,6 +97,9 @@ class DeviceWorker(QObject):
         self._lib_mode = "video"
         self._status_timer = None
         self._last_status = {}
+        self._face_lock = threading.Lock()
+        self._pending_face = None
+        self._face_scheduled = False
 
     def _event(self, event, *args):
         if event == "progress":
@@ -127,6 +135,8 @@ class DeviceWorker(QObject):
             self.now_playing.emit(path.rsplit("/", 1)[-1] if path else "")
             if path:
                 self.preview_request.emit(path)
+        if status.get("face_id") != previous.get("face_id"):
+            self.overlay_applied.emit()
         self._last_status = status
 
     def _run(self, operation, **params):
@@ -141,8 +151,6 @@ class DeviceWorker(QObject):
     @Slot()
     def connect_dev(self):
         self._run("connect")
-        if self._last_status.get("state") == "ready":
-            self.refresh_media()
         if self._status_timer is None:
             self._status_timer = QTimer(self)
             self._status_timer.setSingleShot(True)
@@ -262,11 +270,50 @@ class DeviceWorker(QObject):
         elif result:
             self.log.emit("Overlay settings saved; waiting for the panel.")
 
+    def queue_face(self, token, face_id, options):
+        """Thread-safe handoff; overwrite choices not yet sent to the service."""
+        from PySide6.QtCore import QMetaObject
+        with self._face_lock:
+            self._pending_face = (token, face_id, deepcopy(options))
+            schedule = not self._face_scheduled
+            self._face_scheduled = True
+        if schedule:
+            QMetaObject.invokeMethod(self, "apply_next_face", Qt.ConnectionType.QueuedConnection)
+
+    def cancel_pending_faces(self):
+        with self._face_lock:
+            self._pending_face = None
+
+    @Slot()
+    def apply_next_face(self):
+        from PySide6.QtCore import QMetaObject
+        with self._face_lock:
+            request = self._pending_face
+            self._pending_face = None
+            if request is None:
+                self._face_scheduled = False
+                return
+        token, face_id, options = request
+        self.face_applying.emit(token, face_id)
+        try:
+            result = self._request("apply_face", face_id=face_id, options=options)
+            self.face_applied.emit(token, face_id, result)
+        except Exception as exc:
+            self.face_failed.emit(token, face_id, str(exc))
+        finally:
+            with self._face_lock:
+                again = self._pending_face is not None
+                if not again:
+                    self._face_scheduled = False
+            if again:
+                QMetaObject.invokeMethod(self, "apply_next_face", Qt.ConnectionType.QueuedConnection)
+
     @Slot()
     def release_panel(self):
         """Detach the UI. No service shutdown, power-off, or device operations."""
         if self._status_timer:
             self._status_timer.stop()
+        self.cancel_pending_faces()
 
 
 # --------------------------------------------------------------------------- preview file dialog
@@ -405,6 +452,9 @@ class MainWindow(QMainWindow):
         self.worker.preview_request.connect(self._on_preview_request)
         self.worker.progress.connect(self._on_progress)
         self.worker.overlay_applied.connect(self._on_overlay_applied)
+        self.worker.face_applying.connect(self._on_face_applying)
+        self.worker.face_applied.connect(self._on_face_applied)
+        self.worker.face_failed.connect(self._on_face_failed)
         self._prog: QProgressDialog | None = None
 
         # Bridge the lumi library logger into the GUI log panel (thread-safe).
@@ -537,12 +587,18 @@ class MainWindow(QMainWindow):
 
         # ---- Tabs: Media + Overlay ---------------------------------------
         self.tabs = QTabWidget()
-        self.tabs.addTab(root, "Media")
-        self.tabs.addTab(self._build_overlay_page(), "Overlay")
+        self.face_page = self._build_faces_page()
+        self.media_page = root
+        self.overlay_page = self._build_overlay_page()
+        self.tabs.addTab(self.face_page, "Faces")
+        self.tabs.addTab(self.media_page, "Media")
+        self.tabs.addTab(self.overlay_page, "Overlay")
+        self.tabs.currentChanged.connect(self._on_tab_changed)
         self.setCentralWidget(self.tabs)
 
         self.setStatusBar(QStatusBar())
         self._loaded_path: str | None = None
+        self._on_tab_changed()
         self.resize(940, 660)
 
     @staticmethod
@@ -553,6 +609,206 @@ class MainWindow(QMainWindow):
         return f
 
     # --- Overlay settings page --------------------------------------------
+
+    def _build_faces_page(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(18, 18, 18, 12)
+        title = QLabel("Choose a face"); title.setObjectName("h2")
+        layout.addWidget(title)
+        hint = QLabel("Click a face to apply it over your current media. Preview changes are immediate; panel transfers take a few seconds.")
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
+        row = QHBoxLayout()
+        self.face_list = QListWidget()
+        self.face_list.setViewMode(QListView.ViewMode.IconMode)
+        self.face_list.setMovement(QListView.Movement.Static)
+        self.face_list.setResizeMode(QListView.ResizeMode.Adjust)
+        self.face_list.setIconSize(QSize(144, 144))
+        self.face_list.setGridSize(QSize(184, 190))
+        self.face_list.setSpacing(8)
+        self.face_list.setWordWrap(True)
+        self.face_list.setMinimumWidth(390)
+        row.addWidget(self.face_list, 1)
+        details = QVBoxLayout()
+        self.face_preview = QLabel()
+        self.face_preview.setFixedSize(230, 230)
+        self.face_preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        details.addWidget(self.face_preview)
+        self.face_name = QLabel(); self.face_name.setObjectName("h2")
+        self.face_description = QLabel(); self.face_description.setWordWrap(True)
+        self.face_credit = QLabel(); self.face_credit.setWordWrap(True); self.face_credit.setObjectName("dim")
+        for label in (self.face_name, self.face_description, self.face_credit):
+            label.setTextFormat(Qt.TextFormat.PlainText)
+            details.addWidget(label)
+        sample = QLabel("Sample readings · 480 × 480 round panel")
+        sample.setObjectName("dim")
+        details.addWidget(sample)
+        form = QFormLayout()
+        self.face_accent = QPushButton("#6FD8FF")
+        self.face_unit = QComboBox(); self.face_unit.addItems(["MHz", "GHz"])
+        form.addRow("Accent", self.face_accent)
+        form.addRow("CPU frequency", self.face_unit)
+        details.addLayout(form)
+        details.addStretch(1)
+        row.addLayout(details)
+        layout.addLayout(row, 1)
+        actions = QHBoxLayout()
+        import_button = QPushButton("Import face…")
+        export_button = QPushButton("Export selected face…")
+        refresh_button = QPushButton("Refresh gallery")
+        import_button.clicked.connect(self._import_face)
+        export_button.clicked.connect(self._export_face)
+        refresh_button.clicked.connect(lambda: self._reload_faces())
+        actions.addWidget(import_button); actions.addWidget(export_button); actions.addStretch(1); actions.addWidget(refresh_button)
+        layout.addLayout(actions)
+        self.face_status = QLabel("Choose a face. Your media keeps playing underneath.")
+        self.face_status.setTextFormat(Qt.TextFormat.PlainText)
+        self.face_status.setWordWrap(True)
+        layout.addWidget(self.face_status)
+        self._face_generation = 0
+        self._face_waiting = False
+        self._face_selected = None
+        self._face_options = {}
+        self.face_list.currentItemChanged.connect(lambda item, previous: self._show_face(item))
+        self.face_list.itemClicked.connect(lambda item: self._submit_face())
+        self.face_list.itemActivated.connect(lambda item: self._submit_face())
+        self.face_accent.clicked.connect(self._choose_face_accent)
+        self.face_unit.currentIndexChanged.connect(self._face_options_changed)
+        self._reload_faces()
+        return page
+
+    @staticmethod
+    def _face_pixmap(definition, options, size):
+        from PIL import ImageQt
+        from lumi import faces
+        return QPixmap.fromImage(ImageQt.ImageQt(faces.preview(definition, options, size)))
+
+    def _reload_faces(self, select=None):
+        from lumi import faces, overlay
+        self._face_catalog, errors = faces.catalog()
+        cfg = overlay.load_config()
+        self._saved_face_options = cfg.get("face_options", {})
+        if not isinstance(self._saved_face_options, dict):
+            self._saved_face_options = {}
+        select = select or self._face_selected or cfg.get("face", {}).get("id")
+        self.face_list.blockSignals(True)
+        self.face_list.clear()
+        selected_row = 0
+        for face_id, definition in self._face_catalog.items():
+            try:
+                options = faces.normalize_options(definition, self._saved_face_options.get(face_id))
+            except faces.FaceError:
+                options = faces.normalize_options(definition)
+            item = QListWidgetItem(QIcon(self._face_pixmap(definition, options, 144)), definition["name"])
+            item.setData(Qt.ItemDataRole.UserRole, face_id)
+            self.face_list.addItem(item)
+            if face_id == select:
+                selected_row = self.face_list.count() - 1
+        self.face_list.setCurrentRow(selected_row)
+        self.face_list.blockSignals(False)
+        self._show_face(self.face_list.currentItem())
+        if errors:
+            self.face_status.setText("Some faces could not be loaded: " + "; ".join(errors))
+
+    def _show_face(self, item):
+        from lumi import faces
+        if item is None:
+            self._face_selected = None
+            return
+        face_id = item.data(Qt.ItemDataRole.UserRole)
+        definition = self._face_catalog[face_id]
+        self._face_selected = face_id
+        try:
+            self._face_options = faces.normalize_options(definition, self._saved_face_options.get(face_id))
+        except faces.FaceError:
+            self._face_options = faces.normalize_options(definition)
+        self.face_name.setText(definition["name"])
+        self.face_description.setText(definition.get("description", ""))
+        self.face_credit.setText(f"{definition['author']} · {definition['license']}")
+        self.face_unit.blockSignals(True)
+        self.face_unit.setCurrentText(self._face_options["frequency_unit"])
+        self.face_unit.setEnabled(any(widget.get("data") == "cpu.freq" for widget in definition["layout"]["widgets"]))
+        self.face_unit.blockSignals(False)
+        self._refresh_face_preview()
+
+    def _refresh_face_preview(self):
+        if not self._face_selected:
+            return
+        self.face_accent.setText(self._face_options["accent"])
+        self._style_background_button(self.face_accent)
+        self.face_preview.setPixmap(self._face_pixmap(self._face_catalog[self._face_selected], self._face_options, 224))
+
+    def _submit_face(self):
+        if not self._face_selected:
+            return
+        desired = (self._face_selected, self._face_options)
+        if self._face_waiting and getattr(self, "_face_desired", None) == desired:
+            return
+        self._face_generation += 1
+        self._face_waiting = True
+        self._face_desired = deepcopy(desired)
+        self._saved_face_options[self._face_selected] = deepcopy(self._face_options)
+        self.face_status.setText(f"Applying {self.face_name.text()}… You can keep browsing.")
+        self.worker.queue_face(self._face_generation, self._face_selected, self._face_options)
+
+    def _choose_face_accent(self):
+        if not self._face_selected:
+            return
+        color = QColorDialog.getColor(QColor(self._face_options["accent"]), self, "Face accent")
+        if color.isValid():
+            self._face_options["accent"] = color.name().upper()
+            self._refresh_face_preview()
+            self._submit_face()
+
+    def _face_options_changed(self, *_):
+        if self._face_selected:
+            self._face_options["frequency_unit"] = self.face_unit.currentText()
+            self._refresh_face_preview()
+            self._submit_face()
+
+    def _on_face_applying(self, token, face_id):
+        if token == self._face_generation:
+            name = self._face_catalog.get(face_id, {}).get("name", face_id)
+            self.face_status.setText(f"Applying {name}… You can keep browsing.")
+
+    def _on_face_applied(self, token, face_id, status):
+        if token != self._face_generation:
+            return
+        self._face_waiting = False
+        name = self._face_catalog.get(face_id, {}).get("name", face_id)
+        self.face_status.setText(f"{name} sent to panel." if status.get("state") == "ready" else
+                                 "Face saved. The service will restore it when a panel connects.")
+        self._on_overlay_applied()
+
+    def _on_face_failed(self, token, face_id, error):
+        if token == self._face_generation:
+            self._face_waiting = False
+            self.face_status.setText(f"Face could not be applied: {error}")
+
+    def _import_face(self):
+        from lumi import faces
+        path, _ = QFileDialog.getOpenFileName(self, "Import face", "", "Lumi face (*.json)")
+        if path:
+            try:
+                face_id = faces.import_face(path)
+                self._reload_faces(face_id)
+                self.face_status.setText("Face imported. Click it to apply.")
+            except (OSError, ValueError) as exc:
+                QMessageBox.warning(self, "Face could not be imported", str(exc))
+
+    def _export_face(self):
+        from lumi import faces
+        if not self._face_selected:
+            return
+        slug = self._face_catalog[self._face_selected]["id"]
+        path, _ = QFileDialog.getSaveFileName(self, "Export face", slug + ".json", "Lumi face (*.json)")
+        if path:
+            try:
+                faces.export_face(self._face_selected, path, self._face_options)
+                self.face_status.setText("Face exported with the selected colors and units.")
+            except (OSError, ValueError) as exc:
+                QMessageBox.warning(self, "Face could not be exported", str(exc))
 
     def _build_overlay_page(self) -> QWidget:
         from lumi import overlay
@@ -574,6 +830,10 @@ class MainWindow(QMainWindow):
         for p in overlay.list_layouts():
             self.ov_preset.addItem(p["label"], p["id"])
             if p["id"] == cur:
+                self.ov_preset.setCurrentIndex(self.ov_preset.count() - 1)
+        if cfg.get("face"):
+            self.ov_preset.addItem("Face: " + cfg["face"]["definition"]["name"], "face")
+            if cur == "face":
                 self.ov_preset.setCurrentIndex(self.ov_preset.count() - 1)
         self.ov_preset.currentIndexChanged.connect(self._on_preset_changed)
         form.addRow("Overlay", self.ov_preset)
@@ -678,7 +938,7 @@ class MainWindow(QMainWindow):
         self.overlay_cb.setChecked(bool(cfg.get("enabled")))
         self.overlay_cb.blockSignals(False)
         self._refresh_ov_preview()
-        if cur == "sensors":
+        if cur == "sensors" and not hasattr(self, "tabs"):
             self._discover_stat_sensors()
         return w
 
@@ -686,6 +946,8 @@ class MainWindow(QMainWindow):
         """Render the currently-selected overlay into the Overlay-tab preview."""
         from lumi import overlay
         from PIL import Image, ImageDraw, ImageQt
+        if hasattr(self, "tabs") and (not hasattr(self, "overlay_page") or self.tabs.currentWidget() is not self.overlay_page):
+            return
         try:
             pid = self.ov_preset.currentData() or "clock"
             cfg = overlay.load_config()
@@ -819,14 +1081,40 @@ class MainWindow(QMainWindow):
         to the persisted config."""
         from lumi import overlay
         try:
-            on = bool(overlay.load_config().get("enabled"))
+            cfg = overlay.load_config()
+            on = bool(cfg.get("enabled"))
         except Exception:
-            on = True
+            cfg, on = {}, False
+        if cfg.get("face"):
+            label = "Face: " + cfg["face"]["definition"]["name"]
+            index = self.ov_preset.findData("face")
+            if index < 0:
+                self.ov_preset.addItem(label, "face")
+            else:
+                self.ov_preset.setItemText(index, label)
+        index = self.ov_preset.findData(cfg.get("layout"))
+        if index >= 0:
+            self.ov_preset.blockSignals(True)
+            self.ov_preset.setCurrentIndex(index)
+            self.ov_preset.blockSignals(False)
+        self.ov_stats.setVisible(cfg.get("layout") == "sensors")
         self.overlay_cb.blockSignals(True)
         self.overlay_cb.setChecked(on)
         self.overlay_cb.blockSignals(False)
-        self.preview.set_overlay_enabled(on)
+        self.preview.set_overlay_enabled(on and self.tabs.currentWidget() is self.media_page)
         self._refresh_ov_preview()
+
+    def _on_tab_changed(self, *_):
+        self._on_overlay_applied()
+        visible = self.tabs.currentWidget() is self.media_page
+        self.preview.set_animation_enabled(visible)
+        if visible:
+            pending = getattr(self, "_pending_preview_path", None)
+            if pending:
+                self._on_preview_request(pending)
+            self._call("refresh_media")
+        if self.tabs.currentWidget() is self.overlay_page and self.ov_preset.currentData() == "sensors":
+            self._discover_stat_sensors()
 
     # --- UI helpers --------------------------------------------------------
 
@@ -864,28 +1152,7 @@ class MainWindow(QMainWindow):
 
     def _on_connected(self, info: str):
         self.status_label.setText(info)
-        # Sync the overlay checkbox + editor to the persisted config (without
-        # firing the toggle handler, which would double-start the worker loop).
-        try:
-            from lumi import overlay
-            cfg = overlay.load_config()
-            on = bool(cfg.get("enabled"))
-        except Exception:
-            cfg = None; on = False
-        self.overlay_cb.blockSignals(True)
-        self.overlay_cb.setChecked(on)
-        self.overlay_cb.blockSignals(False)
-        self.preview.set_overlay_enabled(on)
-        if cfg is not None:
-            pid = cfg.get("layout") or cfg.get("preset") or "clock"
-            for i in range(self.ov_preset.count()):
-                if self.ov_preset.itemData(i) == pid:
-                    self.ov_preset.blockSignals(True)
-                    self.ov_preset.setCurrentIndex(i)
-                    self.ov_preset.blockSignals(False)
-                    break
-        if hasattr(self, "_refresh_ov_preview"):
-            self._refresh_ov_preview()
+        self._on_overlay_applied()
 
     def _on_media(self, files: list):
         self.media.clear()
@@ -908,6 +1175,10 @@ class MainWindow(QMainWindow):
     def _on_preview_request(self, device_path: str):
         """Restore the preview from the local copy of a device file (reopen /
         play-from-list), so the preview matches what's actually on the panel."""
+        if self.tabs.currentWidget() is not self.media_page:
+            self._pending_preview_path = device_path
+            return
+        self._pending_preview_path = None
         local = M.local_copy_path(device_path)
         if local.exists():
             self.preview.load_file(str(local))
@@ -970,7 +1241,7 @@ class MainWindow(QMainWindow):
         """Start/stop the live overlay on the worker thread; also mirror it into
         the media preview (WYSIWYG over the loaded media)."""
         from PySide6.QtCore import QMetaObject, Qt, Q_ARG
-        self.preview.set_overlay_enabled(on)
+        self.preview.set_overlay_enabled(on and self.tabs.currentWidget() is self.media_page)
         QMetaObject.invokeMethod(self.worker, "set_overlay_enabled",
                                  Qt.ConnectionType.QueuedConnection,
                                  Q_ARG("bool", bool(on)))
@@ -1020,6 +1291,7 @@ class MainWindow(QMainWindow):
             event.accept()
             return
         self._closing = True
+        self.worker.cancel_pending_faces()
         self._ov_preview_timer.stop()
         self.preview.set_overlay_enabled(False)
         self.preview._stop_movie()

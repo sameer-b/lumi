@@ -23,6 +23,10 @@ Keep the original author and vendored transport attribution intact.
 - [ ] Check user service startup belongs to the selected environment and process.
 - [ ] Test stored image/video playback, brightness, and overlay enable/disable.
 - [ ] Apply changes while video plays; visually verify the output.
+- [ ] Apply all built-in and imported Faces, both frequency units, and accent changes;
+  verify sample previews, missing-sensor placeholders, and media continuity.
+- [ ] Rapidly select Faces during a transfer; verify the newest pending choice wins.
+- [ ] Restore a saved Face after restart, offline selection, and interrupted USB transfer.
 - [ ] Test GUI open/close with the daemon enabled and record interruption duration.
 - [ ] Test cold boot, suspend/resume, unplug/replug, and shutdown.
 - [ ] Run an overnight soak; record resource use, transfer failures, and recoveries.

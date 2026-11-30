@@ -30,7 +30,7 @@ from PIL import Image
 
 from lumi import layouts
 from lumi.log import logger
-from lumi.sensors import Metrics
+from lumi.sensors import Metrics, sources_for_keys
 from lumi.storage import ConfigError, SCHEMA_VERSION, Store
 from lumi.widgets import DrawContext
 from lumi.widgets.fonts import FontResolver
@@ -94,6 +94,10 @@ def get_layout(cfg: Optional[dict]):
     """Resolve the active Layout from a config dict (``layout`` or legacy
     ``preset`` key)."""
     cfg = cfg or {}
+    if cfg.get("layout") == "face":
+        from lumi.faces import compile_layout
+        saved = cfg.get("face", {})
+        return compile_layout(saved.get("definition"), saved.get("options"))
     if (cfg.get("layout") or cfg.get("preset")) == "sensors":
         widgets = []
         for key, settings in stat_settings(cfg).items():
@@ -135,6 +139,16 @@ def _normalize_config(user):
     cfg["stats"] = dict(stored) if isinstance(stored, dict) else {}
     cfg["stats"].update(stat_settings(user))
     cfg["preset"] = cfg["layout"]
+    if "face" in cfg:
+        from lumi.faces import validate, normalize_options
+        saved = cfg["face"]
+        if not isinstance(saved, dict) or not isinstance(saved.get("id"), str):
+            raise ConfigError("Invalid saved face selection.")
+        definition = validate(saved.get("definition"))
+        cfg["face"] = {"id": saved["id"], "definition": definition,
+                       "options": normalize_options(definition, saved.get("options"))}
+    elif cfg["layout"] == "face":
+        raise ConfigError("Face layout needs a saved definition.")
     return cfg
 
 
@@ -167,7 +181,10 @@ def set_enabled(enabled: bool) -> None:
 
 def set_layout(layout_id: str) -> None:
     """Select the active overlay layout (persisted; picked up on next enable)."""
-    if layout_id != "sensors" and layout_id not in layouts.all_specs():
+    if layout_id == "face":
+        if not load_config().get("face"):
+            raise ConfigError("Choose a face from the Faces gallery first.")
+    elif layout_id != "sensors" and layout_id not in layouts.all_specs():
         logger.warning(f"overlay: unknown layout {layout_id!r}; ignoring.")
         return
     _config_store().update(lambda cfg: {**cfg, "layout": layout_id})
@@ -288,7 +305,9 @@ class OverlayRenderer:
     def __init__(self, cfg: dict, panel: int = 480):
         self.panel = panel
         self.layout = get_layout(cfg)
-        self.metrics = Metrics()
+        self.metrics = Metrics(sources_for_keys(self.layout.keys))
+        self._face_budget = cfg.get("layout") == "face"
+        self._budget_warned = False
         self.fonts = FontResolver()
         self._prev: Optional[np.ndarray] = None  # previous layer (H,W,4) uint8
         self._ticks = 0
@@ -316,12 +335,20 @@ class OverlayRenderer:
                           metrics=self.metrics, fonts=self.fonts)
         new = np.asarray(self.layout.render(ctx))
         changed = self._prev is None or bool(np.any(new != self._prev))
-        # Safety re-establishment ~once a minute, in case the overlay layer was
-        # cleared externally (media change, glitch).
         due = (self._ticks % 60 == 0)
-        self._prev = new
         if not (changed or due):
             return False
+        if self._face_budget and changed:
+            from lumi.faces import MASK_BUDGET
+            if len(encode_mask(new.tobytes(), self.panel, self.panel)) // 5 > MASK_BUDGET:
+                if not self._budget_warned:
+                    logger.warning("Face frame exceeds the panel mask budget; keeping the previous frame.")
+                    self._budget_warned = True
+                return False
+            self._budget_warned = False
+        # Safety re-establishment ~once a minute, in case the overlay layer was
+        # cleared externally (media change, glitch).
+        self._prev = new
         try:
             dev.push_overlay_frame(Image.fromarray(new, mode="RGBA"))
             logger.info("overlay frame sent (cmd 202 + 208; visual display is not acknowledged)")

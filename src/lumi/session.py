@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import time
+from copy import deepcopy
 from pathlib import Path
 
 from lumi import Device, DeviceError, media, overlay, state
@@ -14,6 +15,7 @@ class PanelSession:
         self.dev = None
         self.renderer = None
         self.playing = None
+        self.face_id = None
         self.connection_state = "disconnected"
         self.last_error = ""
         self.next_connect = 0.0
@@ -24,6 +26,7 @@ class PanelSession:
         dev = self.dev
         return {
             "state": self.connection_state, "error": self.last_error,
+            "face_id": self.face_id,
             "playing": self.playing, "brightness": state.load_brightness(),
             "width": dev.width if dev else self.device_options.get("width") or 480,
             "height": dev.height if dev else self.device_options.get("height") or 480,
@@ -66,6 +69,7 @@ class PanelSession:
             self.dev.close()
         self.dev = self.renderer = None
         self.playing = None
+        self.face_id = None
         self.connection_state = "recovering"
         self.last_error = str(error)
         self.next_connect = time.monotonic() + 5
@@ -80,6 +84,7 @@ class PanelSession:
     def _restore_overlay(self, cfg=None):
         cfg = overlay.load_config() if cfg is None else cfg
         self.renderer = overlay.OverlayRenderer(cfg, panel=self.dev.width) if cfg.get("enabled") else None
+        self.face_id = cfg.get("face", {}).get("id") if cfg.get("enabled") and cfg.get("layout") == "face" else None
         # Keep the physical-panel-tested decoder settle interval after playback.
         self.next_frame = time.monotonic() + 2 if self.renderer else float("inf")
 
@@ -230,24 +235,80 @@ class PanelSession:
         if type(enabled) is not bool:
             raise ValueError("Overlay enabled must be a boolean.")
         overlay.set_enabled(enabled)
+        self.face_id = None
         dev = self.dev
         if dev is None:
             self.renderer = None
             self.next_frame = float("inf")
             return self.status()
         if enabled:
-            self.renderer = overlay.OverlayRenderer(overlay.load_config(), panel=dev.width)
+            cfg = overlay.load_config()
+            self.renderer = overlay.OverlayRenderer(cfg, panel=dev.width)
             if not self.renderer.tick(dev):
                 raise DeviceError("Overlay frame could not be sent; see the service log.")
             self.next_frame = time.monotonic() + max(.1, self.renderer.interval)
+            self.face_id = cfg.get("face", {}).get("id") if cfg.get("layout") == "face" else None
         else:
             self.renderer = None
             self.next_frame = float("inf")
             dev.clear_overlay()
         return self.status()
 
+    def apply_face(self, face_id, options=None):
+        from lumi import faces
+        definition = faces.get(face_id)
+        old = overlay.load_config()
+        saved_options = old.get("face_options", {})
+        previous_options = saved_options.get(face_id, {}) if isinstance(saved_options, dict) else {}
+        chosen = faces.normalize_options(definition, previous_options if options is None else options)
+        faces.check_budget(definition, chosen)
+        size = self.device_options.get("size", '2.1"')
+        dimensions = ((self.dev.width, self.dev.height) if self.dev else
+                      (self.device_options.get("width") or 480, self.device_options.get("height") or 480))
+        if size != '2.1"' or dimensions != (480, 480):
+            raise faces.FaceError("Faces currently support the 2.1-inch round 480×480 panel only.")
+        candidate = deepcopy(old)
+        candidate.update(enabled=True, layout="face", face={"id": face_id, "definition": definition, "options": chosen})
+        candidate["face_options"] = dict(saved_options) if isinstance(saved_options, dict) else {}
+        candidate["face_options"][face_id] = chosen
+        if self.dev is None:
+            overlay.save_config(candidate)
+            return self.status()
+        previous_renderer, previous_face = self.renderer, self.face_id
+        renderer = overlay.OverlayRenderer(candidate, panel=self.dev.width)
+        try:
+            if not renderer.tick(self.dev):
+                raise faces.FaceError("Face frame could not be sent; see the service log.")
+            overlay.save_config(candidate)
+        except OSError:
+            # A partial serial transfer must be recovered by reopening the
+            # session, never by sending another frame into the broken stream.
+            raise
+        except Exception as exc:
+            try:
+                if old.get("enabled"):
+                    previous_renderer = previous_renderer or overlay.OverlayRenderer(old, panel=self.dev.width)
+                    previous_renderer.reset()
+                    if not previous_renderer.tick(self.dev):
+                        raise DeviceError("Previous overlay could not be sent.")
+                else:
+                    self.dev.clear_overlay()
+                    previous_renderer, previous_face = None, None
+                overlay.save_config(old)
+                self.renderer, self.face_id = previous_renderer, previous_face
+                self.next_frame = time.monotonic() + max(.1, previous_renderer.interval) if previous_renderer else float("inf")
+            except OSError:
+                raise
+            except Exception as recovery:
+                raise DeviceError(f"Face change failed ({exc}); recovery also failed ({recovery}). Check the service log.") from exc
+            raise DeviceError(f"Face change failed ({exc}); previous overlay restored.") from exc
+        self.renderer, self.face_id = renderer, face_id
+        self.next_frame = time.monotonic() + max(.1, renderer.interval)
+        return self.status()
+
     def close(self, power_off=True):
         self.renderer = None
+        self.face_id = None
         self.next_frame = float("inf")
         if self.dev:
             try:

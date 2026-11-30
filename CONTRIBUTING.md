@@ -46,8 +46,9 @@ before posting them. A missing device or inactive optional daemon is a warning,
 not proof of a broken installation.
 
 Face ideas should describe the intended appearance, sensor needs, and panel
-size. The portable face format and gallery are planned; today's custom layouts
-are JSON widget specifications described in the README.
+size. The [Faces guide](docs/FACES.md) describes the portable JSON format and
+local gallery. Include attribution/license metadata and test imports with both
+frequency units and unavailable sensors. Existing custom overlay JSON remains supported.
 
 Maintainers should acknowledge reports, explain decisions, and keep the roadmap
 current. Contributions are reviewed for correctness, compatibility, and upkeep;

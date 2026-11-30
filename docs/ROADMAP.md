@@ -37,16 +37,20 @@ and uses media and sensors without editing source code.
 Exit criterion: opening/closing the GUI does not interrupt playback or overlays;
 disconnects recover predictably without competing device owners.
 
-## 3. Faces and sharing
+## 3. Faces and sharing — in progress
 
-- [ ] Define a versioned, declarative face bundle with layout, assets, previews,
-  author/license metadata, compatibility, and sensor roles.
-- [ ] Separate face definitions from local user overrides and sensor mappings.
-- [ ] Validate imports, paths, resource limits, and missing capabilities.
-- [ ] Ship a local gallery of useful faces and immediate local previews.
-- [ ] Cache conversions/uploads and replace obsolete pending face selections.
-- [ ] Prepare a replacement before applying it; preserve the current face until ready.
-- [ ] Add import/export, duplicate, reset, and restore-default actions.
+- [x] Define a versioned declarative JSON overlay face with metadata, compatibility,
+  sensor roles, and generated sample previews.
+- [ ] Add bundled media/font assets with bounded decoding and path validation.
+- [x] Separate definitions from local accent/unit overrides and sensor mappings.
+- [x] Validate JSON imports and resource limits; fall back for missing sensors.
+- [x] Ship a local gallery of useful faces and immediate local previews.
+- [x] Replace obsolete pending GUI face selections without overlapping transfers.
+- [ ] Cache media conversions/uploads and thumbnail renders.
+- [x] Prepare replacements before sending; attempt previous-overlay restoration on
+  non-transport failure and retain active definitions across restart.
+- [x] Add GUI/CLI JSON import/export.
+- [ ] Add duplicate, reset, and restore-default actions.
 - [ ] Add a visual editor with snapping, reusable groups, palettes, and variables.
 - [ ] Add a community catalog after local sharing is reliable.
 
@@ -59,7 +63,9 @@ application. Imported faces must not execute arbitrary code.
 - [ ] Instrument sensor polling, render/encode, writes, reply waits, and total latency.
 - [ ] Establish baseline CPU, memory, wakeups, and subprocess counts.
 - [ ] Share metric snapshots; poll only needed sources at independent intervals.
-- [ ] Stop hidden previews; schedule clocks at their visible change boundaries.
+- [x] Filter overlay polling to providers needed by the active layout.
+- [x] Pause hidden GUI previews and defer media decoding/listing and sensor discovery.
+- [ ] Schedule clocks at their visible change boundaries.
 - [ ] Cache static layers and bound media/thumbnail caches and sensor history.
 - [ ] Keep only the latest pending frame; never overlap protocol transfers.
 - [ ] Measure required settle times separately from reply deadlines.

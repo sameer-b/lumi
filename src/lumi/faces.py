@@ -1,0 +1,289 @@
+"""Portable overlay faces: bounded declarative JSON, without executable assets."""
+from __future__ import annotations
+
+from copy import deepcopy
+from datetime import datetime
+import json
+from pathlib import Path
+import re
+from string import Formatter
+
+from PIL import Image, ImageDraw
+
+from lumi.layouts import Layout
+from lumi.log import logger
+from lumi.sensors import Sample
+from lumi.storage import ConfigError, UnsupportedSchema, atomic_bytes
+from lumi.widgets import DrawContext
+from lumi.widgets.fonts import FontResolver
+
+SCHEMA_VERSION = 1
+MAX_BYTES = 65536
+MASK_BUDGET = 350
+BUILTIN_DIR = Path(__file__).with_name("face_data")
+USER_DIR = Path.home() / ".config/lumi/faces"
+SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,47}\Z")
+COLOR = re.compile(r"#[0-9a-fA-F]{6}\Z")
+ROLES = {"clock.time", "clock.date", "cpu.freq", "cpu.temp", "gpu.temp", "cpu.load", "mem.load", "mem.used"}
+_FONTS = FontResolver()
+
+
+class FaceError(ConfigError):
+    pass
+
+
+def _fields(value, allowed, label):
+    if not isinstance(value, dict) or set(value) - set(allowed):
+        raise FaceError(f"Invalid or unsupported {label} fields.")
+
+
+def _text(value, label, limit, empty=False):
+    if not isinstance(value, str) or len(value) > limit or (not empty and not value) or any(ord(c) < 32 for c in value):
+        raise FaceError(f"{label} must be printable text, at most {limit} characters.")
+
+
+def _number(value, label, low, high, integer=True):
+    valid_type = type(value) is int if integer else type(value) in (int, float)
+    if not valid_type or not low <= value <= high:
+        raise FaceError(f"{label} must be {'an integer' if integer else 'a number'} between {low} and {high}.")
+
+
+def _color(value):
+    if value != "$accent" and (not isinstance(value, str) or not COLOR.fullmatch(value)):
+        raise FaceError("Colors must be #RRGGBB or $accent.")
+
+
+def _coordinates(value, length, label):
+    if not isinstance(value, list) or len(value) != length:
+        raise FaceError(f"{label} needs {length} coordinates.")
+    for coordinate in value:
+        if type(coordinate) is not int or not 0 <= coordinate <= 480:
+            raise FaceError(f"{label} coordinates must be integers in the 480-pixel panel.")
+    if length == 4 and (value[2] < 1 or value[3] < 1 or value[0] + value[2] > 480 or value[1] + value[3] > 480):
+        raise FaceError(f"{label} must fit within the panel.")
+
+
+def normalize_options(definition, supplied=None):
+    defaults = definition.get("defaults", {})
+    _fields(defaults, {"accent", "frequency_unit", "sources"}, "face defaults")
+    supplied = {} if supplied is None else supplied
+    _fields(supplied, {"accent", "frequency_unit", "sources"}, "face options")
+    result = {"accent": "#6FD8FF", "frequency_unit": "MHz", "sources": {}, **deepcopy(defaults), **deepcopy(supplied)}
+    if not isinstance(result["accent"], str) or not COLOR.fullmatch(result["accent"]):
+        raise FaceError("Accent must be a #RRGGBB color.")
+    if result["frequency_unit"] not in ("MHz", "GHz"):
+        raise FaceError("Frequency unit must be MHz or GHz.")
+    if not isinstance(result["sources"], dict) or set(result["sources"]) - (ROLES - {"clock.time", "clock.date"}):
+        raise FaceError("Sensor sources must map known sensor roles to channel IDs.")
+    for source in result["sources"].values():
+        _text(source, "Sensor channel", 256)
+    return result
+
+
+def _format(value, role):
+    _text(value, "Text format", 120)
+    try:
+        for _, field, spec, conversion in Formatter().parse(value):
+            if field is None:
+                continue
+            if field not in {"value", "unit", "rate", "frequency"} or conversion:
+                raise FaceError("Formats only support value, unit, rate, and frequency fields.")
+            if field == "frequency" and (role != "cpu.freq" or spec):
+                raise FaceError("{frequency} is only supported for CPU frequency.")
+            if spec not in ("", ".0f", ".1f", ".2f", ".3f") or (field == "unit" and spec):
+                raise FaceError("Unsupported text format precision.")
+    except ValueError as exc:
+        raise FaceError(f"Invalid text format: {exc}") from exc
+
+
+def validate(document):
+    if not isinstance(document, dict):
+        raise FaceError("A face must be a JSON object.")
+    version = document.get("schema_version")
+    if type(version) is int and version > SCHEMA_VERSION:
+        raise UnsupportedSchema(f"Face schema {version} requires a newer Lumi.")
+    if type(version) is not int or version != SCHEMA_VERSION:
+        raise FaceError("Face schema_version must be 1.")
+    _fields(document, {"schema_version", "id", "name", "description", "author", "license", "version", "panel", "defaults", "layout"}, "face")
+    if not isinstance(document.get("id"), str) or not SLUG.fullmatch(document["id"]):
+        raise FaceError("Face id must be a short lowercase slug (letters, numbers, hyphens).")
+    for field, limit in (("name", 64), ("author", 80), ("license", 80), ("version", 32)):
+        _text(document.get(field), field, limit)
+    _text(document.get("description", ""), "Description", 300, empty=True)
+    if document.get("panel") != {"width": 480, "height": 480, "shape": "round"}:
+        raise FaceError("Faces currently support the 480×480 round panel only.")
+    options = normalize_options(document)
+    layout = document.get("layout")
+    _fields(layout, {"interval", "widgets"}, "layout")
+    _number(layout.get("interval", 2), "Refresh interval", 2, 60, integer=False)
+    widgets = layout.get("widgets")
+    if not isinstance(widgets, list) or not 1 <= len(widgets) <= 32:
+        raise FaceError("A face needs 1–32 widgets.")
+    for widget in widgets:
+        if not isinstance(widget, dict):
+            raise FaceError("Widgets must be objects.")
+        kind = widget.get("type")
+        if kind == "text":
+            _fields(widget, {"type", "text", "data", "format", "placeholder", "pos", "anchor", "size", "color", "plate"}, "text widget")
+            if ("text" in widget) == ("data" in widget):
+                raise FaceError("Text needs either static text or a sensor role.")
+            if "text" in widget:
+                _text(widget["text"], "Static text", 80)
+            elif not isinstance(widget["data"], str) or widget["data"] not in ROLES:
+                raise FaceError("Unknown sensor role.")
+            if "format" in widget:
+                if "data" not in widget or widget["data"].startswith("clock."):
+                    raise FaceError("Formats apply to numeric readings; clocks and static text are already formatted.")
+                _format(widget["format"], widget.get("data"))
+            if "placeholder" in widget:
+                _text(widget["placeholder"], "Placeholder", 40)
+            _coordinates(widget.get("pos"), 2, "Text position")
+            _number(widget.get("size", 30), "Font size", 8, 96)
+            if widget.get("anchor", "center") not in ("center", "n", "s", "e", "w", "nw", "ne", "sw", "se"):
+                raise FaceError("Unknown text anchor.")
+            _color(widget.get("color", "#FFFFFF"))
+            plate = widget.get("plate", False)
+            if isinstance(plate, dict):
+                _fields(plate, {"color", "alpha", "pad", "radius"}, "text backing")
+                _color(plate.get("color", "#0C0E16"))
+                for field, default, high in (("alpha", 255, 255), ("pad", 6, 20), ("radius", 5, 30)):
+                    _number(plate.get(field, default), field, 0, high)
+            elif type(plate) is not bool:
+                raise FaceError("Text backing must be a boolean or an object.")
+        elif kind in ("bar", "plate"):
+            allowed = {"type", "rect", "radius", "data", "fg", "bg"} if kind == "bar" else {"type", "rect", "radius", "color", "alpha"}
+            _fields(widget, allowed, f"{kind} widget")
+            _coordinates(widget.get("rect"), 4, "Rectangle")
+            _number(widget.get("radius", 0), "Radius", 0, 30)
+            if kind == "bar":
+                if not isinstance(widget.get("data"), str) or widget["data"] not in {"cpu.load", "mem.load"}:
+                    raise FaceError("Bars support CPU or memory usage roles.")
+                _color(widget.get("fg", "$accent"))
+                if "bg" in widget:
+                    _color(widget["bg"])
+            else:
+                _color(widget.get("color", "#0C0E16"))
+                _number(widget.get("alpha", 255), "Opacity", 0, 255)
+        else:
+            raise FaceError("Face widgets support text, bar, and plate; scripts, images, and external assets are not supported.")
+    result = deepcopy(document)
+    result["defaults"] = options
+    return result
+
+
+def compile_layout(definition, options=None):
+    definition = validate(definition)
+    options = normalize_options(definition, options)
+    widgets = deepcopy(definition["layout"]["widgets"])
+    for widget in widgets:
+        for field in ("color", "fg", "bg"):
+            if widget.get(field) == "$accent":
+                widget[field] = options["accent"]
+        if isinstance(widget.get("plate"), dict) and widget["plate"].get("color") == "$accent":
+            widget["plate"]["color"] = options["accent"]
+        role = widget.get("data")
+        if role in options["sources"]:
+            widget["data"] = options["sources"][role]
+            widget["fallback"] = role
+        if role == "cpu.freq":
+            widget["unit"] = options["frequency_unit"]
+            expansion = "{value:.2f}{unit}" if options["frequency_unit"] == "GHz" else "{value:.0f}{unit}"
+            parts = []
+            for literal, field, spec, _ in Formatter().parse(widget.get("format", "{frequency}")):
+                parts.append(literal.replace("{", "{{").replace("}", "}}"))
+                if field == "frequency":
+                    parts.append(expansion)
+                elif field is not None:
+                    parts.append("{" + field + (":" + spec if spec else "") + "}")
+            widget["format"] = "".join(parts)
+    return Layout.from_spec({"id": definition["id"], "label": definition["name"],
+                             "interval": definition["layout"].get("interval", 2), "widgets": widgets})
+
+
+def sample_metrics(extreme=False):
+    values = {"cpu.freq": (5999 if extreme else 4250, "MHz", 0), "cpu.temp": (100 if extreme else 55, "°C", .55),
+              "gpu.temp": (100 if extreme else 60, "°C", .6), "cpu.load": (100 if extreme else 42, "%", 1 if extreme else .42),
+              "mem.load": (100 if extreme else 36, "%", 1 if extreme else .36), "mem.used": (128 if extreme else 12.5, "GB", .36)}
+    metrics = {key: Sample(key, value=value, unit=unit, rate=rate) for key, (value, unit, rate) in values.items()}
+    metrics["clock.time"] = Sample("clock.time", text="23:58" if extreme else "14:35")
+    metrics["clock.date"] = Sample("clock.date", text="Nov 29")
+    return metrics
+
+
+def preview(definition, options=None, size=184):
+    layer = compile_layout(definition, options).render(DrawContext(480, datetime(2026, 11, 29, 14, 35), sample_metrics(), _FONTS))
+    image = Image.alpha_composite(Image.new("RGBA", (480, 480), (15, 15, 22, 255)), layer)
+    mask = Image.new("L", (480, 480), 0)
+    ImageDraw.Draw(mask).ellipse((2, 2, 477, 477), fill=255)
+    image.putalpha(mask)
+    return image.resize((size, size), Image.Resampling.LANCZOS if hasattr(Image, "Resampling") else Image.LANCZOS)
+
+
+def check_budget(definition, options=None):
+    from lumi.overlay import encode_mask
+    layout = compile_layout(definition, options)
+    for extreme in (False, True):
+        frame = layout.render(DrawContext(480, datetime.now(), sample_metrics(extreme), _FONTS))
+        if len(encode_mask(frame.tobytes("raw", "BGRA"), 480, 480)) // 5 > MASK_BUDGET:
+            raise FaceError(f"Face is too complex for the panel's overlay mask (limit {MASK_BUDGET} runs). Simplify its widgets or backings.")
+
+
+def read_definition(path):
+    path = Path(path)
+    if not path.is_file():
+        raise FaceError("Select a regular JSON face file.")
+    with path.open("rb") as stream:
+        data = stream.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise FaceError("Face files must be at most 64 KiB.")
+    try:
+        return validate(json.loads(data))
+    except (ValueError, TypeError, UnicodeError, RecursionError) as exc:
+        if isinstance(exc, ConfigError):
+            raise
+        raise FaceError(f"Invalid face JSON: {exc}") from exc
+
+
+def catalog():
+    result, errors = {}, []
+    for namespace, directory in (("builtin", BUILTIN_DIR), ("user", USER_DIR)):
+        for path in sorted(directory.glob("*.json")):
+            try:
+                definition = read_definition(path)
+                key = f"{namespace}:{definition['id']}"
+                if key in result:
+                    raise FaceError(f"Duplicate face ID: {key}")
+                result[key] = definition
+            except (OSError, ConfigError) as exc:
+                errors.append(f"{path.name}: {exc}")
+                logger.warning("Skipping face %s: %s", path, exc)
+    return result, errors
+
+
+def get(face_id):
+    if not isinstance(face_id, str):
+        raise FaceError("A face ID is required.")
+    found, _ = catalog()
+    if face_id not in found:
+        raise FaceError(f"Face is unavailable: {face_id}")
+    return found[face_id]
+
+
+def import_face(path):
+    definition = read_definition(path)
+    check_budget(definition)
+    existing, _ = catalog()
+    known = existing.get("user:" + definition["id"])
+    if known is not None and known != definition:
+        raise FaceError("A different face already uses this ID. Change the JSON id to import a separate face.")
+    destination = USER_DIR / (definition["id"] + ".json")
+    if destination.exists() and read_definition(destination) != definition:
+        raise FaceError("A different face already uses this ID. Change the JSON id to import a separate face.")
+    atomic_bytes(destination, (json.dumps(definition, indent=2, sort_keys=True) + "\n").encode())
+    return "user:" + definition["id"]
+
+
+def export_face(face_id, path, options=None):
+    definition = get(face_id)
+    definition["defaults"] = normalize_options(definition, options)
+    atomic_bytes(Path(path).resolve(), (json.dumps(definition, indent=2, sort_keys=True) + "\n").encode())
