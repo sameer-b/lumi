@@ -208,6 +208,11 @@ class Runtime:
             self.run(["sudo", "install", "-m", "0644", rule, self.paths.rule])
             self.run(["sudo", "udevadm", "control", "--reload-rules"])
             self.run(["sudo", "udevadm", "trigger"])
+        if configure_daemon:
+            # Complete privilege prompts while the working owner is still up.
+            user = self.capture(["id", "-un"])
+            if self.capture(["loginctl", "show-user", user, "--property=Linger", "--value"]) != "yes":
+                self.run(["sudo", "loginctl", "enable-linger", user])
     def snapshot_setup(self):
         enabled = subprocess.run(["systemctl", "--user", "is-enabled", "-q", "lumi.service"],
                                  capture_output=True, timeout=5, check=False).returncode == 0
@@ -235,9 +240,6 @@ class Runtime:
 
     def enable(self):
         self.run(["systemctl", "--user", "enable", "lumi.service"])
-        user = self.capture(["id", "-un"])
-        if self.capture(["loginctl", "show-user", user, "--property=Linger", "--value"]) != "yes":
-            self.run(["sudo", "loginctl", "enable-linger", user])
 
 
 class Installation:
