@@ -83,7 +83,8 @@ class TextWidget(Widget):
         size = self._g("size", int(panel * 0.12))
         color = hex_to_rgb(self._g("color", INK)) or hex_to_rgb(INK)
         text, _ = self._text_string(ctx)
-        font = ctx.fonts.get(size)
+        font_asset = self._g("font_asset")
+        font = ctx.fonts.get(size, font_asset) if font_asset else ctx.fonts.get(size)
 
         l, t, r, b = draw.textbbox((0, 0), text, font=font)
         tw, th = r - l, b - t
@@ -379,31 +380,40 @@ class ImageWidget(Widget):
     def render(self, ctx) -> Optional[Image.Image]:
         path = self._g("path")
         if not path or not os.path.isfile(path):
+            if self._g("required"):
+                raise ValueError("A required bundled image is unavailable.")
             return None
         try:
             info = os.stat(path)
             if info.st_size > 16 * 1024 * 1024:
-                return None
+                raise ValueError("Image exceeds its byte limit.")
             size = self._g("size")
             if size:
                 if len(size) != 2:
-                    return None
+                    raise ValueError("Invalid image size.")
                 size = (int(size[0]), int(size[1]))
                 if min(size) < 1 or max(size) > 4096 or size[0] * size[1] > 4 * 1024 * 1024:
-                    return None
+                    raise ValueError("Image size exceeds its pixel limit.")
             else:
                 size = None
-            key = (str(path), size, info.st_mtime_ns, info.st_size, info.st_ino, info.st_dev)
+            key = (str(path), size, self._g("sha256"), info.st_mtime_ns, info.st_size, info.st_ino, info.st_dev)
             src = _IMAGE_CACHE.get(key)
             if src is None:
+                expected = self._g("sha256")
+                if expected:
+                    from lumi.conversion_cache import digest
+                    if digest(path) != expected:
+                        raise ValueError("Bundled image checksum changed.")
                 with Image.open(path) as opened:
                     if max(opened.size) > 4096 or opened.width * opened.height > 4 * 1024 * 1024:
-                        return None
+                        raise ValueError("Image dimensions exceed their pixel limit.")
                     src = opened.convert("RGBA")
                 if size:
                     src = src.resize(size)
                 _IMAGE_CACHE.put(key, src, src.width * src.height * 4)
-        except Exception:
+        except Exception as exc:
+            if self._g("required"):
+                raise ValueError("A required bundled image could not be decoded.") from exc
             return None
         panel = ctx.panel
         img = Image.new("RGBA", (panel, panel), (0, 0, 0, 0))
@@ -416,5 +426,8 @@ class ImageWidget(Widget):
             ox, oy = ax, ay
         else:
             ox, oy = ax - tw // 2, ay - th // 2
-        img.paste(src, (int(ox), int(oy)), src)
+        if self._g("alpha_composite"):
+            img.alpha_composite(src, dest=(int(ox), int(oy)))
+        else:
+            img.paste(src, (int(ox), int(oy)), src)
         return img

@@ -59,6 +59,8 @@ class PanelSession:
             brightness = state.load_brightness()
             last = state.load_last()
             cfg = overlay.load_config()
+            if cfg.get("enabled"):
+                overlay.get_layout(cfg)  # Validate resources before touching the panel.
             self.dev = Device(brightness=brightness, **self.device_options)
             self.connection_state = "ready"
             self.last_error = ""

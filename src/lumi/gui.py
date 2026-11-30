@@ -714,7 +714,12 @@ class MainWindow(QMainWindow):
                 options = faces.normalize_options(definition, self._saved_face_options.get(face_id))
             except faces.FaceError:
                 options = faces.normalize_options(definition)
-            item = QListWidgetItem(QIcon(self._face_pixmap(definition, options, 144)), definition["name"])
+            try:
+                pixmap = self._face_pixmap(definition, options, 144)
+            except (OSError, ValueError) as exc:
+                errors.append(f"{definition['name']}: {exc}")
+                continue
+            item = QListWidgetItem(QIcon(pixmap), definition["name"])
             item.setData(Qt.ItemDataRole.UserRole, face_id)
             self.face_list.addItem(item)
             if face_id == select:
@@ -751,7 +756,12 @@ class MainWindow(QMainWindow):
             return
         self.face_accent.setText(self._face_options["accent"])
         self._style_background_button(self.face_accent)
-        self.face_preview.setPixmap(self._face_pixmap(self._face_catalog[self._face_selected], self._face_options, 224))
+        try:
+            pixmap = self._face_pixmap(self._face_catalog[self._face_selected], self._face_options, 224)
+        except (OSError, ValueError) as exc:
+            self.face_status.setText(f"Face preview unavailable: {exc}")
+            return
+        self.face_preview.setPixmap(pixmap)
 
     def _submit_face(self):
         if not self._face_selected:
@@ -802,7 +812,7 @@ class MainWindow(QMainWindow):
 
     def _import_face(self):
         from lumi import faces
-        path, _ = QFileDialog.getOpenFileName(self, "Import face", "", "Lumi face (*.json)")
+        path, _ = QFileDialog.getOpenFileName(self, "Import face", "", "Lumi face (*.json *.lumiface)")
         if path:
             try:
                 face_id = faces.import_face(path)
@@ -842,7 +852,8 @@ class MainWindow(QMainWindow):
         if not self._face_selected:
             return
         slug = self._face_catalog[self._face_selected]["id"]
-        path, _ = QFileDialog.getSaveFileName(self, "Export face", slug + ".json", "Lumi face (*.json)")
+        suffix = ".lumiface" if self._face_catalog[self._face_selected].get("assets") else ".json"
+        path, _ = QFileDialog.getSaveFileName(self, "Export face", slug + suffix, "Lumi face (*.json *.lumiface)")
         if path:
             try:
                 faces.export_face(self._face_selected, path, self._face_options)

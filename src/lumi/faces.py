@@ -9,11 +9,14 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import zipfile
 from string import Formatter
 
 from PIL import Image, ImageDraw
 
 from lumi.layouts import Layout
+from lumi import face_assets
+from lumi.face_assets import FaceError
 from lumi.cache import ByteCache
 from lumi.log import logger
 from lumi.sensors import Sample
@@ -21,8 +24,8 @@ from lumi.storage import ConfigError, UnsupportedSchema, atomic_bytes
 from lumi.widgets import DrawContext
 from lumi.widgets.fonts import FontResolver
 
-SCHEMA_VERSION = 1
-MAX_BYTES = 65536
+SCHEMA_VERSION = 2
+MAX_BYTES = face_assets.MAX_MANIFEST
 MASK_BUDGET = 350
 BUILTIN_DIR = Path(__file__).with_name("face_data")
 USER_DIR = Path.home() / ".config/lumi/faces"
@@ -32,10 +35,6 @@ COLOR = re.compile(r"#[0-9a-fA-F]{6}\Z")
 ROLES = {"clock.time", "clock.date", "cpu.freq", "cpu.temp", "gpu.temp", "cpu.load", "mem.load", "mem.used"}
 _FONTS = FontResolver()
 _PREVIEWS = ByteCache()
-
-
-class FaceError(ConfigError):
-    pass
 
 
 def _fields(value, allowed, label):
@@ -108,9 +107,13 @@ def validate(document):
     version = document.get("schema_version")
     if type(version) is int and version > SCHEMA_VERSION:
         raise UnsupportedSchema(f"Face schema {version} requires a newer Lumi.")
-    if type(version) is not int or version != SCHEMA_VERSION:
-        raise FaceError("Face schema_version must be 1.")
-    _fields(document, {"schema_version", "id", "name", "description", "author", "license", "version", "panel", "defaults", "layout"}, "face")
+    if type(version) is not int or version not in (1, 2):
+        raise FaceError("Face schema_version must be 1 or 2.")
+    allowed = {"schema_version", "id", "name", "description", "author", "license", "version", "panel", "defaults", "layout"}
+    if version == 2:
+        allowed.add("assets")
+    _fields(document, allowed, "face")
+    assets = face_assets.validate_manifest(document.get("assets", {})) if version == 2 else {}
     if not isinstance(document.get("id"), str) or not SLUG.fullmatch(document["id"]):
         raise FaceError("Face id must be a short lowercase slug (letters, numbers, hyphens).")
     for field, limit in (("name", 64), ("author", 80), ("license", 80), ("version", 32)):
@@ -130,7 +133,12 @@ def validate(document):
             raise FaceError("Widgets must be objects.")
         kind = widget.get("type")
         if kind == "text":
-            _fields(widget, {"type", "text", "data", "format", "placeholder", "pos", "anchor", "size", "color", "plate"}, "text widget")
+            allowed = {"type", "text", "data", "format", "placeholder", "pos", "anchor", "size", "color", "plate"}
+            if version == 2:
+                allowed.add("font")
+            _fields(widget, allowed, "text widget")
+            if "font" in widget and (not isinstance(widget["font"], str) or assets.get(widget["font"], {}).get("kind") != "font"):
+                raise FaceError("Text fonts must reference bundled font assets.")
             if ("text" in widget) == ("data" in widget):
                 raise FaceError("Text needs either static text or a sensor role.")
             if "text" in widget:
@@ -156,6 +164,14 @@ def validate(document):
                     _number(plate.get(field, default), field, 0, high)
             elif type(plate) is not bool:
                 raise FaceError("Text backing must be a boolean or an object.")
+        elif kind == "image" and version == 2:
+            _fields(widget, {"type", "asset", "pos", "size", "anchor"}, "image widget")
+            if not isinstance(widget.get("asset"), str) or assets.get(widget["asset"], {}).get("kind") != "image":
+                raise FaceError("Images must reference bundled image assets.")
+            _coordinates(widget.get("pos"), 2, "Image position")
+            _coordinates(widget.get("size"), 2, "Image size")
+            if min(widget["size"]) < 1 or widget.get("anchor", "center") not in ("center", "nw"):
+                raise FaceError("Invalid image size or anchor.")
         elif kind in ("bar", "plate"):
             allowed = {"type", "rect", "radius", "data", "fg", "bg"} if kind == "bar" else {"type", "rect", "radius", "color", "alpha"}
             _fields(widget, allowed, f"{kind} widget")
@@ -171,17 +187,27 @@ def validate(document):
                 _color(widget.get("color", "#0C0E16"))
                 _number(widget.get("alpha", 255), "Opacity", 0, 255)
         else:
-            raise FaceError("Face widgets support text, bar, and plate; scripts, images, and external assets are not supported.")
+            raise FaceError("Unsupported Face widget; images/fonts require schema 2 bundled assets, and scripts/external paths are not supported.")
     result = deepcopy(document)
     result["defaults"] = options
     return result
 
 
-def compile_layout(definition, options=None):
+def compile_layout(definition, options=None, asset_root=None):
     definition = validate(definition)
     options = normalize_options(definition, options)
     widgets = deepcopy(definition["layout"]["widgets"])
+    assets = definition.get("assets", {})
+    paths = {name: face_assets.resolve(asset, asset_root) for name, asset in assets.items()}
     for widget in widgets:
+        if widget["type"] == "image":
+            name = widget.pop("asset")
+            asset = assets[name]
+            widget.update(path=str(paths[name]),
+                          sha256=asset["sha256"], required=True, alpha_composite=True)
+        if "font" in widget:
+            name = widget.pop("font")
+            widget["font_asset"] = {"path": str(paths[name]), "sha256": assets[name]["sha256"], "bytes": assets[name]["bytes"]}
         for field in ("color", "fg", "bg"):
             if widget.get(field) == "$accent":
                 widget[field] = options["accent"]
@@ -202,7 +228,7 @@ def compile_layout(definition, options=None):
                 elif field is not None:
                     parts.append("{" + field + (":" + spec if spec else "") + "}")
             widget["format"] = "".join(parts)
-    return Layout.from_spec({"id": definition["id"], "label": definition["name"],
+    return Layout.from_spec({"id": definition["id"], "label": definition["name"], "strict": definition["schema_version"] >= 2,
                              "interval": definition["layout"].get("interval", 2), "widgets": widgets})
 
 
@@ -218,6 +244,8 @@ def sample_metrics(extreme=False):
 
 def preview(definition, options=None, size=184):
     _number(size, "Preview size", 32, 480)
+    for asset in definition.get("assets", {}).values():
+        face_assets.resolve(asset)
     key = hashlib.sha256(json.dumps([definition, options, size], sort_keys=True, allow_nan=False).encode()).digest()
     cached = _PREVIEWS.get(key)
     if cached is not None:
@@ -232,9 +260,9 @@ def preview(definition, options=None, size=184):
     return image.copy()
 
 
-def check_budget(definition, options=None):
+def check_budget(definition, options=None, asset_root=None):
     from lumi.overlay import encode_mask
-    layout = compile_layout(definition, options)
+    layout = compile_layout(definition, options, asset_root)
     for extreme in (False, True):
         frame = layout.render(DrawContext(480, datetime.now(), sample_metrics(extreme), _FONTS))
         if len(encode_mask(frame.tobytes("raw", "BGRA"), 480, 480)) // 5 > MASK_BUDGET:
@@ -248,7 +276,7 @@ def read_definition(path):
     with path.open("rb") as stream:
         data = stream.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
-        raise FaceError("Face files must be at most 64 KiB.")
+        raise FaceError("Face files must be at most 256 KiB.")
     try:
         return validate(json.loads(data))
     except (ValueError, TypeError, UnicodeError, RecursionError) as exc:
@@ -290,7 +318,7 @@ def _library_lock():
         yield
 
 
-def _save_import(definition):
+def _import_destination(definition):
     existing, _ = catalog()
     known = existing.get("user:" + definition["id"])
     if known is not None and known != definition:
@@ -298,11 +326,29 @@ def _save_import(definition):
     destination = USER_DIR / (definition["id"] + ".json")
     if destination.exists() and read_definition(destination) != definition:
         raise FaceError("A different face already uses this ID. Change the JSON id to import a separate face.")
+    return destination
+
+
+def _save_import(definition):
+    destination = _import_destination(definition)
     atomic_bytes(destination, (json.dumps(definition, indent=2, sort_keys=True) + "\n").encode())
     return "user:" + definition["id"]
 
 
 def import_face(path):
+    path = Path(path)
+    if not path.is_file():
+        raise FaceError("Select a regular Face file.")
+    if path.stat().st_size <= face_assets.MAX_BUNDLE and (path.suffix == ".lumiface" or zipfile.is_zipfile(path)):
+        definition, blobs = face_assets.read_bundle(path, validate)
+        assets = definition.get("assets", {})
+        with _library_lock():
+            _import_destination(definition)
+            inspected = face_assets.inspect_batch(blobs, assets)
+            with face_assets.staged(blobs, assets, inspected) as root:
+                check_budget(definition, asset_root=root)
+            face_assets.install(blobs, assets, inspected)
+            return _save_import(definition)
     definition = read_definition(path)
     check_budget(definition)
     with _library_lock():
@@ -329,4 +375,12 @@ def duplicate(face_id, name=None, options=None):
 def export_face(face_id, path, options=None):
     definition = get(face_id)
     definition["defaults"] = normalize_options(definition, options)
+    if Path(path).suffix == ".lumiface":
+        from io import BytesIO
+        buffer = BytesIO()
+        preview(definition).save(buffer, "PNG")
+        face_assets.write_bundle(definition, path, buffer.getvalue())
+        return
+    if definition.get("assets"):
+        raise FaceError("Faces with assets must be exported as .lumiface bundles.")
     atomic_bytes(Path(path).resolve(), (json.dumps(definition, indent=2, sort_keys=True) + "\n").encode())

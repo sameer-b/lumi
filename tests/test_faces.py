@@ -97,10 +97,10 @@ def test_import_export_preserve_options_without_shadowing_builtins(face_env):
 def test_oversized_and_future_face_files_are_rejected_before_import(face_env):
     path = face_env / "large.json"
     path.write_bytes(b" " * (faces.MAX_BYTES + 1))
-    with pytest.raises(faces.FaceError, match="64 KiB"):
+    with pytest.raises(faces.FaceError, match="256 KiB"):
         faces.import_face(path)
     doc = definition()
-    doc["schema_version"] = 2
+    doc["schema_version"] = faces.SCHEMA_VERSION + 1
     path.write_text(json.dumps(doc))
     with pytest.raises(UnsupportedSchema):
         faces.import_face(path)
@@ -266,7 +266,7 @@ def test_incompatible_panel_is_rejected_before_changes(face_env):
 def test_saved_future_face_schema_is_not_reset_to_a_backup(face_env):
     cfg = overlay.load_config()
     doc = definition()
-    doc["schema_version"] = 2
+    doc["schema_version"] = faces.SCHEMA_VERSION + 1
     cfg.update(layout="face", face={"id": "user:telemetry", "definition": doc, "options": {}})
     original = json.dumps(cfg)
     overlay.CONFIG_FILE.write_text(original)
