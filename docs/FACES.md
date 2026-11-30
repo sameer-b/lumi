@@ -192,3 +192,31 @@ cannot contain other groups. The expanded layout still has at most 32 widgets,
 and unused group definitions are validated too. Names use lowercase letters,
 digits and hyphens, begin with a letter, and have at most 32 characters.
 Definitions retain their authoring maps when saved/exported.
+
+## Visual editor
+
+Select a Face and choose **Edit face…**. Drag its square anchors to position
+layers; **Snap** sets movement spacing in panel pixels. The faint guide lines
+are 40 pixels apart. Select layers to edit their readings, text, dimensions,
+font size, color, or bundled font through the form, then **Update layer**.
+Numeric fields also accept `$variable.name`; text accepts `${name}`; colors
+accept `$accent` or `$palette.name`. A drag replaces coordinate variables with
+explicit snapped coordinates. Image layers already in a bundle can be resized
+and positioned; attach original image/font files when authoring the bundle.
+
+Add text, bars, or plates. **Earlier/Later** changes drawing order. Select adjacent
+layers with Shift/Ctrl and **Make group…** to store a reusable group. Insert
+another instance with **Insert group…**; dragging its handle changes its offset.
+**Expand group** makes concrete independent layers. This resolves palette and
+variable references in that instance. Other instances keep their references.
+
+**Edit palette…** and **Edit variables…** manage up to 16 entries each. Double-click
+a palette value to open its color picker. References must remain valid: removing
+a referenced entry is rejected. Undo/redo keeps at most 50 prior versions and
+8 MiB of serialized history. Invalid edits are rejected as a whole.
+
+**Save copy** checks the render/mask budget, preserves attribution and assets,
+and writes a uniquely named imported Face without replacing the original.
+**Save copy and apply** does the same and queues the new Face through the normal
+single-owner service. The editor itself never opens the device. Closing without
+saving discards its draft; existing Faces, playback, and saved selections remain.

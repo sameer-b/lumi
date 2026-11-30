@@ -149,3 +149,15 @@ def test_hidden_video_preview_pauses_without_discarding_frames(qt_app):
     assert not preview._frame_timer.isActive()
     assert len(preview._frames) == 2
     preview.deleteLater()
+
+
+def test_editor_save_only_and_apply_use_existing_selection_queue(gallery, qt_app):
+    face_id = faces.duplicate('builtin:minimal-clock', 'Edited clock')
+    gallery._editor_saved(face_id, False)
+    qt_app.processEvents()
+    gallery.worker.client.request.assert_not_called()
+    assert gallery._face_selected == face_id
+    gallery._editor_saved(face_id, True)
+    qt_app.processEvents()
+    assert gallery.worker.client.request.call_args.args[0] == 'apply_face'
+    assert gallery.worker.client.request.call_args.kwargs['face_id'] == face_id

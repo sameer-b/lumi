@@ -55,7 +55,8 @@ disconnects recover predictably without competing device owners.
   non-transport failure and retain active definitions across restart.
 - [x] Add GUI/CLI JSON import/export.
 - [x] Add duplicate, reset, and restore-default actions through GUI and CLI.
-- [ ] Add a visual editor with snapping, reusable groups, palettes, and variables.
+- [x] Add a visual editor with snapping, reusable groups, palettes, literal
+  variables, bounded undo/redo, and validated save-copy/application.
 - [ ] Add a community catalog after local sharing is reliable.
 
 Exit criterion: select, customize, export, and import a face without code edits.
