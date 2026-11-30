@@ -133,24 +133,5 @@ def test_installer_aborts_before_mutation_when_preflight_fails(tmp_path):
     assert result.returncode == 1
     calls = log.read_text().splitlines()
     assert len(calls) == 1
-    assert calls[0].endswith("src/lumi/diagnostics.py --system-only")
-    assert "Installing Lumi" not in result.stdout
-
-
-def test_installer_restores_active_service_if_stop_fails(tmp_path):
-    fake_python = tmp_path / "python3"
-    fake_python.write_text("#!/bin/sh\nexit 0\n")
-    fake_python.chmod(0o755)
-    fake_systemd = tmp_path / "systemctl"
-    fake_systemd.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$LUMI_TEST_LOG"\n'
-                           'case "$*" in *" stop "*) exit 1;; *) exit 0;; esac\n')
-    fake_systemd.chmod(0o755)
-    log = tmp_path / "service-calls"
-    env = dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", LUMI_TEST_LOG=str(log))
-    installer = Path(__file__).resolve().parents[1] / "install.sh"
-    result = subprocess.run(["bash", str(installer), "--no-daemon"], env=env,
-                            capture_output=True, text=True, timeout=10)
-    assert result.returncode == 1
-    assert log.read_text().splitlines() == ["--user is-active -q lumi.service",
-                                            "--user stop lumi.service", "--user start lumi.service"]
+    assert calls[0].endswith("src/lumi/installer.py --no-daemon")
     assert "Installing Lumi" not in result.stdout

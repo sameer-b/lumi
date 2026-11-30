@@ -31,6 +31,11 @@ without interrupting the current device operation. Only `screen_on` wakes a
 deliberately powered-off panel. Offline overlay settings are persisted for the
 next connection.
 
+Health replies include the owner process ID. Staged activation checks that this
+ID matches systemd's MainPID and that its interpreter belongs to the selected
+environment. New clients wait on the installation activation lock before
+attaching/starting an owner; this lock is released during candidate preparation.
+
 Client disconnection never cancels a partially sent device command. Mutating
 requests are not retried after a timeout or an ambiguous disconnect. Inspect
 state before retrying. Service shutdown finishes the current operation; pending

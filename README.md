@@ -67,14 +67,47 @@ Clone or download this folder **anywhere**, then:
 ./install.sh
 ```
 
-That's it. The install is self-contained under your home directory (a persistent
-venv at `~/.local/share/lumi/venv`, with `lumi` placed on `~/.local/bin`), so you
+The install is self-contained under your home directory (environments under
+`~/.local/share/lumi/versions/`, with `lumi` placed on `~/.local/bin`), so you
 can **move or delete this folder afterwards**. You'll get two sudo prompts:
 
 1. A udev rule so the panel is accessible without root.
 2. `loginctl enable-linger` so the daemon can start at boot.
 
 Then `lumi` works in any shell (fish / bash / zsh) with no activation.
+
+### Updates and rollback
+
+Run `./install.sh` from the new download or checkout. The installer builds a
+separate environment and checks dependencies and desktop imports while the
+current version keeps running. It then briefly stops a running user service,
+atomically switches the launcher, and verifies the new owner's process and
+control API before retaining the previous version for rollback. A failed
+activation restores the previous selection and attempts to resume its service.
+
+```bash
+lumi rollback             # restore the previous environment; can toggle back
+./install.sh --rollback   # recovery when the installed app cannot start
+./install.sh --no-daemon  # install without configuring a new user service
+```
+
+Restart the GUI after rollback. If the selected older version predates the
+`rollback` command, use `./install.sh --rollback` from the newer download, or
+`~/.local/share/lumi/previous/bin/lumi rollback` to switch back to the newer version.
+
+`current` and `previous` links identify the selected environments. Existing
+`~/.local/share/lumi/venv` installations migrate without moving that directory,
+so their absolute console-script paths continue to work. Settings and media
+are preserved; rollback selects application code, not an older configuration.
+System prerequisites such as ffmpeg, udev permissions, and user linger are not
+rolled back. Older environments are retained to avoid removing code still used
+by an open GUI; automatic disk pruning is not yet implemented. Uninstall removes
+all installed environments while retaining settings/media unless `--purge` is used.
+
+If the installer is interrupted during activation, the next install or rollback
+uses its recovery journal before making another switch. A manually started
+owner must be stopped with `lumi service stop` before activation. Two installers
+or an installer and uninstaller cannot change the installation simultaneously.
 
 ## Quick start
 
@@ -141,12 +174,12 @@ running a manually configured owner; a second owner is rejected.
 ## Uninstall
 
 ```bash
-./uninstall.sh            # removes app + service + venv; keeps your settings
+./uninstall.sh            # removes app + service + environments; keeps your settings
 ./uninstall.sh --purge    # also wipes ~/.config/lumi + ~/.local/share/lumi
 ```
 
 It stops/disables the service, removes the `lumi` command and the persistent
-venv, and (with sudo) the udev rule. Your brightness/last-media settings are kept
+environments, and (with sudo) the udev rule. Your brightness/last-media settings are kept
 by default so a reinstall resumes where you left off; `--purge` wipes them.
 
 ## Orientation

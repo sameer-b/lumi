@@ -26,6 +26,7 @@ from lumi.session import PanelSession
 from lumi.usb import recoverable
 
 API_VERSION = 1
+HEALTH_IDENTITY = True
 MAX_MESSAGE = 65536
 OPERATIONS = {"status", "connect", "brightness", "screen_on", "screen_off", "power_off",
               "library", "capacity", "play", "stop", "show_image", "upload", "delete",
@@ -79,7 +80,7 @@ class _Handler(socketserver.StreamRequestHandler):
             if not isinstance(operation, str) or not isinstance(params, dict):
                 raise ValueError("Invalid request.")
             if operation == "ping":
-                self.wfile.write(_encode({"ok": True, "result": {"lumi_version": __version__}}))
+                self.wfile.write(_encode({"ok": True, "result": {"lumi_version": __version__, "pid": os.getpid()}}))
                 return
             if operation == "shutdown":
                 self.wfile.write(_encode({"ok": True, "result": {"stopping": True}}))
@@ -114,6 +115,7 @@ class _Handler(socketserver.StreamRequestHandler):
 class _SocketServer(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
     daemon_threads = True
     block_on_close = False
+    request_queue_size = 16  # Match the bounded handler count during client bursts.
 
     def __init__(self, path, requests, stopping, request_stop):
         self.requests, self.stopping, self.request_stop = requests, stopping, request_stop
@@ -240,6 +242,18 @@ class ServiceClient:
 
 
 def ensure_service():
+    # Installers hold this only while switching versions/recovering. Keep new
+    # clients from spawning an owner in the middle of that switch.
+    activation = Path.home() / ".local/share/lumi/activation.lock"
+    if activation.exists():
+        with activation.open("r") as lock:
+            fcntl.flock(lock, fcntl.LOCK_SH)
+            _ensure_service()
+    else:
+        _ensure_service()
+
+
+def _ensure_service():
     """Attach or start one service. Never stop a running service or retry writes."""
     client = ServiceClient(timeout=2)
     try:

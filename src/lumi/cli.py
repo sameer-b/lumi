@@ -203,6 +203,8 @@ def build_parser() -> argparse.ArgumentParser:
     control.add_argument("action", choices=("status", "stop"))
     control.set_defaults(func=cmd_service)
 
+    sub.add_parser("rollback", help="Restore the previous installed version of Lumi").set_defaults(func=cmd_rollback)
+
     doctor = sub.add_parser("doctor", help="Check installation and permissions without opening the panel")
     doctor.add_argument("--json", action="store_true", help="Print a shareable JSON report")
     doctor.add_argument("--desktop", action="store_true", help="Require GUI and sensor dependencies")
@@ -292,6 +294,11 @@ def build_parser() -> argparse.ArgumentParser:
     ov.set_defaults(func=cmd_overlay)
 
     return p
+
+
+def cmd_rollback(args):
+    from lumi.installer import main as install_main
+    return install_main(["--rollback"])
 
 
 def cmd_doctor(args):

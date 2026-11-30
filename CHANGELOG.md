@@ -2,6 +2,14 @@
 
 ## Unreleased — community fork baseline
 
+- Staged installation into separate environments, dependency/import validation,
+  atomic launcher selection, and automatic restoration after failed activation.
+- `lumi rollback` and `./install.sh --rollback` restore the previous environment;
+  interrupted activations retain a recovery journal.
+- Legacy venvs stay in place as rollback targets. Installer/uninstaller locking
+  and startup process identity checks protect version switches.
+- The local socket accept backlog now matches the handler limit for client bursts.
+
 - One persistent panel owner with a versioned local socket API and serialized
   device commands/overlay updates; GUI attach/detach does not reopen the panel.
 - GUI and CLI use the service; it starts on demand and offers explicit status/stop.

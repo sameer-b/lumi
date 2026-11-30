@@ -19,7 +19,8 @@ Keep the original author and vendored transport attribution intact.
 - [ ] Install on a clean supported system using the documented steps.
 - [ ] Exercise missing ffmpeg/encoder, permission errors, and absent hardware.
 - [ ] Upgrade an existing installation and verify settings/media survive.
-- [ ] Validate rollback when available; document recovery steps until then.
+- [ ] Validate upgrade, automatic restoration after failed startup, explicit rollback, and interrupted-activation recovery.
+- [ ] Check user service startup belongs to the selected environment and process.
 - [ ] Test stored image/video playback, brightness, and overlay enable/disable.
 - [ ] Apply changes while video plays; visually verify the output.
 - [ ] Test GUI open/close with the daemon enabled and record interruption duration.

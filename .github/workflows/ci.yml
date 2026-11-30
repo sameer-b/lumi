@@ -70,3 +70,10 @@ jobs:
         if: matrix.profile == 'desktop'
         working-directory: ${{ runner.temp }}
         run: lumi doctor --desktop --no-device
+      - name: Smoke-test clean staged installs and rollback
+        if: matrix.python == '3.14'
+        working-directory: ${{ runner.temp }}
+        run: |
+          LUMI_TEST_WHEEL=$(find "$GITHUB_WORKSPACE/dist" -name '*.whl')
+          export LUMI_TEST_WHEEL
+          python -m pytest -q lumi-sdist/tests/test_installer.py::test_real_staged_installation_and_rollback
