@@ -21,6 +21,19 @@ use separate namespaces; an import cannot replace a built-in. An identical
 re-import is allowed, but different content with an existing imported ID is
 refused. Change its `id` to keep both versions.
 
+**Duplicate…** makes an imported copy with a unique ID, preserving attribution,
+license, and your selected styling. It does not apply the copy until you choose
+it. **Reset selected styling** restores that definition's accent, unit, and
+source defaults through the service. **Restore default face** selects and
+applies the bundled Minimal Clock with its defaults. Other Faces and settings
+are retained. Imports/duplicates hold a library lock while choosing IDs and
+writing files, so simultaneous copies cannot replace each other.
+
+Gallery thumbnails/sample previews use a content-keyed memory cache limited to
+64 entries and 8 MiB. Changes to definitions, options, or preview size invalidate
+the key. Callers receive independent images, so editing one cannot damage a
+cached preview. Hidden native previews retain their existing pause behavior.
+
 The CLI supports the same workflow:
 
 ```bash
@@ -29,6 +42,9 @@ lumi face apply builtin:telemetry --unit GHz --accent '#73D7AA'
 lumi face export builtin:telemetry telemetry.json --unit MHz
 lumi face import telemetry.json
 lumi face apply user:telemetry
+lumi face duplicate builtin:telemetry --name "My telemetry"
+lumi face reset builtin:telemetry
+lumi face defaults
 ```
 
 List/import/export do not start the device service. Application uses its shared
@@ -112,5 +128,5 @@ No device protocol can promise an atomic visible switch after a partial USB
 write. See [settings recovery](SETTINGS.md) and [the control API](CONTROL_API.md).
 
 The Overlay tab still offers the earlier sensor editor and custom layouts.
-Community catalog downloads, bundled media assets, a visual editor, duplicate,
-and reset controls remain on the [roadmap](ROADMAP.md).
+Community catalog downloads, bundled media assets, and a visual editor remain
+on the [roadmap](ROADMAP.md).

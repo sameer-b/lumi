@@ -116,6 +116,25 @@ def test_face_metadata_is_displayed_as_plain_text(gallery):
     assert gallery.face_name.textFormat() == Qt.TextFormat.PlainText
 
 
+def test_gallery_duplicate_creates_a_copy_without_a_transfer(gallery):
+    with patch("lumi.gui.QInputDialog.getText", return_value=("My clock", True)):
+        gallery._duplicate_face()
+    assert gallery._face_selected.startswith("user:")
+    assert gallery.face_name.text() == "My clock"
+    gallery.worker.client.request.assert_not_called()
+
+
+def test_gallery_reset_and_restore_use_defaults_through_existing_queue(gallery, qt_app):
+    _select(gallery, "builtin:telemetry")
+    gallery._face_options["accent"] = "#123456"
+    gallery._reset_face_options()
+    qt_app.processEvents()
+    assert gallery.worker.client.request.call_args.kwargs["options"]["accent"] == "#6FD8FF"
+    gallery._restore_default_face()
+    qt_app.processEvents()
+    assert gallery.worker.client.request.call_args.kwargs["face_id"] == faces.DEFAULT_FACE_ID
+
+
 def test_hidden_video_preview_pauses_without_discarding_frames(qt_app):
     from PySide6.QtGui import QPixmap
     from lumi.preview import RoundPreview

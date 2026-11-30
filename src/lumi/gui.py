@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QFrame, QVBoxLayout, QHBoxLayout, QPushButton,
     QSlider, QLabel, QListWidget, QListWidgetItem, QListView, QFileDialog, QStatusBar, QGroupBox, QMessageBox,
     QComboBox, QAbstractItemView, QProgressDialog, QGridLayout, QCheckBox,
-    QTabWidget, QFormLayout, QSpinBox, QColorDialog,
+    QTabWidget, QFormLayout, QSpinBox, QColorDialog, QInputDialog,
 )
 
 from lumi import media as M
@@ -669,11 +669,21 @@ class MainWindow(QMainWindow):
         import_button = QPushButton("Import face…")
         export_button = QPushButton("Export selected face…")
         refresh_button = QPushButton("Refresh gallery")
+        duplicate_button = QPushButton("Duplicate…")
         import_button.clicked.connect(self._import_face)
         export_button.clicked.connect(self._export_face)
         refresh_button.clicked.connect(lambda: self._reload_faces())
-        actions.addWidget(import_button); actions.addWidget(export_button); actions.addStretch(1); actions.addWidget(refresh_button)
+        duplicate_button.clicked.connect(self._duplicate_face)
+        actions.addWidget(import_button); actions.addWidget(export_button); actions.addWidget(duplicate_button)
+        actions.addStretch(1); actions.addWidget(refresh_button)
         layout.addLayout(actions)
+        defaults = QHBoxLayout()
+        reset = QPushButton("Reset selected styling")
+        restore = QPushButton("Restore default face")
+        reset.clicked.connect(self._reset_face_options)
+        restore.clicked.connect(self._restore_default_face)
+        defaults.addWidget(reset); defaults.addWidget(restore); defaults.addStretch(1)
+        layout.addLayout(defaults)
         self.face_status = QLabel("Choose a face. Your media keeps playing underneath.")
         self.face_status.setTextFormat(Qt.TextFormat.PlainText)
         self.face_status.setWordWrap(True)
@@ -808,6 +818,32 @@ class MainWindow(QMainWindow):
                 self.face_status.setText("Face imported. Click it to apply.")
             except (OSError, ValueError) as exc:
                 QMessageBox.warning(self, "Face could not be imported", str(exc))
+
+    def _duplicate_face(self):
+        from lumi import faces
+        if not self._face_selected:
+            return
+        name, accepted = QInputDialog.getText(self, "Duplicate face", "Name", text=self.face_name.text()[:59] + " copy")
+        if accepted:
+            try:
+                face_id = faces.duplicate(self._face_selected, name, self._face_options)
+                self._reload_faces(face_id)
+                self.face_status.setText("Copy created. Click it to apply or export it to share.")
+            except (OSError, ValueError) as exc:
+                self.face_status.setText(f"Copy could not be created: {exc}")
+
+    def _reset_face_options(self):
+        from lumi import faces
+        if not self._face_selected:
+            return
+        self._saved_face_options[self._face_selected] = faces.normalize_options(self._face_catalog[self._face_selected])
+        self._show_face(self.face_list.currentItem())
+        self._submit_face()
+
+    def _restore_default_face(self):
+        from lumi import faces
+        self._reload_faces(faces.DEFAULT_FACE_ID)
+        self._reset_face_options()
 
     def _export_face(self):
         from lumi import faces
