@@ -30,7 +30,8 @@ the recorder, writes an incomplete summary, and avoids piling requests behind
 an accepted long transfer. Keep the partial file, inspect the service log, and
 start a new evidence file after recovery. Ctrl-C also leaves partial records.
 
-Reports can wait behind device operations; sample cadence includes that delay.
+Since 0.2.0rc2 reports bypass the device queue and remain available during
+transfers. Earlier previews queue reports and can exhaust the recorder timeout.
 The recorder itself adds occasional API wakeups and owner work. Compare equal
 sampling intervals. Diff CPU seconds, counters and stage totals only within one
 owner lifetime: check PID and increasing owner elapsed time. Record any resets

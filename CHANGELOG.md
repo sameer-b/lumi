@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0rc2 — monitoring during physical transfers
+
+- Read-only performance snapshots bypass the USB queue using the existing
+  thread-safe recorder, so normal overlay transfers do not exhaust the soak
+  recorder's five-second control timeout. Device work remains serialized.
+- Found during native Wayland/ROM 89 installation validation; add a regression
+  test that reads a report while a simulated upload still owns the USB queue.
+
 ## 0.2.0rc1 — community adoption preview
 
 - Monotonic, byte/time-bounded firmware reply drains prevent noisy devices from

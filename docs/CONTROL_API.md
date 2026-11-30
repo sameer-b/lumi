@@ -87,3 +87,8 @@ after five seconds, retaining the existing scoped USB-reset safeguards. Overlay
 timing is scheduled after the previous completed transfer; firmware settle times
 are unchanged. Simulated integration coverage does not establish physical panel
 continuity; use the release checklist for that validation.
+
+Since 0.2.0rc2, `performance` is a thread-safe read-only handler (like `metrics`),
+accepts no parameters, and bypasses the serial operation queue. Snapshots include
+approximate current owner metadata; fields may span a concurrent state change.
+No device methods or configuration writes are called from that handler.

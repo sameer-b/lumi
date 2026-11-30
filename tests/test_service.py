@@ -577,3 +577,31 @@ def test_serial_command_failure_drops_connection_and_schedules_recovery(panel_se
     dev.close.assert_called_once()
     assert panel_session.connection_state == "recovering"
     assert panel_session.next_connect > time.monotonic()
+
+
+def test_performance_snapshot_does_not_wait_for_active_usb_operation(running_service):
+    from lumi.performance import Recorder
+    server, fake, owner = running_service
+    fake.telemetry = Recorder()
+    fake.performance = lambda: fake.telemetry.snapshot()
+    result, errors = [], []
+    def upload():
+        try:
+            result.append(service.ServiceClient(server.path).request("upload"))
+        except Exception as exc:
+            errors.append(exc)
+    worker = threading.Thread(target=upload)
+    worker.start()
+    try:
+        assert fake.started.wait(1)
+        snapshot = service.ServiceClient(server.path, timeout=.5).request("performance")
+        assert snapshot["schema_version"] == 1
+        assert not fake.completed.is_set()
+        assert server.requests.empty()
+        assert set(fake.execution_threads) == {owner.ident}
+        with pytest.raises(DeviceError, match="do not accept parameters"):
+            service.ServiceClient(server.path, timeout=.5).request("performance", extra=True)
+    finally:
+        fake.release.set()
+        worker.join(3)
+    assert result == [{"uploaded": True}] and not errors
