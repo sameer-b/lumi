@@ -157,14 +157,14 @@ def test_failed_save_restores_previous_face_without_restarting_media(face_env):
     session = owner()
     session.apply_face("builtin:minimal-clock")
     old_renderer = session.renderer
-    save = overlay.save_config
+    save = overlay.save_face_selection
 
-    def fail_new(cfg):
+    def fail_new(cfg, face_id):
         if cfg.get("face", {}).get("id") == "builtin:telemetry":
             raise PersistenceError("disk full")
-        save(cfg)
+        save(cfg, face_id)
 
-    with patch.object(overlay, "save_config", side_effect=fail_new), patch.object(media, "play_stored") as play:
+    with patch.object(overlay, "save_face_selection", side_effect=fail_new), patch.object(media, "play_stored") as play:
         with pytest.raises(DeviceError, match="previous overlay restored"):
             session.apply_face("builtin:telemetry")
     assert session.renderer is old_renderer
@@ -175,17 +175,38 @@ def test_failed_save_restores_previous_face_without_restarting_media(face_env):
     play.assert_not_called()
 
 
+@pytest.mark.parametrize("fail_save", [False, True])
+def test_face_transfer_preserves_concurrent_sensor_edits(face_env, fail_save):
+    session = owner()
+    session.apply_face("builtin:minimal-clock")
+    session.dev.push_overlay_frame.side_effect = lambda frame: overlay.set_stat_settings({"cpu.freq": {"x": 123}})
+    save = overlay.save_face_selection
+
+    def commit(cfg, face_id):
+        if fail_save and cfg.get("face", {}).get("id") == "builtin:telemetry":
+            raise PersistenceError("Disk full")
+        save(cfg, face_id)
+
+    with patch.object(overlay, "save_face_selection", side_effect=commit):
+        if fail_save:
+            with pytest.raises(DeviceError, match="previous overlay restored"):
+                session.apply_face("builtin:telemetry")
+        else:
+            session.apply_face("builtin:telemetry")
+    assert overlay.load_config()["stats"]["cpu.freq"]["x"] == 123
+
+
 def test_failed_first_face_save_clears_candidate_and_keeps_overlay_disabled(face_env):
     session = owner()
-    save = overlay.save_config
+    save = overlay.save_face_selection
 
-    def fail_candidate(cfg):
+    def fail_candidate(cfg, face_id):
         if cfg.get("layout") == "face":
             raise PersistenceError("Disk full")
-        return save(cfg)
+        return save(cfg, face_id)
 
-    with patch.object(overlay, "save_config", side_effect=fail_candidate):
-        with pytest.raises(Exception, match="previous overlay restored"):
+    with patch.object(overlay, "save_face_selection", side_effect=fail_candidate):
+        with pytest.raises(DeviceError, match="previous overlay restored"):
             session.apply_face("builtin:telemetry")
     session.dev.clear_overlay.assert_called_once()
     assert session.renderer is None

@@ -272,14 +272,14 @@ class PanelSession:
         candidate["face_options"] = dict(saved_options) if isinstance(saved_options, dict) else {}
         candidate["face_options"][face_id] = chosen
         if self.dev is None:
-            overlay.save_config(candidate)
+            overlay.save_face_selection(candidate, face_id)
             return self.status()
         previous_renderer, previous_face = self.renderer, self.face_id
         renderer = overlay.OverlayRenderer(candidate, panel=self.dev.width)
         try:
             if not renderer.tick(self.dev):
                 raise faces.FaceError("Face frame could not be sent; see the service log.")
-            overlay.save_config(candidate)
+            overlay.save_face_selection(candidate, face_id)
         except OSError:
             # A partial serial transfer must be recovered by reopening the
             # session, never by sending another frame into the broken stream.
@@ -294,7 +294,7 @@ class PanelSession:
                 else:
                     self.dev.clear_overlay()
                     previous_renderer, previous_face = None, None
-                overlay.save_config(old)
+                overlay.save_face_selection(old, face_id)
                 self.renderer, self.face_id = previous_renderer, previous_face
                 self.next_frame = time.monotonic() + max(.1, previous_renderer.interval) if previous_renderer else float("inf")
             except OSError:

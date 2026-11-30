@@ -165,6 +165,26 @@ def save_config(cfg: dict) -> None:
     _config_store().write(cfg)
 
 
+def save_face_selection(selection: dict, face_id: str) -> None:
+    """Commit/restore only face fields, preserving edits made during USB I/O."""
+    def update(cfg):
+        cfg.update(enabled=selection["enabled"], layout=selection["layout"])
+        if "face" in selection:
+            cfg["face"] = selection["face"]
+        else:
+            cfg.pop("face", None)
+        options = cfg.get("face_options", {})
+        options = dict(options) if isinstance(options, dict) else {}
+        selected = selection.get("face_options", {})
+        if isinstance(selected, dict) and face_id in selected:
+            options[face_id] = selected[face_id]
+        else:
+            options.pop(face_id, None)
+        cfg["face_options"] = options
+        return cfg
+    _config_store().update(update)
+
+
 def set_stat_settings(stats: dict) -> None:
     """Change readouts without overwriting another client's enable/layout change."""
     def update(cfg):
