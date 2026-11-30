@@ -2,6 +2,13 @@
 
 ## Unreleased — community fork baseline
 
+- Shared owner/preview snapshots replace normal duplicate GUI sensor polling.
+  One background sampler schedules needed providers independently; preview demand
+  expires when hidden. Slow backend reads do not block the serial operation queue.
+- Digital clock/date layouts render at visible minute/midnight boundaries and
+  catch wall-clock jumps or transfers crossing a boundary. The owner idle loop
+  checks at most once per second; queued commands still wake it immediately.
+
 - CLI/GUI video and positioned-media preparation use a content/recipe-keyed,
   hash-verified conversion cache bounded to 128 entries and 512 MiB of outputs.
   Consumer leases prevent eviction during upload; failures never publish partial

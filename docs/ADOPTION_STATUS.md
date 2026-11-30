@@ -29,7 +29,10 @@ PR #12 completed local duplicate/reset/default controls and an 8 MiB
 content-keyed preview cache. PR #13 pins accepted upload inputs across client
 disconnects and source replacement. Current work adds bounded content/recipe
 conversion caching with consumer leases and connection-scoped upload reuse.
-Next: shared metric snapshots/provider scheduling and clock/static-layer scheduling.
+PR #14 completed bounded conversion caching and connection-scoped upload reuse.
+Current work shares owner/preview snapshots through one background native sampler
+and schedules clock/date layouts at visible boundaries. Next: static-layer caching,
+portable assets, the visual editor, and the curated catalog.
 
 The roadmap remains the acceptance checklist. Do not check an item off merely
 because a related foundation exists. Each implementation PR records its tests,

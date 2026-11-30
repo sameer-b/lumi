@@ -309,11 +309,11 @@ def default_sources() -> List[Source]:
     return [TimeSource(), PsutilSource(), LmSensorsSource(), NvidiaSource()]
 
 
-def sources_for_keys(keys):
+def sources_for_keys(keys, sources=None):
     """Poll only providers needed by the active layout, retaining custom sources."""
     keys = tuple(key for key in keys if isinstance(key, str))
     result = []
-    for source in default_sources():
+    for source in default_sources() if sources is None else sources:
         if isinstance(source, TimeSource):
             needed = any(key.startswith("clock.") for key in keys)
         elif isinstance(source, PsutilSource):
@@ -353,6 +353,10 @@ class Metrics:
                     snapshot.update(src.poll())
             except Exception as e:  # never let one backend kill the overlay
                 logger.warning(f"sensors: {src.__class__.__name__} poll failed: {e}")
+        self.update(snapshot)
+
+    def update(self, snapshot, history_keys=None):
+        """Merge one complete snapshot; scheduled sources append only fresh data."""
         for key, (value, unit, rate) in snapshot.items():
             if not math.isfinite(value):
                 continue
@@ -367,7 +371,8 @@ class Metrics:
             # ``text`` so text widgets render it verbatim.
             samp.text = unit if key.startswith("clock.") else None
             samp.unit = "" if key.startswith("clock.") else unit
-            samp.history.append(value)
+            if history_keys is None or key in history_keys:
+                samp.history.append(value)
         # A disconnected or failed sensor must not keep displaying an old value.
         for key in list(self._samples):
             if key not in snapshot or not math.isfinite(snapshot[key][0]):
@@ -381,7 +386,8 @@ class Metrics:
     def keys(self) -> List[str]:
         return list(self._samples)
 
-    def snapshot(self) -> Dict[str, Sample]:
+    def snapshot(self, keys=None) -> Dict[str, Sample]:
         """An independent snapshot safe to read while this registry polls again."""
+        selected = None if keys is None else set(keys)
         return {key: replace(sample, history=sample.history.copy())
-                for key, sample in self._samples.items()}
+                for key, sample in self._samples.items() if selected is None or key in selected}

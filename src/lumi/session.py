@@ -8,11 +8,13 @@ from pathlib import Path
 
 from lumi import Device, DeviceError, media, overlay, state
 from lumi.performance import Recorder, count, measure
+from lumi.sensor_hub import SensorHub
 
 
 class PanelSession:
     def __init__(self, device_options=None, idle_image=None, idle_rotate=0):
         self.telemetry = Recorder()
+        self.sensor_hub = SensorHub(recorder=self.telemetry)
         self._uploads = OrderedDict()
         self.device_options = device_options or {}
         self.idle_image, self.idle_rotate = idle_image, idle_rotate
@@ -48,6 +50,7 @@ class PanelSession:
         if self.dev is not None or self.connection_state == "powered_off":
             return self.status()
         self._uploads.clear()
+        self.sensor_hub.activate(())
         if time.monotonic() < self.next_connect:
             raise DeviceError(self.last_error or "Panel reconnect is pending; try again shortly.")
         self.connection_state = "connecting"
@@ -75,6 +78,7 @@ class PanelSession:
 
     def lost(self, error):
         self._uploads.clear()
+        self.sensor_hub.activate(())
         if self.dev is not None:
             self.dev.close()
         self.dev = self.renderer = None
@@ -93,10 +97,16 @@ class PanelSession:
 
     def _restore_overlay(self, cfg=None):
         cfg = overlay.load_config() if cfg is None else cfg
-        self.renderer = overlay.OverlayRenderer(cfg, panel=self.dev.width) if cfg.get("enabled") else None
+        self.renderer = self._renderer(cfg) if cfg.get("enabled") else None
+        if self.renderer is None:
+            self.sensor_hub.activate(())
         self.face_id = cfg.get("face", {}).get("id") if cfg.get("enabled") and cfg.get("layout") == "face" else None
         # Keep the physical-panel-tested decoder settle interval after playback.
         self.next_frame = time.monotonic() + 2 if self.renderer else float("inf")
+
+    def _renderer(self, cfg):
+        keys = overlay.get_layout(cfg).keys
+        return overlay.OverlayRenderer(cfg, panel=self.dev.width, metrics=self.sensor_hub.view(keys))
 
     def tick(self):
         if self.connection_state == "powered_off":
@@ -105,7 +115,7 @@ class PanelSession:
             if time.monotonic() >= self.next_connect:
                 self.connect()
             return
-        if self.renderer and time.monotonic() >= self.next_frame:
+        if self.renderer and (time.monotonic() >= self.next_frame or getattr(self.renderer, "clock_changed", False) is True):
             try:
                 self.renderer.tick(self.dev)
             except OSError as exc:
@@ -291,13 +301,14 @@ class PanelSession:
             return self.status()
         if enabled:
             cfg = overlay.load_config()
-            self.renderer = overlay.OverlayRenderer(cfg, panel=dev.width)
+            self.renderer = self._renderer(cfg)
             if not self.renderer.tick(dev):
                 raise DeviceError("Overlay frame could not be sent; see the service log.")
             self.next_frame = time.monotonic() + max(.1, self.renderer.interval)
             self.face_id = cfg.get("face", {}).get("id") if cfg.get("layout") == "face" else None
         else:
             self.renderer = None
+            self.sensor_hub.activate(())
             self.next_frame = float("inf")
             dev.clear_overlay()
         return self.status()
@@ -323,7 +334,7 @@ class PanelSession:
             overlay.save_face_selection(candidate, face_id)
             return self.status()
         previous_renderer, previous_face = self.renderer, self.face_id
-        renderer = overlay.OverlayRenderer(candidate, panel=self.dev.width)
+        renderer = self._renderer(candidate)
         try:
             if not renderer.tick(self.dev):
                 raise faces.FaceError("Face frame could not be sent; see the service log.")
@@ -335,13 +346,14 @@ class PanelSession:
         except Exception as exc:
             try:
                 if old.get("enabled"):
-                    previous_renderer = previous_renderer or overlay.OverlayRenderer(old, panel=self.dev.width)
+                    previous_renderer = previous_renderer or self._renderer(old)
                     previous_renderer.reset()
                     if not previous_renderer.tick(self.dev):
                         raise DeviceError("Previous overlay could not be sent.")
                 else:
                     self.dev.clear_overlay()
                     previous_renderer, previous_face = None, None
+                    self.sensor_hub.activate(())
                 overlay.save_face_selection(old, face_id)
                 self.renderer, self.face_id = previous_renderer, previous_face
                 self.next_frame = time.monotonic() + max(.1, previous_renderer.interval) if previous_renderer else float("inf")
@@ -356,6 +368,7 @@ class PanelSession:
 
     def close(self, power_off=True):
         self._uploads.clear()
+        self.sensor_hub.close()
         self.renderer = None
         self.face_id = None
         self.next_frame = float("inf")

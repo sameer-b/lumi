@@ -25,6 +25,7 @@ from lumi import DeviceError, __version__
 from lumi.log import logger
 from lumi.performance import count, measure, recording
 from lumi.session import PanelSession
+from lumi.sensor_hub import wire_snapshot
 from lumi.usb import recoverable
 
 API_VERSION = 1
@@ -110,6 +111,9 @@ class _Handler(socketserver.StreamRequestHandler):
             if operation == "ping":
                 self.wfile.write(_encode({"ok": True, "result": {"lumi_version": __version__, "pid": os.getpid()}}))
                 return
+            if operation == "metrics":
+                self.wfile.write(_encode({"ok": True, "result": wire_snapshot(self.server.sensor_hub, params)}))
+                return
             if operation == "shutdown":
                 self.wfile.write(_encode({"ok": True, "result": {"stopping": True}}))
                 self.wfile.flush()
@@ -155,6 +159,7 @@ class _SocketServer(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
 
     def __init__(self, path, requests, stopping, request_stop):
         self.accept_lock = threading.Lock()
+        self.sensor_hub = None
         self.requests, self.stopping, self.request_stop = requests, stopping, request_stop
         self.connections = threading.BoundedSemaphore(16)
         super().__init__(str(path), _Handler)
@@ -221,6 +226,7 @@ class ControlServer:
                 raise DeviceError("A Lumi service already owns this control socket.") from exc
             self.path.unlink(missing_ok=True)
             server = _SocketServer(self.path, self.requests, self.stopping, self.request_stop)
+            server.sensor_hub = getattr(self.session, "sensor_hub", None)
             self.path.chmod(0o600)
             thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": .1},
                                       name="lumi-control", daemon=True)
@@ -229,7 +235,7 @@ class ControlServer:
             try:
                 while not stop.is_set() and not self.request_stop.is_set():
                     try:
-                        request = self.requests.get(timeout=.5)
+                        request = self.requests.get(timeout=1.)
                     except queue.Empty:
                         request = None
                     if request is not None:

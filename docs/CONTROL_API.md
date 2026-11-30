@@ -48,6 +48,14 @@ settings. It does not measure its own queue/operation duration. The CLI's
 `lumi perf` connects directly and never starts a service. See
 [performance measurement](PERFORMANCE.md) for interpretation and limitations.
 
+`metrics` is a fast snapshot endpoint, like `ping`, bypassing the serial queue.
+It accepts `keys` (at most 64 printable channel IDs, each at most 256 characters)
+and returns `available` plus `samples` with value/unit/rate/text/history. History
+is trimmed as needed to fit the message budget. A request leases only the needed
+native providers for five seconds; it performs no serial operations, starts no
+owner, and never waits for a native sensor command. Missing/warming/expired
+samples remain absent. See [sensor scheduling](SENSORS.md).
+
 Health replies include the owner process ID. Staged activation checks that this
 ID matches systemd's MainPID and that its interpreter belongs to the selected
 environment. New clients wait on the installation activation lock before
