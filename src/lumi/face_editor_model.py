@@ -1,0 +1,143 @@
+"""Qt-independent transactional Face editor and bounded undo history."""
+from copy import deepcopy
+import json
+
+from lumi import faces
+from lumi.face_design import expand
+from lumi.face_assets import FaceError
+
+
+class FaceEditorModel:
+    HISTORY_ENTRIES = 50
+    HISTORY_BYTES = 8 * 1024 * 1024
+
+    def __init__(self, definition, options=None):
+        self.document = faces.validate(definition)
+        self.document['schema_version'] = 3
+        self.document['defaults'] = faces.normalize_options(definition, options)
+        self.past, self.future = [], []
+
+    def _commit(self, candidate):
+        candidate = faces.validate(candidate)
+        if len(json.dumps(candidate).encode()) > faces.MAX_BYTES:
+            raise FaceError('Edited Face exceeds its manifest budget.')
+        if candidate == self.document:
+            return
+        self.past.append(self.document)
+        self.document = candidate
+        self.future.clear()
+        while self.past and (len(self.past) > self.HISTORY_ENTRIES or
+                sum(len(json.dumps(item).encode()) for item in self.past) > self.HISTORY_BYTES):
+            self.past.pop(0)
+
+    def undo(self):
+        if self.past:
+            self.future.append(self.document)
+            self.document = self.past.pop()
+
+    def redo(self):
+        if self.future:
+            self.past.append(self.document)
+            self.document = self.future.pop()
+
+    @property
+    def widgets(self):
+        return self.document['layout']['widgets']
+
+    def update(self, index, changes, remove=()):
+        candidate = deepcopy(self.document)
+        widget = candidate['layout']['widgets'][index]
+        for key in remove:
+            widget.pop(key, None)
+        widget.update(deepcopy(changes))
+        self._commit(candidate)
+
+    def move(self, index, x, y, grid=10):
+        if type(grid) is not int or not 1 <= grid <= 40:
+            raise FaceError('Snap spacing must be 1–40 pixels.')
+        widget = self.widgets[index]
+        field = 'offset' if widget['type'] == 'group' else ('pos' if widget['type'] in ('text', 'image') else 'rect')
+        coords = list(widget.get(field, [0, 0]))
+        coords[:2] = [round(x / grid) * grid, round(y / grid) * grid]
+        self.update(index, {field: coords})
+
+    def add(self, kind):
+        defaults = {
+            'text': dict(type='text', text='Label', pos=[240, 240], size=30, color='$accent', plate=True),
+            'bar': dict(type='bar', data='cpu.load', rect=[120, 300, 240, 18], fg='$accent', bg='#202030'),
+            'plate': dict(type='plate', rect=[120, 200, 240, 80], color='#101020', alpha=255),
+        }
+        if kind not in defaults:
+            raise FaceError('Choose a text, bar, or backing widget.')
+        candidate = deepcopy(self.document)
+        candidate['layout']['widgets'].append(defaults[kind])
+        self._commit(candidate)
+
+    def delete(self, indices):
+        candidate = deepcopy(self.document)
+        candidate['layout']['widgets'] = [w for i, w in enumerate(self.widgets) if i not in set(indices)]
+        self._commit(candidate)
+
+    def reorder(self, index, delta):
+        target = index + delta
+        if 0 <= target < len(self.widgets):
+            candidate = deepcopy(self.document)
+            widgets = candidate['layout']['widgets']
+            widgets[index], widgets[target] = widgets[target], widgets[index]
+            self._commit(candidate)
+            return target
+        return index
+
+    def group(self, indices, name):
+        indices = sorted(set(indices))
+        if not indices or indices != list(range(indices[0], indices[-1] + 1)):
+            raise FaceError('Select adjacent widgets to preserve their drawing order.')
+        if any(self.widgets[i]['type'] == 'group' for i in indices):
+            raise FaceError('Expand an existing group before grouping its widgets.')
+        candidate = deepcopy(self.document)
+        groups = candidate.setdefault('groups', {})
+        if name in groups:
+            raise FaceError('A reusable group already has that name.')
+        groups[name] = [deepcopy(self.widgets[i]) for i in indices]
+        candidate['layout']['widgets'][indices[0]:indices[-1] + 1] = [dict(type='group', group=name, offset=[0, 0])]
+        self._commit(candidate)
+        return indices[0]
+
+    def insert_group(self, name):
+        candidate = deepcopy(self.document)
+        candidate['layout']['widgets'].append(dict(type='group', group=name, offset=[0, 0]))
+        self._commit(candidate)
+
+    def ungroup(self, index):
+        widget = self.widgets[index]
+        if widget['type'] != 'group':
+            raise FaceError('Choose a group instance to expand.')
+        candidate = deepcopy(self.document)
+        sample = deepcopy(candidate)
+        sample['layout']['widgets'] = [widget]
+        candidate['layout']['widgets'][index:index + 1] = expand(sample)
+        self._commit(candidate)
+
+    def set_named(self, field, values):
+        if field not in ('palette', 'variables'):
+            raise FaceError('Unknown authoring map.')
+        candidate = deepcopy(self.document)
+        candidate[field] = deepcopy(values)
+        self._commit(candidate)
+
+    def save_copy(self, name):
+        candidate = deepcopy(self.document)
+        candidate['name'] = name
+        # Existing files and built-ins are never overwritten by an editor save.
+        with faces._library_lock():
+            prefix = candidate['id'][:30] + '-edit'
+            number, slug = 2, prefix
+            while (faces.USER_DIR / (slug + '.json')).exists():
+                slug = f'{prefix}-{number}'
+                number += 1
+            candidate['id'] = slug
+            candidate = faces.validate(candidate)
+            faces.check_budget(candidate)
+            if len(json.dumps(candidate).encode()) > faces.MAX_BYTES:
+                raise FaceError('Edited Face exceeds its manifest budget.')
+            return faces._save_import(candidate)

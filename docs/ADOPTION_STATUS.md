@@ -66,3 +66,7 @@ manifests, isolated bounded decoding, staged budget validation, round-trip shari
 and missing-asset recovery. All three required CI profiles passed before merge.
 The visual editor now builds on a schema-3 declarative design model for reusable
 groups, palettes, and variables; script execution remains unsupported.
+
+PR #18 completed the validated schema-3 design model and passed required CI.
+The next implementation adds the visual editor, preserving originals and using
+the shared owner queue for explicit application.

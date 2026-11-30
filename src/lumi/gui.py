@@ -662,11 +662,13 @@ class MainWindow(QMainWindow):
         export_button = QPushButton("Export selected face…")
         refresh_button = QPushButton("Refresh gallery")
         duplicate_button = QPushButton("Duplicate…")
+        edit_button = QPushButton("Edit face…")
+        edit_button.clicked.connect(self._edit_face)
         import_button.clicked.connect(self._import_face)
         export_button.clicked.connect(self._export_face)
         refresh_button.clicked.connect(lambda: self._reload_faces())
         duplicate_button.clicked.connect(self._duplicate_face)
-        actions.addWidget(import_button); actions.addWidget(export_button); actions.addWidget(duplicate_button)
+        actions.addWidget(import_button); actions.addWidget(export_button); actions.addWidget(duplicate_button); actions.addWidget(edit_button)
         actions.addStretch(1); actions.addWidget(refresh_button)
         layout.addLayout(actions)
         defaults = QHBoxLayout()
@@ -729,6 +731,19 @@ class MainWindow(QMainWindow):
         self._show_face(self.face_list.currentItem())
         if errors:
             self.face_status.setText("Some faces could not be loaded: " + "; ".join(errors))
+
+    def _edit_face(self):
+        if not self._face_selected:
+            return
+        from lumi.face_editor_ui import FaceEditor
+        editor = FaceEditor(self._face_catalog[self._face_selected], self._face_options, self)
+        editor.saved.connect(self._editor_saved)
+        editor.exec()
+
+    def _editor_saved(self, face_id, apply):
+        self._reload_faces(select=face_id)
+        if apply:
+            self._submit_face()
 
     def _show_face(self, item):
         from lumi import faces
