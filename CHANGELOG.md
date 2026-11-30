@@ -2,6 +2,12 @@
 
 ## Unreleased — community fork baseline
 
+- Vectorized mask run detection replaces the per-pixel Python loop while
+  preserving alpha thresholds, flat scan order, capped-run behavior, and packet
+  output. Controlled changing-Face CPU/time fell about 74%; mask encoding itself
+  fell from 7.558 ms to 0.113 ms. Invalid wire dimensions/caps are refused, and
+  a visible one-pixel mask no longer overruns its output allocation.
+
 - Prepare each overlay's immutable color/mask pair once and reuse its mask for
   Face budget validation and transfer. Synthetic changing-Face processing used
   about 46% less CPU/time in a controlled comparison; physical reply windows and
