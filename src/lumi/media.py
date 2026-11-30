@@ -414,8 +414,8 @@ def upload_video(device, mp4_path: str | Path, dest_name: Optional[str] = None,
     try:
         from lumi import state
         state.log_upload(name)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Media uploaded, but local upload history could not be saved: %s", exc)
     # Save a local copy named to match the device file, so the preview can show
     # exactly what's playing (and restore it on reopen).
     try:
@@ -486,6 +486,6 @@ def upload_image(device, img_path: str | Path, dest_name: Optional[str] = None,
     try:
         from lumi import state
         state.log_upload(name)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Media uploaded, but local upload history could not be saved: %s", exc)
     return name

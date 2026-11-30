@@ -40,10 +40,13 @@ class PanelSession:
             raise DeviceError(self.last_error or "Panel reconnect is pending; try again shortly.")
         self.connection_state = "connecting"
         try:
-            self.dev = Device(brightness=state.load_brightness(), **self.device_options)
+            # Validate persisted data before waking or opening the panel.
+            brightness = state.load_brightness()
+            last = state.load_last()
+            cfg = overlay.load_config()
+            self.dev = Device(brightness=brightness, **self.device_options)
             self.connection_state = "ready"
             self.last_error = ""
-            last = state.load_last()
             if last and last.get("device_name"):
                 operation = media.play_image_stored if last.get("kind") == "image" else media.play_stored
                 if operation(self.dev.lcd, last["device_name"], stop_first=False):
@@ -52,7 +55,7 @@ class PanelSession:
                 self.dev.show_image(last["path"], rotate=last.get("rotate", 0))
             elif self.idle_image:
                 self.dev.show_image(self.idle_image, rotate=self.idle_rotate)
-            self._restore_overlay()
+            self._restore_overlay(cfg)
             return self.status()
         except Exception as exc:
             self.lost(exc)
@@ -74,8 +77,8 @@ class PanelSession:
             raise DeviceError("Panel is powered off. Use Screen On or lumi on to wake it.")
         return self.dev
 
-    def _restore_overlay(self):
-        cfg = overlay.load_config()
+    def _restore_overlay(self, cfg=None):
+        cfg = overlay.load_config() if cfg is None else cfg
         self.renderer = overlay.OverlayRenderer(cfg, panel=self.dev.width) if cfg.get("enabled") else None
         # Keep the physical-panel-tested decoder settle interval after playback.
         self.next_frame = time.monotonic() + 2 if self.renderer else float("inf")

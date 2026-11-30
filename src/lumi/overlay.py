@@ -19,11 +19,8 @@ written back for backward compatibility with older callers.
 """
 from __future__ import annotations
 
-import json
-import os
 import threading
 import time
-import tempfile
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
@@ -34,6 +31,7 @@ from PIL import Image
 from lumi import layouts
 from lumi.log import logger
 from lumi.sensors import Metrics
+from lumi.storage import ConfigError, SCHEMA_VERSION, Store
 from lumi.widgets import DrawContext
 from lumi.widgets.fonts import FontResolver
 
@@ -75,7 +73,7 @@ def stat_settings(cfg: dict) -> dict:
             return default
 
         source = raw.get("source", key)
-        result[key] = {
+        result[key] = {**raw,
             "enabled": bool(raw.get("enabled", True)),
             "source": source if isinstance(source, str) and source else key,
             "x": number("x", 240, 0, 479),
@@ -125,61 +123,46 @@ def layout_interval(cfg: Optional[dict]) -> float:
 
 # --- config ----------------------------------------------------------------
 
-def load_config() -> dict:
-    """Load the overlay config. Normalises the legacy ``preset`` key to
-    ``layout`` and returns both (so older callers reading ``preset`` still
-    work). Writes defaults on first run; resets on corruption."""
-    cfg = dict(DEFAULT_CONFIG)
-    try:
-        with open(CONFIG_FILE) as f:
-            user = json.loads(f.read())
-        if isinstance(user, dict):
-            if "enabled" in user:
-                cfg["enabled"] = bool(user["enabled"])
-            lid = user.get("layout") or user.get("preset")
-            if lid and (lid == "sensors" or lid in layouts.all_specs()):
-                cfg["layout"] = lid
-            cfg["stats"] = stat_settings(user)
-    except FileNotFoundError:
-        save_config(cfg)               # first run: persist defaults
-    except (json.JSONDecodeError, ValueError) as e:
-        logger.warning(f"overlay: {CONFIG_FILE} is corrupt ({e}); resetting to defaults.")
-        save_config(cfg)
-    except Exception as e:
-        logger.warning(f"overlay: could not read {CONFIG_FILE}: {e}; using defaults.")
-    # Back-compat alias: always surface the active layout as ``preset`` too.
-    cfg["stats"] = stat_settings(cfg)
+def _normalize_config(user):
+    if not isinstance(user, dict):
+        raise ConfigError("Overlay settings must be an object.")
+    cfg = {**DEFAULT_CONFIG, **user, "schema_version": SCHEMA_VERSION}
+    cfg["enabled"] = bool(cfg["enabled"])
+    layout = user.get("layout") or user.get("preset") or "clock"
+    cfg["layout"] = layout if isinstance(layout, str) and layout else "clock"
+    # Keep temporarily unavailable custom layouts and extension fields intact.
+    stored = user.get("stats", {})
+    cfg["stats"] = dict(stored) if isinstance(stored, dict) else {}
+    cfg["stats"].update(stat_settings(user))
     cfg["preset"] = cfg["layout"]
     return cfg
 
 
+def _config_store():
+    return Store(CONFIG_FILE, _normalize_config, lambda: _normalize_config(DEFAULT_CONFIG))
+
+
+def load_config() -> dict:
+    """Read validated settings without replacing corrupt or newer-schema data."""
+    return _config_store().read(create=True)
+
+
 def save_config(cfg: dict) -> None:
-    """Persist the config ATOMICALLY (temp file + rename)."""
-    STATE_DIR.mkdir(parents=True, exist_ok=True)
-    clean = {"enabled": bool(cfg.get("enabled", True)),
-             "layout": cfg.get("layout", "clock")}
-    # Keep the legacy key on disk too so downgrades/old tools still parse it.
-    clean["preset"] = clean["layout"]
-    clean["stats"] = stat_settings(cfg)
-    with tempfile.NamedTemporaryFile(mode="w", dir=STATE_DIR, prefix="overlay-",
-                                     suffix=".tmp", delete=False) as f:
-        tmp = f.name
-        try:
-            json.dump(clean, f, indent=2)
-        except Exception:
-            os.unlink(tmp)
-            raise
-    try:
-        os.replace(tmp, CONFIG_FILE)
-    finally:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
+    _config_store().write(cfg)
+
+
+def set_stat_settings(stats: dict) -> None:
+    """Change readouts without overwriting another client's enable/layout change."""
+    def update(cfg):
+        for key, settings in stats.items():
+            stored = cfg["stats"].get(key, {})
+            cfg["stats"][key] = {**stored, **settings} if isinstance(stored, dict) and isinstance(settings, dict) else settings
+        return cfg
+    _config_store().update(update)
 
 
 def set_enabled(enabled: bool) -> None:
-    cfg = load_config()
-    cfg["enabled"] = bool(enabled)
-    save_config(cfg)
+    _config_store().update(lambda cfg: {**cfg, "enabled": bool(enabled)})
 
 
 def set_layout(layout_id: str) -> None:
@@ -187,9 +170,7 @@ def set_layout(layout_id: str) -> None:
     if layout_id != "sensors" and layout_id not in layouts.all_specs():
         logger.warning(f"overlay: unknown layout {layout_id!r}; ignoring.")
         return
-    cfg = load_config()
-    cfg["layout"] = layout_id
-    save_config(cfg)
+    _config_store().update(lambda cfg: {**cfg, "layout": layout_id})
 
 
 def set_preset(preset_id: str) -> None:

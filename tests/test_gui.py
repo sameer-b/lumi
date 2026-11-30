@@ -77,6 +77,28 @@ def test_sensor_discovery_preserves_an_unavailable_selection(sensor_editor):
     assert "fastest core" in sensor_editor._stat_controls["cpu.freq"].source.itemText(0)
 
 
+def test_sensor_editor_does_not_overwrite_other_clients_settings(sensor_editor):
+    overlay.set_enabled(True)
+    overlay.set_stat_settings({"cpu.freq": {"x": 300}})
+    controls = sensor_editor._stat_controls["cpu.freq"]
+    controls.size.setValue(42)
+    saved = overlay.load_config()
+    assert saved["enabled"] is True
+    assert saved["stats"]["cpu.freq"]["x"] == 300
+    assert saved["stats"]["cpu.freq"]["size"] == 42
+
+
+def test_newer_settings_are_rejected_before_worker_creation(qt_app, tmp_path, monkeypatch):
+    from lumi.gui import MainWindow
+    from lumi.storage import UnsupportedSchema
+    monkeypatch.setattr(overlay, "CONFIG_FILE", tmp_path / "overlay.json")
+    overlay.CONFIG_FILE.write_text('{"schema_version": 2}')
+    with patch("lumi.gui.QThread") as thread:
+        with pytest.raises(UnsupportedSchema):
+            MainWindow()
+    thread.assert_not_called()
+
+
 def test_gui_detach_does_not_send_device_or_service_commands(qt_app):
     from unittest.mock import Mock
     from lumi.gui import DeviceWorker
