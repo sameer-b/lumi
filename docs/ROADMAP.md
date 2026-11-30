@@ -18,7 +18,9 @@ acceptance criteria rather than promised dates.
 - [x] Configure required Python 3.9 core and Python 3.11/3.14 desktop checks on
   master, including administrators; PRs can merge automatically without human approval.
 - [ ] Verify clean installation on the first supported distribution.
-- [ ] Publish a numbered release with artifacts and known limitations.
+- [x] Publish [0.2.0rc1](https://github.com/sameer-b/lumi/releases/tag/v0.2.0rc1)
+  as a qualified preview with artifacts, checksums, provenance and explicit
+  limitations; [fresh-download verification](releases/0.2.0rc1-evidence.md) passed.
 
 Exit criterion: a user on the documented supported setup installs a release
 and uses media and sensors without editing source code.
@@ -38,7 +40,7 @@ and uses media and sensors without editing source code.
 Exit criterion: opening/closing the GUI does not interrupt playback or overlays;
 disconnects recover predictably without competing device owners.
 
-## 3. Faces and sharing — in progress
+## 3. Faces and sharing — software implemented
 
 - [x] Define a versioned declarative JSON overlay face with metadata, compatibility,
   sensor roles, and generated sample previews.
