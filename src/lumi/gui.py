@@ -384,6 +384,8 @@ class PreviewFileDialog(QFileDialog):
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
+        from lumi import overlay
+        overlay.load_config()  # Reject newer schemas before creating a worker thread.
         self.setWindowTitle("Lumi — LCD Panel")
         self.resize(560, 560)
 
@@ -403,7 +405,6 @@ class MainWindow(QMainWindow):
         self.worker.preview_request.connect(self._on_preview_request)
         self.worker.progress.connect(self._on_progress)
         self.worker.overlay_applied.connect(self._on_overlay_applied)
-        self.thread.start()
         self._prog: QProgressDialog | None = None
 
         # Bridge the lumi library logger into the GUI log panel (thread-safe).
@@ -414,6 +415,7 @@ class MainWindow(QMainWindow):
         logging.getLogger("lumi").addHandler(self._log_handler)
 
         self._build_ui()
+        self.thread.start()
         # Attach to the service without transferring device ownership.
         # Auto-connect on start (runs connect_dev on the worker thread)
         from PySide6.QtCore import QMetaObject, Qt
@@ -583,7 +585,8 @@ class MainWindow(QMainWindow):
                                      "Text color", "Background", "Opacity", "Unit")):
             grid.addWidget(QLabel(title), 0, col)
         self._stat_controls: dict[str, SensorControls] = {}
-        for row, (key, settings) in enumerate(overlay.stat_settings(cfg).items(), 1):
+        self._stat_baseline = overlay.stat_settings(cfg)
+        for row, (key, settings) in enumerate(self._stat_baseline.items(), 1):
             enabled = QCheckBox(overlay.STAT_LABELS[key])
             enabled.setChecked(settings["enabled"])
             source = QComboBox()
@@ -714,10 +717,9 @@ class MainWindow(QMainWindow):
 
     def _save_stat_settings(self, *_):
         from lumi import overlay
-        cfg = overlay.load_config()
-        cfg["stats"] = {}
+        stats = {}
         for key, controls in self._stat_controls.items():
-            cfg["stats"][key] = {
+            stats[key] = {
                 "enabled": controls.enabled.isChecked(),
                 "source": controls.source.currentData(),
                 "x": controls.x.value(), "y": controls.y.value(),
@@ -726,8 +728,14 @@ class MainWindow(QMainWindow):
                 "background_opacity": controls.opacity.value(),
             }
             if key == "cpu.freq":
-                cfg["stats"][key]["unit"] = controls.unit.currentText()
-        overlay.save_config(cfg)
+                stats[key]["unit"] = controls.unit.currentText()
+        changes = {key: {name: value for name, value in settings.items()
+                         if value != self._stat_baseline.get(key, {}).get(name)}
+                   for key, settings in stats.items()}
+        changes = {key: settings for key, settings in changes.items() if settings}
+        if changes:
+            overlay.set_stat_settings(changes)
+            self._stat_baseline = stats
         self._refresh_ov_preview()
 
     @staticmethod
@@ -1049,7 +1057,12 @@ def main():
         app.setWindowIcon(QIcon(str(LOGO_PATH)))
     from lumi.theme import apply_theme
     apply_theme(app)
-    w = MainWindow()
+    from lumi.storage import ConfigError
+    try:
+        w = MainWindow()
+    except (ConfigError, OSError) as exc:
+        QMessageBox.critical(None, "Lumi settings could not be loaded", str(exc))
+        return 2
     # Close the UI cleanly on signals. The service keeps its serial session.
     signal.signal(signal.SIGTERM, lambda *_: w.close())
     signal.signal(signal.SIGINT, lambda *_: w.close())

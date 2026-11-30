@@ -2,6 +2,14 @@
 
 ## Unreleased — community fork baseline
 
+- Atomic, flushed saves and validated backups for overlay settings, playback,
+  brightness, and upload history; corrupt originals remain available for recovery.
+- Versioned overlay/playback documents, legacy format migration, extension-field
+  preservation, and guards against overwriting newer schemas.
+- Locked updates and GUI field patches prevent unrelated client changes being lost.
+- Cleared playback/history cannot be resurrected from their backups. Settings
+  I/O errors no longer trigger USB recovery, and repeated corrupt reads are rate limited.
+
 - Staged installation into separate environments, dependency/import validation,
   atomic launcher selection, and automatic restoration after failed activation.
 - `lumi rollback` and `./install.sh --rollback` restore the previous environment;

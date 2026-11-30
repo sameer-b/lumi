@@ -1,87 +1,83 @@
-"""Persist the last-shown media so the daemon can resume it on the next boot."""
-import json
+"""Validated, atomic playback, brightness, and upload-history persistence."""
 from pathlib import Path
 from typing import Optional
 
+from lumi.storage import ConfigError, SCHEMA_VERSION, Store
+
 STATE_DIR = Path.home() / ".config" / "lumi"
 STATE_FILE = STATE_DIR / "state.json"
+BRIGHTNESS_FILE = STATE_DIR / "brightness"
+UPLOADS_FILE = STATE_DIR / "uploads.json"
+
+
+def _playback(value):
+    if value is None:
+        return None
+    if not isinstance(value, dict) or value.get("kind") not in ("image", "video"):
+        raise ConfigError("Playback state must describe an image or video.")
+    if not isinstance(value.get("path"), str) or not value["path"]:
+        raise ConfigError("Playback state requires a local path.")
+    if value.get("device_name") is not None and (not isinstance(value["device_name"], str) or not value["device_name"]):
+        raise ConfigError("Stored-media name must be a nonempty string.")
+    rotate = value.get("rotate", 0)
+    if type(rotate) is not int or rotate not in (0, 90, 180, 270):
+        raise ConfigError("Playback rotation must be 0, 90, 180, or 270.")
+    return {**value, "schema_version": SCHEMA_VERSION, "rotate": rotate}
+
+
+def _brightness(value):
+    if type(value) is not int:
+        raise ConfigError("Brightness must be an integer.")
+    return max(0, min(100, value))
+
+
+def _uploads(value):
+    if not isinstance(value, list) or any(not isinstance(name, str) or not name for name in value):
+        raise ConfigError("Upload history must be a list of nonempty file names.")
+    return list(dict.fromkeys(value))
+
+
+def _playback_store():
+    return Store(STATE_FILE, _playback, lambda: None)
+
+
+def _uploads_store():
+    return Store(UPLOADS_FILE, _uploads, list)
 
 
 def save_last(kind: str, path: str, device_name: Optional[str] = None,
               rotate: int = 0) -> None:
-    """kind: 'image' | 'video'. path: local file. device_name: name on panel flash."""
-    STATE_DIR.mkdir(parents=True, exist_ok=True)
-    with open(STATE_FILE, "w") as f:
-        json.dump({"kind": kind, "path": str(path), "device_name": device_name,
-                   "rotate": rotate}, f)
+    _playback_store().write({"kind": kind, "path": str(path), "device_name": device_name, "rotate": rotate})
 
 
 def load_last() -> Optional[dict]:
-    try:
-        with open(STATE_FILE) as f:
-            return json.load(f)
-    except Exception:
-        return None
+    return _playback_store().read()
 
 
 def clear_last() -> None:
-    try:
-        STATE_FILE.unlink()
-    except FileNotFoundError:
-        pass
-
-
-BRIGHTNESS_FILE = STATE_DIR / "brightness"
+    # A persisted null is understood by old releases and survives backup recovery.
+    _playback_store().write(None, reset_backup=True)
 
 
 def load_brightness(default: int = 50) -> int:
-    try:
-        return max(0, min(100, int(BRIGHTNESS_FILE.read_text().strip())))
-    except Exception:
-        return default
+    return Store(BRIGHTNESS_FILE, _brightness, lambda: _brightness(default), plain_integer=True).read()
 
 
 def save_brightness(level: int) -> None:
-    STATE_DIR.mkdir(parents=True, exist_ok=True)
-    BRIGHTNESS_FILE.write_text(str(int(level)))
-
-
-# Uploads we've sent to the device. The panel's cmd 101 directory listing is
-# capped at 512 bytes, so once the library fills up, newer uploads get truncated
-# off the listing even though they're stored + playable. We track them locally
-# and merge with the device listing so the app always shows what we uploaded.
-UPLOADS_FILE = STATE_DIR / "uploads.json"
+    Store(BRIGHTNESS_FILE, _brightness, lambda: 50, plain_integer=True).write(level)
 
 
 def log_upload(device_name: str) -> None:
-    """Record a successful upload (deduplicated)."""
-    STATE_DIR.mkdir(parents=True, exist_ok=True)
-    uploads = load_uploads()
-    if device_name not in uploads:
-        uploads.append(device_name)
-        UPLOADS_FILE.write_text(json.dumps(uploads))
+    _uploads_store().update(lambda uploads: [*uploads, device_name])
 
 
 def forget_upload(device_name: str) -> None:
-    """Drop a tracked upload (e.g. after deleting it on the device) so the
-    merged listing doesn't show a ghost entry."""
-    uploads = load_uploads()
-    if device_name in uploads:
-        uploads.remove(device_name)
-        STATE_DIR.mkdir(parents=True, exist_ok=True)
-        UPLOADS_FILE.write_text(json.dumps(uploads))
+    _uploads_store().update(lambda uploads: [name for name in uploads if name != device_name])
 
 
 def clear_uploads() -> None:
-    """Forget all tracked uploads (e.g. after wiping the library)."""
-    try:
-        UPLOADS_FILE.write_text("[]")
-    except Exception:
-        pass
+    _uploads_store().write([], reset_backup=True)
 
 
 def load_uploads() -> list:
-    try:
-        return json.loads(UPLOADS_FILE.read_text())
-    except Exception:
-        return []
+    return _uploads_store().read()

@@ -314,6 +314,11 @@ The device runs Linux and stores media in its onboard flash:
 
 ## Troubleshooting
 
+Settings saves are atomic and keep a validated backup. Corrupt files are left
+intact on read, with recovery from `.bak` when possible. Newer configuration
+schemas are refused rather than overwritten. See [settings recovery and
+compatibility](docs/SETTINGS.md) before manually replacing or deleting files.
+
 Start with `lumi doctor --desktop`. This does not open, wake, or reset the panel.
 Use `lumi doctor --json` for a report you can attach to a bug; review device paths
 and logs before sharing. Blocking errors return exit code 1; optional dependencies,

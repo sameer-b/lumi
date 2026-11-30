@@ -32,7 +32,7 @@ and uses media and sensors without editing source code.
 - [x] Route GUI and CLI through that service; keep shutdown power-off explicit.
 - [x] Model connection/recovery states and retain existing USB identity discovery.
 - [ ] Physically verify continuity, suspend/resume, recovery, and shutdown with the new owner.
-- [ ] Make configuration saves atomic, versioned, and migration-tested.
+- [x] Make configuration saves atomic, versioned, and migration-tested, with legacy-compatible brightness/history formats and corruption recovery.
 
 Exit criterion: opening/closing the GUI does not interrupt playback or overlays;
 disconnects recover predictably without competing device owners.
