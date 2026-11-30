@@ -91,6 +91,10 @@ lumi rollback             # restore the previous environment; can toggle back
 ./install.sh --no-daemon  # install without configuring a new user service
 ```
 
+Restart the GUI after rollback. If the selected older version predates the
+`rollback` command, use `./install.sh --rollback` from the newer download, or
+`~/.local/share/lumi/previous/bin/lumi rollback` to switch back to the newer version.
+
 `current` and `previous` links identify the selected environments. Existing
 `~/.local/share/lumi/venv` installations migrate without moving that directory,
 so their absolute console-script paths continue to work. Settings and media
