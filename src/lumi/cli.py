@@ -219,6 +219,21 @@ def cmd_face(args):
               "Face saved; the service will restore it when a panel connects.")
 
 
+def cmd_performance(args):
+    from lumi.performance import report
+    from lumi.service import ServiceClient
+    try:
+        result = ServiceClient().request("performance")
+    except OSError as exc:
+        raise DeviceError("No owner performance report is available. Start Lumi normally to collect measurements: " + str(exc)) from exc
+    report(result, args.json)
+
+
+def cmd_benchmark(args):
+    from lumi.performance import benchmark, report
+    report(benchmark(args.face, args.frames, not args.static), args.json)
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="lumi", description="rev C USB-CDC LCD panel driver")
     p.add_argument("--port", default="AUTO", help="COM port (default: AUTO)")
@@ -227,6 +242,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--height", type=int, default=None)
     p.add_argument("--reset", action="store_true", help="Reset screen on connect")
     sub = p.add_subparsers(dest="cmd", required=True)
+
+    performance = sub.add_parser("perf", help="Read measurements from the running owner without starting it")
+    performance.add_argument("--json", action="store_true")
+    performance.set_defaults(func=cmd_performance)
+    benchmark = sub.add_parser("benchmark", help="Benchmark a Face with synthetic sensors and no panel I/O")
+    benchmark.add_argument("--face", default="builtin:telemetry")
+    benchmark.add_argument("--frames", type=int, default=120)
+    benchmark.add_argument("--static", action="store_true", help="Keep sample readings unchanged")
+    benchmark.add_argument("--json", action="store_true")
+    benchmark.set_defaults(func=cmd_benchmark)
 
     face = sub.add_parser("face", help="Browse, apply, import, or export portable overlay faces")
     actions = face.add_subparsers(dest="action", required=True)

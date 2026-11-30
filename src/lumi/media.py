@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Optional
 
 from lumi.log import logger
+from lumi.performance import count, measure, timed
 
 CHUNK = 249          # bulk payload size (GClass2.int_0)
 BLOCK = 254976       # file read block = 1024 * 249 (GClass3.method_72)
@@ -65,6 +66,8 @@ def send_cmd(lcd, cmd: int, arg: int, payload: bytes = b"", sub: int = 0) -> Non
     if payload:
         buf[10:10 + len(payload)] = payload[:240]
     lcd.WriteData(bytes(buf))
+    count("usb.helper_write_calls")
+    count("usb.wire_bytes", len(buf))
 
 
 def bulk_write(lcd, data: bytes) -> None:
@@ -75,9 +78,12 @@ def bulk_write(lcd, data: bytes) -> None:
         n = min(CHUNK, len(data) - off)
         chunk[:n] = data[off:off + n]
         lcd.WriteData(bytes(chunk))
+        count("usb.helper_write_calls")
+        count("usb.wire_bytes", len(chunk))
         off += CHUNK
 
 
+@timed("usb.read_text")
 def read_text(lcd, timeout: float = 3.0, size: int = 1024,
               flush_input: bool = True) -> str:
     """Read a UTF-8 text ACK from the device, draining for up to `timeout` seconds."""
@@ -86,13 +92,17 @@ def read_text(lcd, timeout: float = 3.0, size: int = 1024,
     end = time.time() + timeout
     raw = b""
     while time.time() < end:
-        got = lcd.serial_readall() if hasattr(lcd, "serial_readall") else b""
+        with measure("usb.read_poll"):
+            got = lcd.serial_readall() if hasattr(lcd, "serial_readall") else b""
+        count("usb.read_polls")
         if got:
+            count("usb.reply_bytes", len(got))
             raw += got
             # Keep reading a little longer in case more follows
             end = max(end, time.time() + 0.3)
         else:
-            time.sleep(0.05)
+            with measure("usb.read_sleep"):
+                time.sleep(0.05)
     return raw.decode("utf-8", "replace").rstrip("\x00 ").rstrip() if raw else ""
 
 

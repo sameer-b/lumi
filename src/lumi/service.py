@@ -22,6 +22,7 @@ import serial
 
 from lumi import DeviceError, __version__
 from lumi.log import logger
+from lumi.performance import count, measure, recording
 from lumi.session import PanelSession
 from lumi.usb import recoverable
 
@@ -30,7 +31,7 @@ HEALTH_IDENTITY = True
 MAX_MESSAGE = 65536
 OPERATIONS = {"status", "connect", "brightness", "screen_on", "screen_off", "power_off",
               "library", "capacity", "play", "stop", "show_image", "upload", "delete",
-              "configure_overlay", "apply_face"}
+              "configure_overlay", "apply_face", "performance"}
 
 
 def control_path():
@@ -49,6 +50,7 @@ def _encode(message):
 class Request:
     def __init__(self, operation, params):
         self.operation, self.params = operation, params
+        self.enqueued = time.perf_counter()
         self.events = queue.Queue(maxsize=128)
 
     def publish(self, message):
@@ -151,7 +153,15 @@ class ControlServer:
     def _execute(self, request):
         self.session.emit = lambda event, *args: request.publish({"event": event, "args": args})
         try:
-            result = getattr(self.session, request.operation)(**request.params)
+            recorder = getattr(self.session, "telemetry", None)
+            with recording(recorder):
+                if request.operation != "performance":
+                    if recorder is not None:
+                        recorder.duration("service.queue", time.perf_counter() - request.enqueued)
+                    with measure("operation." + request.operation):
+                        result = getattr(self.session, request.operation)(**request.params)
+                else:
+                    result = self.session.performance()
             request.publish({"ok": True, "result": result})
         except Exception as exc:
             if isinstance(exc, serial.SerialException) or (isinstance(exc, OSError) and recoverable(exc)):
@@ -190,7 +200,10 @@ class ControlServer:
                         self._execute(request)
                     if not stop.is_set() and not self.request_stop.is_set():
                         try:
-                            self.session.tick()
+                            with recording(getattr(self.session, "telemetry", None)):
+                                count("service.loop_iterations")
+                                with measure("service.tick"):
+                                    self.session.tick()
                         except Exception as exc:
                             logger.warning("Panel update/reconnect failed: %s", exc)
             finally:

@@ -6,10 +6,12 @@ from copy import deepcopy
 from pathlib import Path
 
 from lumi import Device, DeviceError, media, overlay, state
+from lumi.performance import Recorder
 
 
 class PanelSession:
     def __init__(self, device_options=None, idle_image=None, idle_rotate=0):
+        self.telemetry = Recorder()
         self.device_options = device_options or {}
         self.idle_image, self.idle_rotate = idle_image, idle_rotate
         self.dev = None
@@ -21,6 +23,10 @@ class PanelSession:
         self.next_connect = 0.0
         self.next_frame = float("inf")
         self.emit = lambda event, *args: None
+
+    def performance(self):
+        """Return a snapshot without touching the panel or configuration."""
+        return self.telemetry.snapshot()
 
     def status(self):
         dev = self.dev

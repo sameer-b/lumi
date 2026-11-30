@@ -33,6 +33,9 @@ Keep the original author and vendored transport attribution intact.
 - [ ] Test GUI open/close with the daemon enabled and record interruption duration.
 - [ ] Test cold boot, suspend/resume, unplug/replug, and shutdown.
 - [ ] Run an overnight soak; record resource use, transfer failures, and recoveries.
+- [ ] Capture `lumi perf --json` before/after the soak, and compare identical
+  offline benchmark commands before/after performance changes. Record the exact
+  commit, Face/settings, dependency versions, fonts, and hardware/firmware.
 - [ ] Test uninstall with settings preserved; test purge separately.
 
 ## Publication
