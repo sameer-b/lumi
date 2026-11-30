@@ -45,3 +45,22 @@ Keep the original author and vendored transport attribution intact.
 - [ ] Tag the reviewed commit and attach built artifacts and checksums.
 - [ ] Verify the published download installs using the user-facing instructions.
 - [ ] Announce the release with a link to reporting and contribution instructions.
+
+## Automated preview publication
+
+The tag workflow deliberately accepts numbered alpha/beta/rc previews only
+until physical evidence is recorded. Synchronize `pyproject.toml` and
+`lumi.__version__`, add `docs/releases/VERSION.md`, and update CHANGELOG.md.
+Merge the audit PR through required checks. After master CI passes on that exact
+commit, create/push `vVERSION` at the commit. The release workflow reruns the
+three CI profiles on that tag, audits matching wheel/source contents, licenses,
+assets and installer files, checks metadata with twine, emits checksums and
+provenance, then creates a GitHub prerelease with those artifacts and notes.
+A failing job prevents publication. This uses the workflow's scoped repository
+token; there is no PyPI upload or external announcement.
+
+After publication, download the attached source/wheel/checksums, verify hashes,
+and rerun the installed-wheel/source-archive and isolated staged-install smoke
+against the actual downloaded files. Record the exact workflow, commit and
+results in the release evidence. Leave native/physical checklist entries open
+until actual testing provides evidence.

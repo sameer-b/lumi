@@ -1,6 +1,19 @@
 # Changelog
 
-## Unreleased — community fork baseline
+## 0.2.0rc1 — community adoption preview
+
+- Portable attributed image/font Face bundles with bounded native decoding,
+  checksum/path validation, staged mask-budget checks, and recovery behavior.
+- Visual Face editing with snapping, groups, palettes, variables, validated
+  save-copy/application, and bounded undo/redo.
+- Opt-in curated community browser with pinned verified downloads, bounded
+  offline caching, and a repository contribution workflow.
+- Required CI protects master, and preview releases rerun checks on the exact
+  tag before attaching audited wheel/source artifacts, provenance and checksums.
+- Physical/native-desktop validation remains open in issue #10; this is a
+  qualified preview, with conservative protocol timing.
+
+The adoption changes below are included in this preview.
 
 - Cropped static text/plate tiles use a bounded per-layout cache, preserving
   original alpha-compositing order. Preview layouts retain bounded render state.

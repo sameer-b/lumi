@@ -19,7 +19,11 @@ The automated matrix covers Python 3.9 core and Python 3.11/3.14 desktop on
 Ubuntu runners. This describes configured CI coverage, not a claim that a
 published release has passed on every environment. Python 3.9 is retained as
 the existing core compatibility floor; it is not the recommended desktop setup.
-Clean-system distribution validation remains a release task.
+The automated jobs use Ubuntu 24.04, install the built wheel outside the checkout,
+and exercise real isolated staged installs/rollback. This is clean headless CI
+coverage; native desktop/menu and physical-device validation remain release
+tasks in issue #10. Version 0.2.0rc1 is a qualified preview, not a claim that
+those native/physical checks passed.
 
 For a new compatibility report, provide:
 

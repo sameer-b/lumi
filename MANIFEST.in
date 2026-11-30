@@ -5,4 +5,4 @@ recursive-include docs *.md
 recursive-include tests *.py
 
 recursive-include community *.json *.lumiface *.md
-include tools/build_catalog.py
+include tools/build_catalog.py tools/prepare_release.py
