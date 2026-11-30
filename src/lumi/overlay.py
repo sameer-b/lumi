@@ -269,43 +269,53 @@ def encode_mask(bgra: bytes, w: int, h: int, cap: int = 65000) -> bytes:
     """Visibility mask of the overlay, ported from the official app's
     ``smethod_33`` (SPACE_LCD ``洔.柶``).
 
-    Walks the BGRA frame and emits one 5-byte record per run of *visible*
+    Emits one 5-byte record per run of *visible*
     pixels (alpha > 15): ``[start_index BE24][run_length BE16]``. No colour
     bytes — it just tells the device which regions to composite over the video.
     Sent as the cmd 208 (0xD0) payload alongside cmd 202 (the colours).
+
+    Runs cross scan lines. For compatibility, a capped run skips one pixel
+    before restarting, as in the reference loop. Dimensions fit 24-bit pixel
+    indices and cap fits the 16-bit run-length field.
     """
-    out = bytearray(w * h * 4)
-    num5 = 0      # write position
-    num2 = 0      # current run length
-    flag = False
-    num3 = 0      # run-start offset
+    if type(w) is not int or type(h) is not int or w < 0 or h < 0 or w * h > 0x1000000:
+        raise ValueError("Mask dimensions must fit the 24-bit pixel address space.")
+    if type(cap) is not int or not 1 <= cap <= 65535:
+        raise ValueError("Mask run cap must be an integer between 1 and 65535.")
     n = w * h
-    for i in range(n):
-        a = bgra[i * 4 + 3]
-        if a > 15 and num2 < cap:
-            if not flag:
-                flag = True
-                out[num5] = (i >> 16) & 0xFF
-                out[num5 + 1] = (i >> 8) & 0xFF
-                out[num5 + 2] = i & 0xFF
-                num3 = num5
-            num2 += 1
-        elif flag:
-            out[num3 + 3] = (num2 >> 8) & 0xFF
-            out[num3 + 4] = num2 & 0xFF
-            flag = False
-            num2 = 0
-            num5 += 5
-    if flag:
-        out[num3 + 3] = (num2 >> 8) & 0xFF
-        out[num3 + 4] = num2 & 0xFF
-        num5 += 5
-    result = bytes(out[:num5])
+    if not n:
+        return b""
+    visible = np.frombuffer(bgra, dtype=np.uint8, count=n * 4)[3::4] > 15
+    # Detect boundaries in flat pixel order: a run can cross scan lines.
+    changes = np.empty(n + 1, dtype=np.bool_)
+    changes[0], changes[n] = visible[0], visible[-1]
+    np.not_equal(visible[1:], visible[:-1], out=changes[1:n])
+    boundaries = np.flatnonzero(changes)
+    starts = boundaries[::2]
+    lengths = boundaries[1::2] - starts
+    if not len(starts):
+        return b""
+    if lengths.max() > cap:
+        # Preserve the reference loop's cap behavior: the pixel immediately
+        # after a full run is skipped before a new run begins.
+        parts = (lengths + cap) // (cap + 1)
+        groups = np.repeat(np.arange(len(starts)), parts)
+        offsets = np.arange(len(groups)) - np.repeat(np.cumsum(parts) - parts, parts)
+        positions = starts[groups] + offsets * (cap + 1)
+        lengths = np.minimum(cap, starts[groups] + lengths[groups] - positions)
+        starts = positions
+    out = np.empty((len(starts), 5), dtype=np.uint8)
+    out[:, 0] = (starts >> 16) & 0xFF
+    out[:, 1] = (starts >> 8) & 0xFF
+    out[:, 2] = starts & 0xFF
+    out[:, 3] = (lengths >> 8) & 0xFF
+    out[:, 4] = lengths & 0xFF
+    result = out.tobytes()
     # The device's cmd 208 mask parser has a finite buffer. Empirically, a
     # layout near/above ~400 records / ~2000 bytes starts dropping regions (the
     # 'sysstats' layout with a full 360° arc ring blew past this and only the
     # temperature rendered). Warn so over-budget layouts are easy to spot.
-    nrec = num5 // 5
+    nrec = len(starts)
     if nrec > 400:
         logger.warning(
             f"overlay mask is large ({nrec} records, {len(result)} bytes); "

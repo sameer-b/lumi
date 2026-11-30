@@ -65,6 +65,8 @@ application. Imported faces must not execute arbitrary code.
 - [x] Record an initial synthetic Face CPU/memory/rendering baseline.
 - [x] Reuse each frame's encoded mask for budget validation and transfer;
   measure the improvement and verify unchanged wire packets.
+- [x] Vectorize mask run detection and compare against the reference encoder
+  across exhaustive, randomized, capped, and full-panel inputs.
 - [ ] Establish physical-session CPU, memory, kernel wakeups, and subprocess baselines.
 - [ ] Share metric snapshots; poll only needed sources at independent intervals.
 - [x] Filter overlay polling to providers needed by the active layout.

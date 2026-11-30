@@ -151,3 +151,45 @@ skip encoding/sending. Memory differences varied across modes and do not
 establish a memory saving. These synthetic results do not imply a corresponding
 physical refresh-rate gain; the panel's conservative reply windows still
 dominate transfer time.
+
+## Vectorized mask run detection
+
+The per-pixel Python loop is replaced by NumPy visibility-boundary detection,
+with vectorized record packing and capped-run splitting. Alpha remains visible
+only above 15, runs cross scan lines, and output uses the same 24-bit start and
+16-bit length fields. For compatibility, the reference encoder's one-pixel gap
+after a capped run is preserved. Changing that behavior requires separate review.
+
+Dimensions must be nonnegative integers covering at most 2²⁴ pixels, the run cap
+must be an integer in 1–65535, and buffers must cover the requested pixels.
+Trailing bytes remain ignored. A zero-sized mask is empty; a single visible
+pixel now produces its five-byte record instead of overrunning the previous
+four-byte output allocation. Existing supported-panel packet output, empty-mask
+fallback, warning threshold, command sequence, and reply windows are preserved.
+
+Compared the merged prepared-frame implementation (`9fba691`) against this
+change using the same three-process, 120-tick, single-thread benchmark settings
+described above. Median results for changing Telemetry readings:
+
+| Measurement | Before | After |
+| --- | ---: | ---: |
+| Mask encoding, mean ms per sent frame | 7.558 | 0.113 |
+| Complete tick, mean ms | 9.998 | 2.642 |
+| Measured elapsed seconds | 1.200 | 0.317 |
+| Measured CPU seconds | 1.197 | 0.316 |
+| Frames sent to memory sink | 120 | 120 |
+
+Changing-mode CPU and elapsed time fell about 74% in this comparison. Static-mode
+CPU was approximately unchanged (0.176 vs 0.180 seconds), with three sends and
+117 unchanged skips in both revisions; rendering/noise dominates that workload.
+These are synthetic processing results, not physical-panel refresh rates.
+
+A separate `tracemalloc` comparison of three warmed encoder calls on one
+prepared Telemetry BGRA input recorded median peak traced allocations of
+922,857 bytes before and 466,764 bytes after. Input creation, imports, and
+rendering were outside tracing, and output bytes were identical. This measures
+tracked allocation in the tested build, not all native allocations or process
+RSS. The new encoder replaces the fixed four-bytes-per-pixel output scratch
+buffer with two visibility/transition buffers and arrays proportional to run
+count. Highly fragmented/capped inputs need more temporary arrays than compact
+Faces; this result does not establish a general process-memory reduction.
