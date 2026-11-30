@@ -662,13 +662,15 @@ class MainWindow(QMainWindow):
         export_button = QPushButton("Export selected face…")
         refresh_button = QPushButton("Refresh gallery")
         duplicate_button = QPushButton("Duplicate…")
+        community_button = QPushButton("Community faces…")
+        community_button.clicked.connect(self._community_faces)
         edit_button = QPushButton("Edit face…")
         edit_button.clicked.connect(self._edit_face)
         import_button.clicked.connect(self._import_face)
         export_button.clicked.connect(self._export_face)
         refresh_button.clicked.connect(lambda: self._reload_faces())
         duplicate_button.clicked.connect(self._duplicate_face)
-        actions.addWidget(import_button); actions.addWidget(export_button); actions.addWidget(duplicate_button); actions.addWidget(edit_button)
+        actions.addWidget(import_button); actions.addWidget(export_button); actions.addWidget(duplicate_button)
         actions.addStretch(1); actions.addWidget(refresh_button)
         layout.addLayout(actions)
         defaults = QHBoxLayout()
@@ -676,6 +678,7 @@ class MainWindow(QMainWindow):
         restore = QPushButton("Restore default face")
         reset.clicked.connect(self._reset_face_options)
         restore.clicked.connect(self._restore_default_face)
+        defaults.addWidget(edit_button); defaults.addWidget(community_button)
         defaults.addWidget(reset); defaults.addWidget(restore); defaults.addStretch(1)
         layout.addLayout(defaults)
         self.face_status = QLabel("Choose a face. Your media keeps playing underneath.")
@@ -731,6 +734,12 @@ class MainWindow(QMainWindow):
         self._show_face(self.face_list.currentItem())
         if errors:
             self.face_status.setText("Some faces could not be loaded: " + "; ".join(errors))
+
+    def _community_faces(self):
+        from lumi.community_ui import CommunityBrowser
+        browser = CommunityBrowser(self)
+        browser.imported.connect(self._editor_saved)
+        browser.exec()
 
     def _edit_face(self):
         if not self._face_selected:

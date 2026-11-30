@@ -128,8 +128,8 @@ No device protocol can promise an atomic visible switch after a partial USB
 write. See [settings recovery](SETTINGS.md) and [the control API](CONTROL_API.md).
 
 The Overlay tab still offers the earlier sensor editor and custom layouts.
-Community catalog downloads and a visual editor remain
-on the [roadmap](ROADMAP.md).
+The visual editor and curated community browser extend the same declarative
+format and single-owner application flow.
 
 ## Portable image and font bundles
 
@@ -220,3 +220,14 @@ and writes a uniquely named imported Face without replacing the original.
 **Save copy and apply** does the same and queues the new Face through the normal
 single-owner service. The editor itself never opens the device. Closing without
 saving discards its draft; existing Faces, playback, and saved selections remain.
+
+## Community gallery
+
+**Community faces…** explicitly opens the network catalog in a background
+worker. Choose a name to generate a validated sample preview. **Import** adds
+a local Face; **Import and apply** additionally queues it through the service.
+There is no network request when opening the normal local gallery. Failed
+downloads do not affect the active Face. The last validated index and up to
+16/64 MiB of downloaded bundles are cached for offline browsing; imported Faces
+remain available independently. See [community contribution instructions](../community/README.md)
+for adding your own Faces, licensing, immutable revision checks and cache limits.
