@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from contextlib import contextmanager
 from datetime import datetime
+import fcntl
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -11,6 +14,7 @@ from string import Formatter
 from PIL import Image, ImageDraw
 
 from lumi.layouts import Layout
+from lumi.cache import ByteCache
 from lumi.log import logger
 from lumi.sensors import Sample
 from lumi.storage import ConfigError, UnsupportedSchema, atomic_bytes
@@ -22,10 +26,12 @@ MAX_BYTES = 65536
 MASK_BUDGET = 350
 BUILTIN_DIR = Path(__file__).with_name("face_data")
 USER_DIR = Path.home() / ".config/lumi/faces"
+DEFAULT_FACE_ID = "builtin:minimal-clock"
 SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,47}\Z")
 COLOR = re.compile(r"#[0-9a-fA-F]{6}\Z")
 ROLES = {"clock.time", "clock.date", "cpu.freq", "cpu.temp", "gpu.temp", "cpu.load", "mem.load", "mem.used"}
 _FONTS = FontResolver()
+_PREVIEWS = ByteCache()
 
 
 class FaceError(ConfigError):
@@ -211,12 +217,19 @@ def sample_metrics(extreme=False):
 
 
 def preview(definition, options=None, size=184):
+    _number(size, "Preview size", 32, 480)
+    key = hashlib.sha256(json.dumps([definition, options, size], sort_keys=True, allow_nan=False).encode()).digest()
+    cached = _PREVIEWS.get(key)
+    if cached is not None:
+        return cached.copy()
     layer = compile_layout(definition, options).render(DrawContext(480, datetime(2026, 11, 29, 14, 35), sample_metrics(), _FONTS))
     image = Image.alpha_composite(Image.new("RGBA", (480, 480), (15, 15, 22, 255)), layer)
     mask = Image.new("L", (480, 480), 0)
     ImageDraw.Draw(mask).ellipse((2, 2, 477, 477), fill=255)
     image.putalpha(mask)
-    return image.resize((size, size), Image.Resampling.LANCZOS if hasattr(Image, "Resampling") else Image.LANCZOS)
+    image = image.resize((size, size), Image.Resampling.LANCZOS if hasattr(Image, "Resampling") else Image.LANCZOS)
+    _PREVIEWS.put(key, image, size * size * 4 + len(key))
+    return image.copy()
 
 
 def check_budget(definition, options=None):
@@ -269,9 +282,15 @@ def get(face_id):
     return found[face_id]
 
 
-def import_face(path):
-    definition = read_definition(path)
-    check_budget(definition)
+@contextmanager
+def _library_lock():
+    USER_DIR.mkdir(parents=True, exist_ok=True)
+    with (USER_DIR / ".library.lock").open("a+") as stream:
+        fcntl.flock(stream, fcntl.LOCK_EX)
+        yield
+
+
+def _save_import(definition):
     existing, _ = catalog()
     known = existing.get("user:" + definition["id"])
     if known is not None and known != definition:
@@ -281,6 +300,30 @@ def import_face(path):
         raise FaceError("A different face already uses this ID. Change the JSON id to import a separate face.")
     atomic_bytes(destination, (json.dumps(definition, indent=2, sort_keys=True) + "\n").encode())
     return "user:" + definition["id"]
+
+
+def import_face(path):
+    definition = read_definition(path)
+    check_budget(definition)
+    with _library_lock():
+        return _save_import(definition)
+
+
+def duplicate(face_id, name=None, options=None):
+    definition = get(face_id)
+    definition["name"] = name if name is not None else (definition["name"][:59] + " copy")
+    definition["defaults"] = normalize_options(definition, options)
+    prefix = definition["id"][:36] + "-copy"
+    with _library_lock():
+        existing, _ = catalog()
+        slug, number = prefix, 2
+        while "user:" + slug in existing or (USER_DIR / (slug + ".json")).exists():
+            slug = prefix + "-" + str(number)
+            number += 1
+        definition["id"] = slug
+        definition = validate(definition)
+        check_budget(definition)
+        return _save_import(definition)
 
 
 def export_face(face_id, path, options=None):

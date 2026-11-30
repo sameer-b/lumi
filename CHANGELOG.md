@@ -2,6 +2,10 @@
 
 ## Unreleased — community fork baseline
 
+- GUI/CLI Face duplication, styling reset, and default-face restoration;
+  concurrent imports/copies use a library lock. Sample previews use a bounded
+  64-entry/8 MiB content cache and return independent images.
+
 - Vectorized mask run detection replaces the per-pixel Python loop while
   preserving alpha thresholds, flat scan order, capped-run behavior, and packet
   output. Controlled changing-Face CPU/time fell about 74%; mask encoding itself

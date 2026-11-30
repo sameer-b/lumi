@@ -202,15 +202,21 @@ def cmd_face(args):
     if args.action == "import":
         print(faces.import_face(args.path))
         return
+    if args.action == "defaults":
+        args.id = faces.DEFAULT_FACE_ID
     definition = faces.get(args.id)
     saved = overlay.load_config().get("face_options", {})
     options = dict(saved.get(args.id, {})) if isinstance(saved, dict) and isinstance(saved.get(args.id), dict) else {}
-    if args.accent:
+    if args.action in ("reset", "defaults"):
+        options = {}
+    if getattr(args, "accent", None):
         options["accent"] = args.accent
-    if args.unit:
+    if getattr(args, "unit", None):
         options["frequency_unit"] = args.unit
     options = faces.normalize_options(definition, options)
-    if args.action == "export":
+    if args.action == "duplicate":
+        print(faces.duplicate(args.id, args.name, options))
+    elif args.action == "export":
         faces.export_face(args.id, args.path, options)
         print("Face exported: " + args.path)
     else:
@@ -256,6 +262,14 @@ def build_parser() -> argparse.ArgumentParser:
     face = sub.add_parser("face", help="Browse, apply, import, or export portable overlay faces")
     actions = face.add_subparsers(dest="action", required=True)
     actions.add_parser("list").set_defaults(func=cmd_face)
+    actions.add_parser("defaults").set_defaults(func=cmd_face)
+    reset = actions.add_parser("reset")
+    reset.add_argument("id")
+    reset.set_defaults(func=cmd_face)
+    duplicate = actions.add_parser("duplicate")
+    duplicate.add_argument("id")
+    duplicate.add_argument("--name")
+    duplicate.set_defaults(func=cmd_face)
     imported = actions.add_parser("import")
     imported.add_argument("path")
     imported.set_defaults(func=cmd_face)

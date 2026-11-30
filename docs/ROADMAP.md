@@ -47,11 +47,12 @@ disconnects recover predictably without competing device owners.
 - [x] Validate JSON imports and resource limits; fall back for missing sensors.
 - [x] Ship a local gallery of useful faces and immediate local previews.
 - [x] Replace obsolete pending GUI face selections without overlapping transfers.
-- [ ] Cache media conversions/uploads and thumbnail renders.
+- [x] Bound and cache generated gallery thumbnails/sample previews by content.
+- [ ] Cache media conversions/uploads with bounded disk use.
 - [x] Prepare replacements before sending; attempt previous-overlay restoration on
   non-transport failure and retain active definitions across restart.
 - [x] Add GUI/CLI JSON import/export.
-- [ ] Add duplicate, reset, and restore-default actions.
+- [x] Add duplicate, reset, and restore-default actions through GUI and CLI.
 - [ ] Add a visual editor with snapping, reusable groups, palettes, and variables.
 - [ ] Add a community catalog after local sharing is reliable.
 

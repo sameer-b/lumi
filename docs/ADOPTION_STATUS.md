@@ -25,13 +25,17 @@ desktop tests plus the separately run installed-environment smoke check.
    and finish every independently verifiable release check.
 7. Keep physical-only checks open until actual evidence is available.
 
+Current implementation work: local duplicate/reset/default controls and an
+8 MiB content-keyed preview cache. Next: bounded conversion caching, shared
+metric snapshots/provider scheduling, and clock/static-layer scheduling.
+
 The roadmap remains the acceptance checklist. Do not check an item off merely
 because a related foundation exists. Each implementation PR records its tests,
 observed results, and limits. Update this document as work is merged.
 
 ## Maintainer issue list
 
-Physical/native-desktop validation is tracked in the repository issue titled
+Physical/native-desktop validation is tracked in [issue #10](https://github.com/sameer-b/lumi/issues/10),
 **Physical and native-desktop validation needed before stable release**. This
 includes visual output/continuity, clean native-desktop use, disruptive lifecycle
 tests, overnight physical soak, kernel-wakeup measurements, and safe minimum
