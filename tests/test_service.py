@@ -151,8 +151,13 @@ class FakeSession:
         self.count += 1
         return {"level": level}
 
-    def upload(self):
+    def upload(self, path=None, source_path=None):
         self.execution_threads.append(threading.get_ident())
+        if path is not None:
+            from pathlib import Path
+            self.upload_input = (Path(path).read_bytes(), source_path, path)
+            self.completed.set()
+            return {"uploaded": True}
         self.started.set()
         self.release.wait(3)
         self.count += 1
@@ -244,6 +249,117 @@ def test_client_disconnect_does_not_cancel_accepted_upload(running_service):
     assert fake.completed.wait(2)
     assert service.ServiceClient(server.path).request("status")["count"] == 1
     fake.close.assert_not_called()
+
+
+def test_queued_upload_survives_client_disconnect_and_source_replacement(running_service, tmp_path):
+    from pathlib import Path
+    server, fake, _ = running_service
+    first = threading.Thread(target=lambda: service.ServiceClient(server.path).request("upload"))
+    first.start()
+    assert fake.started.wait(2)
+    source = tmp_path / "prepared.mp4"
+    source.write_bytes(b"original prepared bytes")
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+        client.connect(str(server.path))
+        client.sendall(service._encode({"operation": "upload", "params": {"path": str(source)}}))
+        deadline = time.monotonic() + 2
+        while server.requests.qsize() != 1 and time.monotonic() < deadline:
+            time.sleep(.01)
+        assert server.requests.qsize() == 1
+        source.unlink()
+        source.write_bytes(b"replacement content")
+    fake.release.set()
+    first.join(3)
+    deadline = time.monotonic() + 3
+    while not hasattr(fake, "upload_input") and time.monotonic() < deadline:
+        time.sleep(.01)
+    service.ServiceClient(server.path).request("status")
+    data, original, pinned = fake.upload_input
+    assert data == b"original prepared bytes"
+    assert original == str(source)
+    assert not Path(pinned).exists()
+    assert source.read_bytes() == b"replacement content"
+
+
+def test_rejected_upload_queue_closes_its_input_descriptor(running_service, tmp_path):
+    import os
+    import queue
+    server, _, _ = running_service
+    source = tmp_path / "clip.mp4"
+    source.write_bytes(b"clip")
+    descriptors = []
+    open_file = os.open
+    def tracked_open(*args, **kwargs):
+        descriptor = open_file(*args, **kwargs)
+        descriptors.append(descriptor)
+        return descriptor
+    with patch.object(service.os, "open", side_effect=tracked_open), \
+            patch.object(server.requests, "put_nowait", side_effect=queue.Full):
+        with pytest.raises(DeviceError, match="queue is full"):
+            service.ServiceClient(server.path).request("upload", path=str(source))
+    assert len(descriptors) == 1
+    with pytest.raises(OSError):
+        os.fstat(descriptors[0])
+
+
+def test_shutdown_closes_inputs_for_queued_requests(running_service, tmp_path):
+    import os
+    server, fake, worker = running_service
+    def first_request():
+        try:
+            service.ServiceClient(server.path).request("upload")
+        except DeviceError:
+            pass  # Explicit shutdown can close clients after the operation finishes.
+    first = threading.Thread(target=first_request)
+    first.start()
+    assert fake.started.wait(2)
+    source = tmp_path / "clip.mp4"
+    source.write_bytes(b"clip")
+    pending = service.Request("upload", {"path": str(source)})
+    pending.pin_upload()
+    descriptor = pending.input_fd
+    server.requests.put_nowait(pending)
+    server.request_stop.set()
+    fake.release.set()
+    first.join(3)
+    worker.join(3)
+    assert pending.input_fd is None
+    with pytest.raises(OSError):
+        os.fstat(descriptor)
+
+
+@pytest.mark.parametrize("kind", ["empty", "directory", "fifo"])
+def test_nonregular_or_empty_uploads_are_rejected_before_queueing(tmp_path, kind):
+    import os
+    path = tmp_path / "source"
+    if kind == "empty":
+        path.touch()
+    elif kind == "directory":
+        path.mkdir()
+    else:
+        os.mkfifo(path)
+    request = service.Request("upload", {"path": str(path)})
+    with pytest.raises(ValueError, match="regular file"):
+        request.pin_upload()
+    assert request.input_fd is None
+
+
+def test_pinned_upload_persists_the_original_source_path(panel_session, tmp_path):
+    path = tmp_path / "prepared.mp4"
+    path.write_bytes(b"clip")
+    panel_session.dev.upload_video.return_value = "/mnt/SDCARD/video/clip.mp4"
+    panel_session.upload(str(path), source_path="/original/video.mp4")
+    assert state.load_last()["path"] == "/original/video.mp4"
+
+
+def test_oversized_upload_is_rejected_without_reading_its_contents(tmp_path):
+    path = tmp_path / "oversized.mp4"
+    with path.open("wb") as stream:
+        stream.truncate(service.MAX_UPLOAD_BYTES + 1)
+    request = service.Request("upload", {"path": str(path)})
+    with pytest.raises(ValueError, match="512 MiB"):
+        request.pin_upload()
+    assert request.input_fd is None
 
 
 def test_health_check_is_available_during_long_transfer(running_service):

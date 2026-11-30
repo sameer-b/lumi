@@ -25,8 +25,10 @@ desktop tests plus the separately run installed-environment smoke check.
    and finish every independently verifiable release check.
 7. Keep physical-only checks open until actual evidence is available.
 
-Current implementation work: local duplicate/reset/default controls and an
-8 MiB content-keyed preview cache. Next: bounded conversion caching, shared
+PR #12 completed local duplicate/reset/default controls and an 8 MiB
+content-keyed preview cache. Current work pins accepted upload inputs across
+client disconnects and source replacement, enabling safe conversion-cache
+eviction. Next: bounded conversion caching, shared
 metric snapshots/provider scheduling, and clock/static-layer scheduling.
 
 The roadmap remains the acceptance checklist. Do not check an item off merely

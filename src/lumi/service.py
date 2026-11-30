@@ -10,6 +10,7 @@ import json
 import os
 import queue
 import signal
+import stat
 import socket
 import socketserver
 import subprocess
@@ -29,6 +30,7 @@ from lumi.usb import recoverable
 API_VERSION = 1
 HEALTH_IDENTITY = True
 MAX_MESSAGE = 65536
+MAX_UPLOAD_BYTES = 512 * 1024 * 1024
 OPERATIONS = {"status", "connect", "brightness", "screen_on", "screen_off", "power_off",
               "library", "capacity", "play", "stop", "show_image", "upload", "delete",
               "configure_overlay", "apply_face", "performance"}
@@ -49,9 +51,32 @@ def _encode(message):
 
 class Request:
     def __init__(self, operation, params):
-        self.operation, self.params = operation, params
+        self.operation, self.params = operation, dict(params)
+        self.input_fd = None
         self.enqueued = time.perf_counter()
         self.events = queue.Queue(maxsize=128)
+
+    def pin_upload(self):
+        if self.operation != "upload" or "path" not in self.params:
+            return
+        path = self.params["path"]
+        if not isinstance(path, str):
+            raise ValueError("Upload path must be a file name.")
+        try:
+            self.input_fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
+            info = os.fstat(self.input_fd)
+            if not stat.S_ISREG(info.st_mode) or not 0 < info.st_size <= MAX_UPLOAD_BYTES:
+                raise ValueError("Upload input must be a nonempty regular file of at most 512 MiB.")
+            self.params["source_path"] = path
+            self.params["path"] = f"/proc/self/fd/{self.input_fd}"
+        except (OSError, ValueError) as exc:
+            self.close()
+            raise ValueError(f"Could not prepare upload input: {exc}") from exc
+
+    def close(self):
+        if self.input_fd is not None:
+            descriptor, self.input_fd = self.input_fd, None
+            os.close(descriptor)
 
     def publish(self, message):
         try:
@@ -69,6 +94,7 @@ class Request:
 class _Handler(socketserver.StreamRequestHandler):
     def handle(self):
         self.connection.settimeout(5)
+        request, accepted = None, False
         try:
             raw = self.rfile.readline(MAX_MESSAGE + 1)
             if len(raw) > MAX_MESSAGE or not raw.endswith(b"\n"):
@@ -92,8 +118,13 @@ class _Handler(socketserver.StreamRequestHandler):
             if operation not in OPERATIONS:
                 raise ValueError("Unknown operation.")
             request = Request(operation, params)
+            request.pin_upload()
             try:
-                self.server.requests.put_nowait(request)
+                with self.server.accept_lock:
+                    if self.server.stopping.is_set():
+                        raise ValueError("Panel service is stopping.")
+                    self.server.requests.put_nowait(request)
+                    accepted = True
             except queue.Full:
                 raise ValueError("Panel operation queue is full; try again shortly.")
             while not self.server.stopping.is_set():
@@ -112,6 +143,9 @@ class _Handler(socketserver.StreamRequestHandler):
         except (OSError, TimeoutError):
             # The service owns an accepted operation even if its caller exits.
             pass
+        finally:
+            if request is not None and not accepted:
+                request.close()
 
 
 class _SocketServer(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
@@ -120,6 +154,7 @@ class _SocketServer(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
     request_queue_size = 16  # Match the bounded handler count during client bursts.
 
     def __init__(self, path, requests, stopping, request_stop):
+        self.accept_lock = threading.Lock()
         self.requests, self.stopping, self.request_stop = requests, stopping, request_stop
         self.connections = threading.BoundedSemaphore(16)
         super().__init__(str(path), _Handler)
@@ -170,6 +205,7 @@ class ControlServer:
             logger.warning("Service operation %s failed: %s", request.operation, exc)
         finally:
             self.session.emit = lambda event, *args: None
+            request.close()
 
     def run(self, stop=None, power_off=True):
         stop = stop if stop is not None else threading.Event()
@@ -207,7 +243,13 @@ class ControlServer:
                         except Exception as exc:
                             logger.warning("Panel update/reconnect failed: %s", exc)
             finally:
-                self.stopping.set()
+                with server.accept_lock:
+                    self.stopping.set()
+                    while True:
+                        try:
+                            self.requests.get_nowait().close()
+                        except queue.Empty:
+                            break
                 server.shutdown()
                 server.server_close()
                 thread.join()
