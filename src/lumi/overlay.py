@@ -21,6 +21,8 @@ from __future__ import annotations
 
 import threading
 import time
+import json
+import hashlib
 from datetime import datetime, timedelta
 from dataclasses import dataclass
 from pathlib import Path
@@ -30,6 +32,7 @@ import numpy as np
 from PIL import Image
 
 from lumi import layouts
+from lumi.cache import ByteCache
 from lumi.log import logger
 from lumi.performance import count, measure, timed
 from lumi.sensors import Metrics, sources_for_keys
@@ -233,6 +236,7 @@ _preview_metrics = {}
 _preview_fonts = FontResolver()
 _preview_poll_lock = threading.Lock()
 _preview_last_poll = 0.0
+_preview_layouts = ByteCache(max_entries=4, max_bytes=4 * (512 * 1024 + 65536))
 
 
 def _poll_preview_metrics(keys):
@@ -259,6 +263,17 @@ def render_layer(cfg: dict, panel: int, now: datetime) -> Image.Image:
     device push path and the GUI preview (WYSIWYG). Reads owner snapshots in the
     background so external sensor tools never block Qt or duplicate normal polling."""
     layout = get_layout(cfg)
+    try:
+        spec = json.dumps([[widget.type, widget.data, widget.cfg] for widget in layout.widgets], sort_keys=True, allow_nan=False)
+        if len(spec.encode()) <= 65536:
+            key = hashlib.sha256(spec.encode()).digest()
+            cached = _preview_layouts.get(key)
+            if cached is None:
+                _preview_layouts.put(key, layout, 512 * 1024 + len(spec.encode()))
+            else:
+                layout = cached
+    except (TypeError, ValueError):
+        pass
     if time.monotonic() - _preview_last_poll >= 1 and _preview_poll_lock.acquire(False):
         threading.Thread(target=_poll_preview_metrics, args=(layout.keys,), name="lumi-preview-sensors",
                          daemon=True).start()

@@ -17,6 +17,7 @@ import os
 from typing import List, Optional, Tuple
 
 from PIL import Image, ImageDraw
+from lumi.cache import ByteCache
 
 from lumi.widgets import (
     ACCENT, INK, MUTED, PLATE_ALPHA, PLATE_RGB, DrawContext, Widget, gradient_image,
@@ -312,6 +313,10 @@ class AnalogClockWidget(Widget):
     """An analog clock (hour/minute/second hands) from clock.* metrics."""
     type = "analog"
 
+    @property
+    def keys(self):
+        return ["clock.hour", "clock.minute"] + (["clock.second"] if self._g("show_second", True) else [])
+
     def _hand(self, draw, cx, cy, frac, length, color, width):
         # 0 at top, clockwise. angle = -90 + frac*360 in standard (y-down) terms.
         a = math.radians(-90 + frac * 360)
@@ -363,7 +368,7 @@ class AnalogClockWidget(Widget):
 
 # --------------------------------------------------------------------------- image
 
-_IMAGE_CACHE: dict = {}
+_IMAGE_CACHE = ByteCache(max_entries=32, max_bytes=16 * 1024 * 1024)
 
 
 @register
@@ -375,17 +380,31 @@ class ImageWidget(Widget):
         path = self._g("path")
         if not path or not os.path.isfile(path):
             return None
-        size = self._g("size")
-        key = (path, tuple(size) if size else None)
-        src = _IMAGE_CACHE.get(key)
-        if src is None:
-            try:
-                src = Image.open(path).convert("RGBA")
-                if size:
-                    src = src.resize((int(size[0]), int(size[1])))
-                _IMAGE_CACHE[key] = src
-            except Exception:
+        try:
+            info = os.stat(path)
+            if info.st_size > 16 * 1024 * 1024:
                 return None
+            size = self._g("size")
+            if size:
+                if len(size) != 2:
+                    return None
+                size = (int(size[0]), int(size[1]))
+                if min(size) < 1 or max(size) > 4096 or size[0] * size[1] > 4 * 1024 * 1024:
+                    return None
+            else:
+                size = None
+            key = (str(path), size, info.st_mtime_ns, info.st_size, info.st_ino, info.st_dev)
+            src = _IMAGE_CACHE.get(key)
+            if src is None:
+                with Image.open(path) as opened:
+                    if max(opened.size) > 4096 or opened.width * opened.height > 4 * 1024 * 1024:
+                        return None
+                    src = opened.convert("RGBA")
+                if size:
+                    src = src.resize(size)
+                _IMAGE_CACHE.put(key, src, src.width * src.height * 4)
+        except Exception:
+            return None
         panel = ctx.panel
         img = Image.new("RGBA", (panel, panel), (0, 0, 0, 0))
         ax, ay = self._g("pos", [panel // 2, panel // 2])

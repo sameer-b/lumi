@@ -36,6 +36,7 @@ class FontResolver:
 
     def __init__(self) -> None:
         self._cache: dict = {}
+        self.cache_token = object()
 
     def get(self, size: int):
         size = max(1, int(size))

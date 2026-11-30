@@ -78,7 +78,8 @@ application. Imported faces must not execute arbitrary code.
 - [x] Schedule digital clocks/dates at visible boundaries and catch wall-clock
   jumps and transfers crossing a boundary.
 - [x] Bound conversion/thumbnail caches and retain bounded sensor history.
-- [ ] Cache static layout layers.
+- [x] Cache cropped static text/plate tiles with byte/entry limits and preserve
+  draw order; bound and invalidate the legacy decoded-image cache.
 - [x] Generate periodic frames only when the owner is ready, without a periodic
   frame backlog; retain only the latest pending GUI Face and serialize transfers.
 - [ ] Measure required settle times separately from reply deadlines.

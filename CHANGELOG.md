@@ -2,6 +2,12 @@
 
 ## Unreleased — community fork baseline
 
+- Cropped static text/plate tiles use a bounded per-layout cache, preserving
+  original alpha-compositing order. Preview layouts retain bounded render state.
+- Legacy image widgets use a bounded, file-version-aware decoded cache and
+  reject oversized input/target dimensions before decoding. Analog clocks now
+  declare their clock-channel dependencies for filtered/shared sampling.
+
 - Shared owner/preview snapshots replace normal duplicate GUI sensor polling.
   One background sampler schedules needed providers independently; preview demand
   expires when hidden. Slow backend reads do not block the serial operation queue.
