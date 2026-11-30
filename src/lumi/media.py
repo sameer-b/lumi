@@ -10,6 +10,8 @@ reverse-engineered from the cleaned UsbMonitorR source.
 from __future__ import annotations
 
 import os
+import errno
+import math
 import subprocess
 import time
 from pathlib import Path
@@ -88,22 +90,30 @@ def bulk_write(lcd, data: bytes) -> None:
 def read_text(lcd, timeout: float = 3.0, size: int = 1024,
               flush_input: bool = True) -> str:
     """Read a UTF-8 text ACK from the device, draining for up to `timeout` seconds."""
+    if type(timeout) not in (int, float) or not math.isfinite(timeout) or not 0 <= timeout <= 30:
+        raise ValueError("Reply windows must be finite and between 0 and 30 seconds.")
     if flush_input:
         lcd.serial_flush_input()
-    end = time.time() + timeout
-    raw = b""
-    while time.time() < end:
+    end = time.monotonic() + timeout
+    hard_end = end + 1.0
+    raw = bytearray()
+    while time.monotonic() < end:
         with measure("usb.read_poll"):
             got = lcd.serial_readall() if hasattr(lcd, "serial_readall") else b""
         count("usb.read_polls")
         if got:
             count("usb.reply_bytes", len(got))
-            raw += got
-            # Keep reading a little longer in case more follows
-            end = max(end, time.time() + 0.3)
+            if len(raw) + len(got) > 64 * 1024:
+                raise OSError(errno.EPROTO, "Panel reply exceeded 64 KiB; reconnect before retrying.")
+            raw.extend(got)
+            # Retain the normal window and quiet tail, but noisy firmware cannot
+            # hold the owner forever. Monotonic time survives wall-clock changes.
+            end = min(hard_end, max(end, time.monotonic() + 0.3))
         else:
             with measure("usb.read_sleep"):
                 time.sleep(0.05)
+    if end == hard_end:
+        raise OSError(errno.EPROTO, "Panel replies did not settle within the bounded drain; reconnect before retrying.")
     return raw.decode("utf-8", "replace").rstrip("\x00 ").rstrip() if raw else ""
 
 

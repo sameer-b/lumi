@@ -206,3 +206,13 @@ context and single-thread environment settings. Median CPU/elapsed seconds were
 Output bytes were identical in both modes. This measures a static-label-heavy
 composition workload, not all Faces or physical transfer speed. The full-screen
 plate exceeded the tile budget and remained uncached.
+
+## Finite physical evidence recording
+
+`lumi soak --output NEW.jsonl` records read-only owner samples for eight hours
+(default spacing: 60 seconds). It stops on the first failed/timed-out report,
+never starts the service, and never replaces an existing file. Durations are
+limited to 24 hours; output is private and limited to 64 MiB. This command helps
+collect evidence; running it does not by itself validate visible output or
+kernel wakeups. See [the hardware handoff](HARDWARE_VALIDATION.md) for exact
+limits, comparison rules, lifecycle checks and remaining protocol experiments.
