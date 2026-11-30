@@ -21,6 +21,7 @@ acceptance criteria rather than promised dates.
 - [x] Publish [0.2.0rc1](https://github.com/sameer-b/lumi/releases/tag/v0.2.0rc1)
   as a qualified preview with artifacts, checksums, provenance and explicit
   limitations; [fresh-download verification](releases/0.2.0rc1-evidence.md) passed.
+  The monitoring fix is published in 0.2.0rc2 with [native validation](releases/NATIVE_VALIDATION.md).
 
 Exit criterion: a user on the documented supported setup installs a release
 and uses media and sensors without editing source code.

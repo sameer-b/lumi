@@ -16,7 +16,7 @@ No human approval is required; all implementation PRs used that path.
 | #19–#20 | Visual editor with snapping and bounded undo, validated save-copy/application, opt-in verified community gallery and contribution workflow |
 | #21–#22 | Qualified preview automation, artifact audits/provenance, bounded noisy reply drains, finite read-only soak capture and hardware handoff |
 
-The complete desktop suite has **370 passing tests** plus a separately executed
+The complete desktop suite has **371 passing tests** plus a separately executed
 real installed-environment smoke test. CI installs built wheels and tests shipped
 in source archives outside the checkout, checks desktop dependencies, and runs
 real isolated staged upgrades/rollback. Every implementation PR passed required
@@ -59,10 +59,24 @@ Workaround: retain conservative full-frame protocol behavior and publish only a
 qualified preview until evidence is supplied. Do not close these checkboxes from
 mocks, logs or synthetic benchmarks. The roadmap remains incomplete while these
 checks are open. No stable hardware/native-desktop validation claim is made.
-The live host installation has not been changed, rebooted or suspended during
-this unattended adoption run. Local diagnostics report the existing user daemon
-as active with an unavailable control API; it was left running. Use the normal
-staged installation/service restart during the supervised hardware validation.
+The initial unattended publication run left the live host unchanged. The
+maintainer subsequently authorized live installation/validation: 0.2.0rc1 and
+then the corrected 0.2.0rc2 were staged and activated on CachyOS Wayland. Native
+GUI/desktop-entry launch, editor move/undo and persistent-owner attach/detach
+passed. The user confirmed visible MHz/GHz/Focus Clock changes with continued
+video playback. A startup USB error recovered automatically; this is not an
+uninterrupted-upgrade claim. See [native evidence](releases/NATIVE_VALIDATION.md).
+
+PR #24 fixed monitoring requests queuing behind normal USB transfers. The
+published 0.2.0rc2 uses thread-safe read-only snapshots; its downloaded artifacts
+passed checksums, dependency checks and all 372 source-archive tests including
+real staged installs/rollback. Version 0.2.0rc1 remains the live rollback target.
+The maintainer explicitly authorized original-version removal; the unused legacy
+environment was removed after launcher/process checks, preserving current and
+rollback environments, settings and media. Live monitoring during a pending
+transfer returned ten snapshots within 3.10 ms each. An eight-hour background
+recording started at 17:31 UTC on 2026-11-30; completion/results remain pending.
+No reboot, suspend or unplug test has been performed.
 
 ## Resuming work
 
