@@ -60,3 +60,9 @@ inspect the checkout before editing. The active conversation goal tracks the
 remaining roadmap. No tool in this session can guarantee resuming this coding
 thread when account usage resets. Durable commits, PRs, and this record are the
 recovery path if execution is interrupted by usage limits.
+
+PR #17 completed portable static image/font bundles: attributed/checksummed
+manifests, isolated bounded decoding, staged budget validation, round-trip sharing,
+and missing-asset recovery. All three required CI profiles passed before merge.
+The visual editor now builds on a schema-3 declarative design model for reusable
+groups, palettes, and variables; script execution remains unsupported.

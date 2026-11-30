@@ -24,7 +24,7 @@ from lumi.storage import ConfigError, UnsupportedSchema, atomic_bytes
 from lumi.widgets import DrawContext
 from lumi.widgets.fonts import FontResolver
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 MAX_BYTES = face_assets.MAX_MANIFEST
 MASK_BUDGET = 350
 BUILTIN_DIR = Path(__file__).with_name("face_data")
@@ -107,13 +107,15 @@ def validate(document):
     version = document.get("schema_version")
     if type(version) is int and version > SCHEMA_VERSION:
         raise UnsupportedSchema(f"Face schema {version} requires a newer Lumi.")
-    if type(version) is not int or version not in (1, 2):
-        raise FaceError("Face schema_version must be 1 or 2.")
+    if type(version) is not int or version not in (1, 2, 3):
+        raise FaceError("Face schema_version must be 1, 2, or 3.")
     allowed = {"schema_version", "id", "name", "description", "author", "license", "version", "panel", "defaults", "layout"}
-    if version == 2:
+    if version >= 2:
         allowed.add("assets")
+    if version >= 3:
+        allowed.update({"palette", "variables", "groups"})
     _fields(document, allowed, "face")
-    assets = face_assets.validate_manifest(document.get("assets", {})) if version == 2 else {}
+    assets = face_assets.validate_manifest(document.get("assets", {})) if version >= 2 else {}
     if not isinstance(document.get("id"), str) or not SLUG.fullmatch(document["id"]):
         raise FaceError("Face id must be a short lowercase slug (letters, numbers, hyphens).")
     for field, limit in (("name", 64), ("author", 80), ("license", 80), ("version", 32)):
@@ -126,6 +128,16 @@ def validate(document):
     _fields(layout, {"interval", "widgets"}, "layout")
     _number(layout.get("interval", 2), "Refresh interval", 2, 60, integer=False)
     widgets = layout.get("widgets")
+    if version >= 3:
+        from lumi.face_design import expand
+        widgets = expand(document)
+        for members in document.get("groups", {}).values():
+            sample = deepcopy(document)
+            sample["layout"]["widgets"] = members
+            concrete = {key: value for key, value in sample.items() if key not in {"palette", "variables", "groups"}}
+            concrete["schema_version"] = 2
+            concrete["layout"]["widgets"] = expand(sample)
+            validate(concrete)
     if not isinstance(widgets, list) or not 1 <= len(widgets) <= 32:
         raise FaceError("A face needs 1–32 widgets.")
     for widget in widgets:
@@ -134,7 +146,7 @@ def validate(document):
         kind = widget.get("type")
         if kind == "text":
             allowed = {"type", "text", "data", "format", "placeholder", "pos", "anchor", "size", "color", "plate"}
-            if version == 2:
+            if version >= 2:
                 allowed.add("font")
             _fields(widget, allowed, "text widget")
             if "font" in widget and (not isinstance(widget["font"], str) or assets.get(widget["font"], {}).get("kind") != "font"):
@@ -164,7 +176,7 @@ def validate(document):
                     _number(plate.get(field, default), field, 0, high)
             elif type(plate) is not bool:
                 raise FaceError("Text backing must be a boolean or an object.")
-        elif kind == "image" and version == 2:
+        elif kind == "image" and version >= 2:
             _fields(widget, {"type", "asset", "pos", "size", "anchor"}, "image widget")
             if not isinstance(widget.get("asset"), str) or assets.get(widget["asset"], {}).get("kind") != "image":
                 raise FaceError("Images must reference bundled image assets.")
@@ -196,7 +208,11 @@ def validate(document):
 def compile_layout(definition, options=None, asset_root=None):
     definition = validate(definition)
     options = normalize_options(definition, options)
-    widgets = deepcopy(definition["layout"]["widgets"])
+    if definition["schema_version"] >= 3:
+        from lumi.face_design import expand
+        widgets = expand(definition)
+    else:
+        widgets = deepcopy(definition["layout"]["widgets"])
     assets = definition.get("assets", {})
     paths = {name: face_assets.resolve(asset, asset_root) for name, asset in assets.items()}
     for widget in widgets:
