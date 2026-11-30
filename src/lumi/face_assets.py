@@ -214,7 +214,7 @@ def read_bundle(path, validate):
                 if len(blobs[name]) != asset["bytes"] or hashlib.sha256(blobs[name]).hexdigest() != asset["sha256"]:
                     raise FaceError("Bundle asset checksum mismatch.")
             return definition, blobs
-    except (OSError, ValueError, KeyError, zipfile.BadZipFile, RuntimeError, NotImplementedError, struct.error) as exc:
+    except (OSError, ValueError, KeyError, zipfile.BadZipFile, RuntimeError, NotImplementedError, struct.error, RecursionError) as exc:
         if isinstance(exc, FaceError):
             raise
         raise FaceError(f"Invalid Face bundle: {exc}") from exc

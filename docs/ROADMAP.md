@@ -57,7 +57,8 @@ disconnects recover predictably without competing device owners.
 - [x] Add duplicate, reset, and restore-default actions through GUI and CLI.
 - [x] Add a visual editor with snapping, reusable groups, palettes, literal
   variables, bounded undo/redo, and validated save-copy/application.
-- [ ] Add a community catalog after local sharing is reliable.
+- [x] Add an opt-in curated community catalog with immutable revision downloads,
+  verified imports, bounded offline caching, and repository contributions.
 
 Exit criterion: select, customize, export, and import a face without code edits.
 Show physical transfer progress honestly; instant preview is distinct from panel

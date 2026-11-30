@@ -258,15 +258,15 @@ def sample_metrics(extreme=False):
     return metrics
 
 
-def preview(definition, options=None, size=184):
+def preview(definition, options=None, size=184, asset_root=None):
     _number(size, "Preview size", 32, 480)
     for asset in definition.get("assets", {}).values():
-        face_assets.resolve(asset)
+        face_assets.resolve(asset, asset_root)
     key = hashlib.sha256(json.dumps([definition, options, size], sort_keys=True, allow_nan=False).encode()).digest()
     cached = _PREVIEWS.get(key)
     if cached is not None:
         return cached.copy()
-    layer = compile_layout(definition, options).render(DrawContext(480, datetime(2026, 11, 29, 14, 35), sample_metrics(), _FONTS))
+    layer = compile_layout(definition, options, asset_root).render(DrawContext(480, datetime(2026, 11, 29, 14, 35), sample_metrics(), _FONTS))
     image = Image.alpha_composite(Image.new("RGBA", (480, 480), (15, 15, 22, 255)), layer)
     mask = Image.new("L", (480, 480), 0)
     ImageDraw.Draw(mask).ellipse((2, 2, 477, 477), fill=255)

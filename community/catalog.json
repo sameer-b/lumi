@@ -1,0 +1,25 @@
+{
+  "faces": [
+    {
+      "author": "Lumi community maintainers",
+      "bytes": 12414,
+      "description": "A quiet clock with a reusable heading and your own focus label.",
+      "id": "focus-clock",
+      "license": "GPL-3.0-or-later",
+      "name": "Focus Clock",
+      "path": "community/faces/focus-clock.lumiface",
+      "sha256": "a8f594ee5c9e522bec707a529dc02551f0e4641b58d2b7432166c0f48bd2d177"
+    },
+    {
+      "author": "Lumi community maintainers",
+      "bytes": 12991,
+      "description": "Warm accent telemetry with CPU and memory usage bars.",
+      "id": "warm-telemetry",
+      "license": "GPL-3.0-or-later",
+      "name": "Warm Telemetry",
+      "path": "community/faces/warm-telemetry.lumiface",
+      "sha256": "1647fc67685495ff89f55057be060d7406d46cc86b43114f2f69807caca52564"
+    }
+  ],
+  "schema_version": 1
+}

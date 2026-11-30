@@ -3,3 +3,6 @@ include ui_preview.png docs/sensor-overlays.png docs/face-gallery.png docs/setup
 include CONTRIBUTING.md CHANGELOG.md
 recursive-include docs *.md
 recursive-include tests *.py
+
+recursive-include community *.json *.lumiface *.md
+include tools/build_catalog.py

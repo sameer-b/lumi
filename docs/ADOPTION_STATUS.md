@@ -70,3 +70,7 @@ groups, palettes, and variables; script execution remains unsupported.
 PR #18 completed the validated schema-3 design model and passed required CI.
 The next implementation adds the visual editor, preserving originals and using
 the shared owner queue for explicit application.
+
+PR #19 completed the visual editor and all three required CI profiles passed.
+Current work adds the opt-in curated community gallery and contribution checks;
+release automation and qualified preview artifacts follow.
