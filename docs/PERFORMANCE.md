@@ -36,6 +36,7 @@ duration, while process resource totals include all owner activity.
 | `sensors.clock`, `.psutil`, `.lm_sensors`, `.nvidia`, `.other` | Per-provider polling; custom providers share one bucket |
 | `sensors.subprocess_attempts` | Built-in lm-sensors/NVIDIA process launch attempts, including failed attempts |
 | `media.fingerprint`, `media.upload_cache_hits`, `media.upload_cache_misses` | Upload identity hashing and connection-scoped reuse decisions |
+| `layout.static_cache_hits`, `.static_cache_misses` | Static text/plate raster reuse; oversized rasters remain misses |
 | `overlay.render`, `.diff`, `.budget` | Layout rendering, frame comparison, and Face mask-budget validation using the prepared mask |
 | `overlay.bgra`, `.mask` | Color serialization and transfer mask encoding |
 | `overlay.tick` | Complete renderer tick, including polling and any transfer |
@@ -194,3 +195,14 @@ RSS. The new encoder replaces the fixed four-bytes-per-pixel output scratch
 buffer with two visibility/transition buffers and arrays proportional to run
 count. Highly fragmented/capped inputs need more temporary arrays than compact
 Faces; this result does not establish a general process-memory reduction.
+
+## Static raster reuse
+
+Compared warmed cached/uncached rendering of one 480×480 layout containing a
+full background plate, twenty static labels, and one dynamic temperature label.
+Three alternating runs per mode rendered 120 frames each using the same font
+context and single-thread environment settings. Median CPU/elapsed seconds were
+0.843/0.845 uncached and 0.150/0.151 cached. Cached tiles occupied 232,760 bytes.
+Output bytes were identical in both modes. This measures a static-label-heavy
+composition workload, not all Faces or physical transfer speed. The full-screen
+plate exceeded the tile budget and remained uncached.

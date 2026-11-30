@@ -11,6 +11,7 @@ official ``.turtheme`` binary format.
 from __future__ import annotations
 
 import json
+import hashlib
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -18,7 +19,10 @@ from typing import Dict, List, Optional
 from PIL import Image
 
 from lumi.log import logger
+from lumi.cache import ByteCache
+from lumi.performance import count
 from lumi.widgets import DrawContext, make_widget
+from lumi.widgets.primitives import TextWidget, PlateWidget
 
 STATE_DIR = Path.home() / ".config" / "lumi"
 USER_DIR = STATE_DIR / "overlays"
@@ -31,6 +35,7 @@ class Layout:
     label: str = ""
     interval: float = 1.0
     widgets: list = field(default_factory=list)
+    _static: ByteCache = field(default_factory=lambda: ByteCache(max_entries=64, max_bytes=512 * 1024), repr=False, compare=False)
 
     @classmethod
     def from_spec(cls, spec: dict) -> "Layout":
@@ -54,15 +59,37 @@ class Layout:
             ks.extend(getattr(w, "keys", []) or [])
         return ks
 
-    def render(self, ctx: DrawContext) -> Image.Image:
+    def render(self, ctx: DrawContext, *, cache_static=True) -> Image.Image:
         canvas = Image.new("RGBA", (ctx.panel, ctx.panel), (0, 0, 0, 0))
-        for w in self.widgets:
+        for index, w in enumerate(self.widgets):
+            cache_key = None
+            if cache_static and type(w) in (TextWidget, PlateWidget) and not w.keys and hasattr(ctx.fonts, "cache_token"):
+                try:
+                    spec = hashlib.sha256(json.dumps(w.cfg, sort_keys=True, allow_nan=False).encode()).digest()
+                    cache_key = (index, w.type, ctx.panel, spec, ctx.fonts.cache_token)
+                    cached = self._static.get(cache_key)
+                    if cached is not None:
+                        position, tile = cached
+                        if tile is not None:
+                            canvas.alpha_composite(tile, dest=position)
+                        count("layout.static_cache_hits")
+                        continue
+                    count("layout.static_cache_misses")
+                except (ValueError, TypeError):
+                    cache_key = None
             try:
                 layer = w.render(ctx)
             except Exception as e:
                 logger.warning(f"widget {getattr(w, 'type', w)} render failed: {e}")
                 continue
             if layer is not None:
+                if cache_key is not None:
+                    bounds = layer.getbbox()
+                    size = (bounds[2] - bounds[0]) * (bounds[3] - bounds[1]) * 4 + 256 if bounds else 256
+                    if size <= self._static.max_bytes:
+                        tile = layer.crop(bounds) if bounds else None
+                        position = bounds[:2] if bounds else (0, 0)
+                        self._static.put(cache_key, (position, tile), size)
                 canvas = Image.alpha_composite(canvas, layer)
         return canvas
 

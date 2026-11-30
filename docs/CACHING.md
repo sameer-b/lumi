@@ -46,3 +46,17 @@ Gallery previews have a separate 64-entry/8 MiB memory cache keyed by definition
 options, and preview size. Returned images are independent. Sensor histories
 remain limited to 120 readings per live channel. User-owned saved media is a
 library, not regenerable cache data, and is never automatically pruned.
+
+Each layout caches up to 64 cropped static text/plate tiles, charged against
+512 KiB including a small metadata allowance. Cache identity includes widget
+type/style, panel dimensions, and font context. Dynamic and unknown widget types
+are rendered normally; oversized tiles are not cached. Tiles are composited in
+the original order rather than flattened together, preserving alpha rounding.
+The GUI retains at most four preview layouts with capacity reserved for each
+layout's tile cache. No encoded overlay payload is retained between ticks.
+
+The legacy image-widget decoder has a separate 32-entry/16 MiB pixel cache,
+invalidated by file version and requested size. Sources are limited to 16 MiB,
+4096 pixels per dimension, and four million pixels before conversion; requested
+sizes have the same dimension/pixel limits. Invalid/oversized legacy icons are
+omitted. Use prepared media for larger source material.
