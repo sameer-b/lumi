@@ -17,6 +17,9 @@ Keep the original author and vendored transport attribution intact.
 
 - [ ] Record distribution, Python, desktop, panel, firmware, and release commit.
 - [ ] Install on a clean supported system using the documented steps.
+- [ ] Launch Lumi from GNOME/KDE menus, verify taskbar grouping/icon, complete
+  Setup, and confirm later launches open Faces. Check missing-tool and USB-permission
+  remedies, report copying, and the launcher after upgrade/rollback/uninstall.
 - [ ] Exercise missing ffmpeg/encoder, permission errors, and absent hardware.
 - [ ] Upgrade an existing installation and verify settings/media survive.
 - [ ] Validate upgrade, automatic restoration after failed startup, explicit rollback, and interrupted-activation recovery.

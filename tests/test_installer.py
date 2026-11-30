@@ -113,6 +113,7 @@ def test_fresh_install_only_selects_verified_candidate(install_state):
     assert not paths.previous.exists()
     assert not paths.journal.exists()
     assert runtime.calls == ["preflight", "stage", "verify", "prepare"]
+    assert paths.desktop.read_text() == installer.desktop_entry(paths.launcher)
 
 
 def test_legacy_migration_preserves_absolute_venv_paths_and_settings(install_state):
@@ -127,6 +128,81 @@ def test_legacy_migration_preserves_absolute_venv_paths_and_settings(install_sta
     assert (legacy / "bin/lumi").read_bytes() == original
     assert state.read_bytes() == b"user media"
     assert candidate != legacy
+
+
+@pytest.mark.parametrize("symlink", [False, True])
+def test_unmanaged_desktop_entry_is_never_replaced(install_state, symlink):
+    manager, runtime, paths, source = install_state
+    paths.desktop.parent.mkdir(parents=True)
+    if symlink:
+        other = source / "other.desktop"
+        other.write_text("X-Lumi-Managed=true\n")
+        paths.desktop.symlink_to(other)
+    else:
+        paths.desktop.write_text("Another application\n")
+    with pytest.raises(InstallError, match="unmanaged desktop"):
+        manager.install(source)
+    assert "stage" not in runtime.calls
+    assert paths.desktop.is_symlink() if symlink else paths.desktop.read_text() == "Another application\n"
+
+
+@pytest.mark.parametrize("existing", [False, True])
+def test_failed_activation_restores_desktop_registration(install_state, existing):
+    manager, runtime, paths, source = install_state
+    legacy = legacy_install(paths, runtime)
+    original = "[Desktop Entry]\nName=Previous Lumi\nX-Lumi-Managed=true\n"
+    if existing:
+        atomic_text(paths.desktop, original)
+    runtime.running = True
+    runtime.health_failure = True
+    with pytest.raises(InstallError, match="unhealthy"):
+        manager.install(source)
+    assert paths.current.resolve() == legacy
+    if existing:
+        assert paths.desktop.read_text() == original
+    else:
+        assert not paths.desktop.exists()
+
+
+def test_desktop_entry_write_failure_restores_the_working_install(install_state, monkeypatch):
+    manager, runtime, paths, source = install_state
+    legacy = legacy_install(paths, runtime)
+    write = installer.atomic_text
+
+    def fail_desktop(path, text):
+        if path == paths.desktop:
+            raise OSError("Desktop directory is read-only")
+        write(path, text)
+
+    monkeypatch.setattr(installer, "atomic_text", fail_desktop)
+    with pytest.raises(OSError, match="read-only"):
+        manager.install(source)
+    assert paths.current.resolve() == legacy
+    assert not paths.journal.exists()
+
+
+def test_interrupted_activation_restores_the_desktop_entry(install_state):
+    manager, runtime, paths, source = install_state
+    legacy_install(paths, runtime)
+    previous = "[Desktop Entry]\nName=Previous Lumi\nX-Lumi-Managed=true\n"
+    atomic_text(paths.desktop, previous)
+    snapshot = manager._snapshot(False)
+    atomic_text(paths.journal, json.dumps(snapshot))
+    atomic_text(paths.desktop, installer.desktop_entry(paths.launcher))
+    assert manager.recover()
+    assert paths.desktop.read_text() == previous
+
+
+def test_recovery_refuses_a_changed_desktop_directory(install_state):
+    manager, runtime, paths, source = install_state
+    legacy_install(paths, runtime)
+    snapshot = manager._snapshot(False)
+    atomic_text(paths.journal, json.dumps(snapshot))
+    paths.desktop_entry = source / "another-data-home/applications/lumi.desktop"
+    with pytest.raises(InstallError, match="XDG_DATA_HOME"):
+        manager.recover()
+    assert paths.journal.exists()
+    assert not paths.desktop.exists()
 
 
 @pytest.mark.parametrize("failure", ["preflight", "stage", "verify", "prepare"])

@@ -37,12 +37,18 @@ class Paths:
     launcher: Path
     unit: Path
     rule: Path = Path("/etc/udev/rules.d/99-lumi.rules")
+    desktop_entry: Path = None
 
     @classmethod
-    def in_home(cls, home):
+    def in_home(cls, home, data_home=None):
         home = Path(home)
+        data = Path(data_home) if data_home and Path(data_home).is_absolute() else home / ".local/share"
         return cls(home / ".local/share/lumi", home / ".local/bin/lumi",
-                   home / ".config/systemd/user/lumi.service")
+                   home / ".config/systemd/user/lumi.service", desktop_entry=data / "applications/lumi.desktop")
+
+    @property
+    def desktop(self):
+        return self.desktop_entry or self.launcher.parent.parent / "share/applications/lumi.desktop"
 
     @property
     def current(self):
@@ -95,6 +101,29 @@ def atomic_link(path, target):
         finally:
             temporary.unlink(missing_ok=True)
     _sync_directory(path.parent)
+
+
+def desktop_entry(launcher):
+    """Escape both Desktop Entry string values and Exec argument quoting.
+
+    https://specifications.freedesktop.org/desktop-entry/latest-single/
+    """
+    command = str(launcher)
+    if not Path(command).is_absolute() or "=" in command or any(ord(char) < 32 for char in command):
+        raise InstallError("The desktop launcher needs an absolute path without control characters or '='.")
+    command = command.replace("%", "%%")
+    quoted = '"' + ''.join('\\' + char if char in '\\"`$' else char for char in command) + '"'
+    quoted = quoted.replace('\\', '\\\\')
+    # GLib looks up Exec's program before expanding %% in its name. Using env
+    # as the executable also handles percent signs in a user's home directory.
+    environment = shutil.which("env", path="/usr/bin:/bin")
+    if environment is None:
+        raise InstallError("The desktop launcher requires env (from coreutils).")
+    return ("[Desktop Entry]\nType=Application\nVersion=1.0\nName=Lumi\n"
+            "Comment=Customize your LCD panel with Faces, media, and sensors\n"
+            f"Exec={environment} -- {quoted} gui\nIcon=video-display\nTerminal=false\n"
+            "Categories=Utility;HardwareSettings;\nKeywords=LCD;cooler;display;sensors;\n"
+            "X-Lumi-Managed=true\n")
 
 
 @contextmanager
@@ -244,7 +273,7 @@ class Runtime:
 
 class Installation:
     def __init__(self, paths=None, runtime=None):
-        self.paths = paths or Paths.in_home(Path.home())
+        self.paths = paths or Paths.in_home(Path.home(), os.environ.get("XDG_DATA_HOME"))
         self.runtime = runtime or Runtime(self.paths)
 
     def _managed(self, environment):
@@ -262,6 +291,8 @@ class Installation:
         return None
 
     def active(self):
+        desktop_entry(self.paths.launcher)  # Validate before preparation/activation.
+        self._desktop_snapshot()
         current = self._pointer(self.paths.current)
         if current is None and (self.paths.root / "venv/bin/lumi").is_file():
             current = self.paths.root / "venv"
@@ -269,6 +300,15 @@ class Installation:
             if not self.paths.launcher.is_symlink() or not self._managed(self.paths.launcher.resolve().parent.parent):
                 raise InstallError(f"Refusing to replace a launcher outside this Lumi installation: {self.paths.launcher}")
         return current
+
+    def _desktop_snapshot(self):
+        path = self.paths.desktop
+        if path.is_symlink() or (path.exists() and (not path.is_file() or path.stat().st_size > 65536)):
+            raise InstallError(f"Refusing to replace an unmanaged desktop entry: {path}")
+        text = path.read_text() if path.exists() else None
+        if text is not None and "X-Lumi-Managed=true" not in text.splitlines():
+            raise InstallError(f"Refusing to replace an unmanaged desktop entry: {path}")
+        return {"path": str(path), "text": text}
 
     def _snapshot(self, configure_daemon):
         running = self.runtime.service_running()
@@ -282,6 +322,7 @@ class Installation:
                 "previous": str(previous) if previous else None,
                 "launcher": os.readlink(self.paths.launcher) if self.paths.launcher.is_symlink() else None,
                 "running": running, "start_requested": bool(configure_daemon),
+                "desktop": self._desktop_snapshot(),
                 "setup": self.runtime.snapshot_setup() if configure_daemon else None}
 
     def _restore(self, snapshot):
@@ -300,6 +341,13 @@ class Installation:
         atomic_link(self.paths.current, snapshot["current"])
         atomic_link(self.paths.previous, snapshot["previous"])
         atomic_link(self.paths.launcher, snapshot["launcher"])
+        if snapshot.get("desktop") is not None:
+            if snapshot["desktop"]["text"] is None:
+                self.paths.desktop.unlink(missing_ok=True)
+                if self.paths.desktop.parent.exists():
+                    _sync_directory(self.paths.desktop.parent)
+            else:
+                atomic_text(self.paths.desktop, snapshot["desktop"]["text"])
         if snapshot["running"]:
             if snapshot["current"] is None:
                 raise InstallError("Recovery has no previous environment to restart.")
@@ -324,6 +372,12 @@ class Installation:
             if snapshot.get(name) is not None and (not isinstance(snapshot[name], str) or not self._managed(snapshot[name])):
                 raise InstallError("Activation journal contains an unmanaged environment.")
         setup = snapshot.get("setup")
+        desktop = snapshot.get("desktop")
+        if desktop is not None and (not isinstance(desktop, dict) or set(desktop) != {"path", "text"}
+                or desktop["path"] != str(self.paths.desktop)
+                or (desktop["text"] is not None and (not isinstance(desktop["text"], str)
+                    or len(desktop["text"]) > 65536 or "X-Lumi-Managed=true" not in desktop["text"].splitlines()))):
+            raise InstallError("Invalid desktop entry in activation journal; use the same XDG_DATA_HOME as the interrupted install.")
         if setup is not None and (not isinstance(setup, dict)
                 or set(setup) != {"enabled", "link", "text"} or type(setup["enabled"]) is not bool
                 or any(setup[name] is not None and not isinstance(setup[name], str) for name in ("link", "text"))):
@@ -351,6 +405,7 @@ class Installation:
                 self.runtime.configure_unit(unit_template)
             atomic_link(self.paths.current, target)
             atomic_link(self.paths.launcher, self.paths.current / "bin/lumi")
+            atomic_text(self.paths.desktop, desktop_entry(self.paths.launcher))
             if snapshot["running"] or configure_daemon:
                 self.runtime.start()
                 self.runtime.wait_healthy(target, metadata)
@@ -422,7 +477,8 @@ def main(argv=None):
             if not args.no_daemon and sys.stdin.isatty():
                 configure = input("Enable the user daemon for boot/shutdown integration? [y/N] ").strip().lower() == "y"
             target = installation.install(Path(__file__).resolve().parents[2], configure)
-            print(f"Installed Lumi at {target}. Run lumi gui; use lumi rollback to restore the previous version.")
+            print(f"Installed Lumi at {target}. Open Lumi from the app menu or run lumi gui. "
+                  "Use lumi rollback to restore the previous version.")
         return 0
     except (InstallError, OSError, ValueError, subprocess.SubprocessError) as exc:
         print(f"Lumi installation: {exc}", file=sys.stderr)

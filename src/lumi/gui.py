@@ -150,7 +150,11 @@ class DeviceWorker(QObject):
 
     @Slot()
     def connect_dev(self):
-        self._run("connect")
+        # Initial connection should leave setup and sample previews usable.
+        try:
+            self._request("connect")
+        except Exception as exc:
+            self.log.emit(f"Service: {exc}")
         if self._status_timer is None:
             self._status_timer = QTimer(self)
             self._status_timer.setSingleShot(True)
@@ -431,8 +435,9 @@ class PreviewFileDialog(QFileDialog):
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        from lumi import overlay
+        from lumi import overlay, gui_settings
         overlay.load_config()  # Reject newer schemas before creating a worker thread.
+        self._setup_seen = gui_settings.setup_seen()
         self.setWindowTitle("Lumi — LCD Panel")
         self.resize(560, 560)
 
@@ -585,7 +590,7 @@ class MainWindow(QMainWindow):
         logc.addWidget(self.logw)
         page.addWidget(self._card(logc))
 
-        # ---- Tabs: Media + Overlay ---------------------------------------
+        # ---- Tabs --------------------------------------------------------
         self.tabs = QTabWidget()
         self.face_page = self._build_faces_page()
         self.media_page = root
@@ -593,6 +598,13 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self.face_page, "Faces")
         self.tabs.addTab(self.media_page, "Media")
         self.tabs.addTab(self.overlay_page, "Overlay")
+        from lumi.setup_ui import SetupPage
+        self.setup_page = SetupPage()
+        self.setup_page.open_faces.connect(lambda: self.tabs.setCurrentWidget(self.face_page))
+        self.setup_page.reconnect.connect(lambda: self._call("connect_dev"))
+        self.tabs.addTab(self.setup_page, "Setup")
+        if not self._setup_seen:
+            self.tabs.setCurrentWidget(self.setup_page)
         self.tabs.currentChanged.connect(self._on_tab_changed)
         self.setCentralWidget(self.tabs)
 
@@ -1105,6 +1117,13 @@ class MainWindow(QMainWindow):
         self._refresh_ov_preview()
 
     def _on_tab_changed(self, *_):
+        if self.tabs.currentWidget() is self.face_page and not self._setup_seen:
+            from lumi import gui_settings
+            try:
+                gui_settings.finish_setup()
+                self._setup_seen = True
+            except (OSError, ValueError) as exc:
+                self.setup_page.summary.setText(f"Desktop preferences could not be saved: {exc}")
         self._on_overlay_applied()
         visible = self.tabs.currentWidget() is self.media_page
         self.preview.set_animation_enabled(visible)
@@ -1119,6 +1138,8 @@ class MainWindow(QMainWindow):
     # --- UI helpers --------------------------------------------------------
 
     def _log(self, msg: str):
+        if msg.startswith("Service"):
+            self.setup_page.service_status.setText(msg)
         self.logw.addItem(msg); self.logw.scrollToBottom()
 
     def _set_busy(self, on: bool):
@@ -1152,6 +1173,7 @@ class MainWindow(QMainWindow):
 
     def _on_connected(self, info: str):
         self.status_label.setText(info)
+        self.setup_page.service_status.setText(info)
         self._on_overlay_applied()
 
     def _on_media(self, files: list):
@@ -1291,6 +1313,7 @@ class MainWindow(QMainWindow):
             event.accept()
             return
         self._closing = True
+        self.setup_page.shutdown()
         self.worker.cancel_pending_faces()
         self._ov_preview_timer.stop()
         self.preview.set_overlay_enabled(False)
@@ -1325,8 +1348,12 @@ def main():
     import sys
     import signal
     app = QApplication(sys.argv)
+    app.setApplicationName("Lumi")
+    app.setDesktopFileName("lumi")
     if LOGO_PATH.exists():
         app.setWindowIcon(QIcon(str(LOGO_PATH)))
+    else:
+        app.setWindowIcon(QIcon.fromTheme("video-display"))
     from lumi.theme import apply_theme
     apply_theme(app)
     from lumi.storage import ConfigError

@@ -14,6 +14,9 @@ VENV="$INSTALL_ROOT/current"
 [[ -x "$VENV/bin/lumi" ]] || VENV="$INSTALL_ROOT/venv"
 BIN="$HOME/.local/bin/lumi"
 UNIT="$HOME/.config/systemd/user/lumi.service"
+DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
+[[ "$DATA_HOME" = /* ]] || DATA_HOME="$HOME/.local/share"
+DESKTOP_ENTRY="$DATA_HOME/applications/lumi.desktop"
 PURGE=0
 [[ "${1:-}" == "--purge" ]] && PURGE=1
 
@@ -44,6 +47,9 @@ rm -f "$UNIT"
 systemctl --user daemon-reload
 
 echo "==> Removing Lumi launchers and installed environments..."
+if [[ -f "$DESKTOP_ENTRY" && ! -L "$DESKTOP_ENTRY" ]] && grep -qx 'X-Lumi-Managed=true' "$DESKTOP_ENTRY"; then
+  rm -f "$DESKTOP_ENTRY"
+fi
 if [[ -L "$BIN" ]]; then
   case "$(readlink -m "$BIN")" in
     "$INSTALL_ROOT/"*) rm -f "$BIN" ;;

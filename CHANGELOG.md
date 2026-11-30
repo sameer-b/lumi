@@ -2,6 +2,13 @@
 
 ## Unreleased — community fork baseline
 
+- Linux app-menu launcher with literal-path escaping, XDG data-directory support,
+  activation recovery, rollback compatibility, and managed-entry uninstall cleanup.
+- First-launch Setup page with background diagnostics, actionable remedies,
+  refresh/copy-report controls, and persistent desktop preferences. Later launches
+  return to Faces; Setup remains available. Initial connection no longer blocks
+  the window with a progress dialog.
+
 - Local Faces gallery with three built-in layouts, immediate sample previews,
   accent/MHz/GHz customization, and JSON import/export through GUI and CLI.
 - Bounded declarative face validation, sensor-role fallbacks, active-definition

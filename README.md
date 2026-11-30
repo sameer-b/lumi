@@ -71,10 +71,11 @@ Clone or download this folder **anywhere**, then:
 
 The install is self-contained under your home directory (environments under
 `~/.local/share/lumi/versions/`, with `lumi` placed on `~/.local/bin`), so you
-can **move or delete this folder afterwards**. You'll get two sudo prompts:
+can **move or delete this folder afterwards**. Open **Lumi** from your Linux
+application menu or run `lumi gui`. The installer may request sudo for:
 
 1. A udev rule so the panel is accessible without root.
-2. `loginctl enable-linger` so the daemon can start at boot.
+2. `loginctl enable-linger` if you enable the daemon's boot/shutdown integration.
 
 Then `lumi` works in any shell (fish / bash / zsh) with no activation.
 
@@ -131,6 +132,10 @@ lumi --help               # everything else
 
 `lumi gui` opens the main window:
 
+- **First launch** — Setup checks dependencies, service health, and USB
+  permissions in the background. Follow any repair steps, then choose **Open
+  Faces**. Later launches open Faces; the **Setup** tab stays available for
+  troubleshooting and copying a diagnostic report. See [setup help](docs/SETUP.md).
 - **Faces tab** — click a face to apply it, customize its accent and CPU frequency
   unit, or import/export JSON. Previews use sample readings. Physical transfers
   still take roughly ten seconds; the latest pending selection replaces earlier ones.
