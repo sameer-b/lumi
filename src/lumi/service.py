@@ -114,6 +114,11 @@ class _Handler(socketserver.StreamRequestHandler):
             if operation == "metrics":
                 self.wfile.write(_encode({"ok": True, "result": wire_snapshot(self.server.sensor_hub, params)}))
                 return
+            if operation == "performance":
+                if params:
+                    raise ValueError("Performance snapshots do not accept parameters.")
+                self.wfile.write(_encode({"ok": True, "result": self.server.performance()}))
+                return
             if operation == "shutdown":
                 self.wfile.write(_encode({"ok": True, "result": {"stopping": True}}))
                 self.wfile.flush()
@@ -227,6 +232,9 @@ class ControlServer:
             self.path.unlink(missing_ok=True)
             server = _SocketServer(self.path, self.requests, self.stopping, self.request_stop)
             server.sensor_hub = getattr(self.session, "sensor_hub", None)
+            # Recorder snapshots are thread-safe and contain no device I/O.
+            # Keep monitoring available while the owner is writing to USB.
+            server.performance = lambda: self.session.performance()
             self.path.chmod(0o600)
             thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": .1},
                                       name="lumi-control", daemon=True)

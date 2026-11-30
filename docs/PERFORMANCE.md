@@ -17,8 +17,9 @@ lumi perf --json > after.json
 ```
 
 `perf` connects directly to an already running owner. It does not start, wake,
-or reset a panel or change settings. Reports use the existing owner queue and
-can wait behind an accepted upload/transfer. An older owner without this API
+or reset a panel or change settings. Since 0.2.0rc2 reports use a thread-safe read-only handler and remain available
+during uploads/transfers; they never enter the device queue. Earlier previews
+queue reports and may exhaust short client timeouts during normal transfers. An older owner without this API
 must be upgraded/restarted through the normal installation workflow.
 
 The JSON schema version is 1. Durations are milliseconds and each stage has
