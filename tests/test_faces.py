@@ -170,7 +170,7 @@ def test_failed_save_restores_previous_face_without_restarting_media(face_env):
     assert session.renderer is old_renderer
     assert session.face_id == "builtin:minimal-clock"
     assert overlay.load_config()["face"]["id"] == "builtin:minimal-clock"
-    frames = [call.args[0].tobytes() for call in session.dev.push_overlay_frame.call_args_list]
+    frames = [call.args[0].bgra for call in session.dev.push_overlay_frame.call_args_list]
     assert len(frames) == 3 and frames[0] == frames[2] and frames[0] != frames[1]
     play.assert_not_called()
 

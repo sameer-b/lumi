@@ -132,11 +132,10 @@ def benchmark(face_id="builtin:telemetry", frames=120, changing=True):
             return self.values.get(key)
 
     class Sink:
-        def push_overlay_frame(self, image):
-            bgra, mask = overlay.encode_frame(image, 480, 480)
-            count("overlay.color_bytes", len(bgra))
-            count("overlay.mask_bytes", len(mask))
-            count("overlay.mask_runs", len(mask) // 5)
+        def push_overlay_frame(self, frame):
+            count("overlay.color_bytes", len(frame.bgra))
+            count("overlay.mask_bytes", len(frame.mask))
+            count("overlay.mask_runs", len(frame.mask) // 5)
 
     recorder = Recorder()
     with recording(recorder):

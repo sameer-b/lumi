@@ -22,6 +22,7 @@ from __future__ import annotations
 import threading
 import time
 from datetime import datetime
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
@@ -315,15 +316,34 @@ def encode_mask(bgra: bytes, w: int, h: int, cap: int = 65000) -> bytes:
 
 # --- renderer --------------------------------------------------------------
 
+@dataclass(frozen=True)
+class EncodedOverlay:
+    """Immutable color/mask pair prepared from one frame for a single send."""
+    width: int
+    height: int
+    bgra: bytes
+    mask: bytes
+
+    def __post_init__(self):
+        if type(self.width) is not int or type(self.height) is not int or self.width < 1 or self.height < 1:
+            raise ValueError("Encoded overlay dimensions must be positive integers.")
+        if not isinstance(self.bgra, bytes) or len(self.bgra) != self.width * self.height * 4:
+            raise ValueError("Encoded overlay colors must match its dimensions.")
+        if not isinstance(self.mask, bytes) or not self.mask or len(self.mask) % 5:
+            raise ValueError("Encoded overlay needs complete, nonempty mask records.")
+
+
 def encode_frame(image, width, height):
     """Encode the same color/mask payloads for physical sends and benchmarks."""
     from lumi.lcd.serialize import image_to_BGRA
+    if image.size != (width, height):
+        raise ValueError("Overlay image dimensions must match the panel.")
     with measure("overlay.bgra"):
         bgra, _ = image_to_BGRA(image)
     with measure("overlay.mask"):
         mask = encode_mask(bgra, width, height)
     # Keep a corner pixel behind the round bezel for the empty-mask firmware path.
-    return bgra, mask or b"\x00\x00\x00\x00\x01"
+    return EncodedOverlay(width, height, bgra, mask or b"\x00\x00\x00\x00\x01")
 
 class OverlayRenderer:
     """Renders one overlay frame and pushes the changed region to the device.
@@ -377,22 +397,23 @@ class OverlayRenderer:
         if not (changed or due):
             count("overlay.unchanged_skips")
             return False
-        if self._face_budget and changed:
-            from lumi.faces import MASK_BUDGET
-            with measure("overlay.budget"):
-                over_budget = len(encode_mask(new.tobytes(), self.panel, self.panel)) // 5 > MASK_BUDGET
-            if over_budget:
-                count("overlay.budget_skips")
-                if not self._budget_warned:
-                    logger.warning("Face frame exceeds the panel mask budget; keeping the previous frame.")
-                    self._budget_warned = True
-                return False
-            self._budget_warned = False
-        # Safety re-establishment every 60 ticks, in case the overlay layer was
-        # cleared externally (media change, glitch).
-        self._prev = new
         try:
-            dev.push_overlay_frame(Image.fromarray(new, mode="RGBA"))
+            frame = encode_frame(Image.fromarray(new, mode="RGBA"), self.panel, self.panel)
+            if self._face_budget and changed:
+                from lumi.faces import MASK_BUDGET
+                with measure("overlay.budget"):
+                    over_budget = len(frame.mask) // 5 > MASK_BUDGET
+                if over_budget:
+                    count("overlay.budget_skips")
+                    if not self._budget_warned:
+                        logger.warning("Face frame exceeds the panel mask budget; keeping the previous frame.")
+                        self._budget_warned = True
+                    return False
+                self._budget_warned = False
+            # Safety re-establishment every 60 ticks, in case the overlay layer
+            # was cleared externally (media change, glitch).
+            self._prev = new
+            dev.push_overlay_frame(frame)
             count("overlay.frames_sent")
             if self._log_frames:
                 logger.info("overlay frame sent (cmd 202 + 208; visual display is not acknowledged)")

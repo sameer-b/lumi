@@ -179,15 +179,20 @@ class Device:
             video show through elsewhere.
 
         The overlay persists over a playing video; re-send when it changes.
-        ``image`` is a full 480x480 PIL RGBA layer (transparent outside widgets).
+        ``image`` is a full-panel PIL layer (transparent outside widgets) or an
+        immutable EncodedOverlay prepared by the renderer.
         """
         from lumi import media, overlay
-        if isinstance(image, (str, Path)):
-            from PIL import Image as _I
-            image = _I.open(image)
-        if image.mode != "RGBA":
-            image = image.convert("RGBA")
-        bgra, mask = overlay.encode_frame(image, self.width, self.height)
+        if isinstance(image, overlay.EncodedOverlay):
+            frame = image
+        else:
+            if isinstance(image, (str, Path)):
+                from PIL import Image as _I
+                image = _I.open(image)
+            frame = overlay.encode_frame(image, self.width, self.height)
+        if (frame.width, frame.height) != (self.width, self.height):
+            raise ValueError("Encoded overlay dimensions must match the panel.")
+        bgra, mask = frame.bgra, frame.mask
         # These settle times match the successful physical-panel diagnostic.
         # Short gaps can yield seq_png_init_sucess but leave the overlay hidden.
         # Drain queued replies without discarding them between protocol stages.

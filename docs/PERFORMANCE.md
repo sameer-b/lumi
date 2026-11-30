@@ -35,10 +35,10 @@ duration, while process resource totals include all owner activity.
 | `sensors.poll` | Overall renderer poll, including initial priming |
 | `sensors.clock`, `.psutil`, `.lm_sensors`, `.nvidia`, `.other` | Per-provider polling; custom providers share one bucket |
 | `sensors.subprocess_attempts` | Built-in lm-sensors/NVIDIA process launch attempts, including failed attempts |
-| `overlay.render`, `.diff`, `.budget` | Layout rendering, frame comparison, and Face mask-budget validation |
+| `overlay.render`, `.diff`, `.budget` | Layout rendering, frame comparison, and Face mask-budget validation using the prepared mask |
 | `overlay.bgra`, `.mask` | Color serialization and transfer mask encoding |
 | `overlay.tick` | Complete renderer tick, including polling and any transfer |
-| `overlay.transfer` | Complete physical overlay method, including encoding and reply handling |
+| `overlay.transfer` | Device send method and reply handling; raw-image calls also encode, while renderer calls supply an already prepared frame |
 | `usb.overlay.*_write` | Overlay bulk writing plus output flush |
 | `usb.overlay.*_wait` | Four observed reply-drain windows; configured windows remain 2.0/2.0/0.3/3.0 seconds |
 | `usb.read_poll`, `.read_sleep`, `.read_text` | Low-level reply polling, deliberate drain sleeps, and the whole drain call |
@@ -48,7 +48,7 @@ duration, while process resource totals include all owner activity.
 | `overlay.color_bytes`, `.mask_bytes`, `.mask_runs` | Completed overlay bulk payloads; mask terminator/padding excluded |
 | `overlay.frames_sent`, `.send_failures`, `.unchanged_skips`, `.budget_skips` | Completed sends, send failures, unchanged frames, rejected live mask budgets |
 
-Stages nest: `overlay.tick` includes `overlay.transfer`, which includes write
+Stages nest: `overlay.tick` includes frame encoding and `overlay.transfer`, which includes write
 and reply stages. Do not add all stage totals together. A failed partial write
 can have transmitted bytes that are not counted as completed helper writes.
 The report does not cover every vendored driver's write or child-process CPU.
@@ -105,9 +105,49 @@ Pillow 13.0.0, NumPy 2.5.5, and the development machine's installed fonts:
 | Frames sent to the memory sink / unchanged skips | 120 / 0 | 3 / 117 |
 
 This is a single-machine observation with instrumentation enabled, not a
-cross-device benchmark. The report exposes duplicate mask work in budget
-validation and transfer encoding as a useful next optimization. Static ticks
+cross-device benchmark. That revision performed duplicate mask work in budget
+validation and transfer encoding; the comparison below measures its removal. Static ticks
 still render before comparing; caching and change-boundary scheduling need
 separate evaluation. No physical USB or live-owner resource baseline was
 collected here. Existing overlay reply budgets total 7.3 seconds per transfer;
 shorter waits still require visual hardware testing and soak evidence.
+
+## Reusing the prepared mask
+
+The renderer now prepares an immutable `EncodedOverlay` containing a matching
+BGRA/mask pair. Face budget validation reads that mask's record count, and the
+device sends those same bytes. Direct `Device.push_overlay_frame` callers can
+still supply a PIL image or path. Dimensions and payload lengths are validated
+before commands are issued. Each encoded payload is released after its tick;
+the renderer retains its existing RGBA comparison baseline, without adding a
+persistent encoded-frame cache.
+
+For renderer sends, encoding now happens before `overlay.transfer`; compare
+`overlay.tick` for total processing/transfer cost across this change. The
+`overlay.budget` stage now measures the prepared-mask length check rather than
+a second mask encoding. Physical command order, packet bytes, reply windows,
+unchanged-frame skips, periodic refreshes, and failure/reconnect policy remain
+the same.
+
+Compared the merged instrumentation baseline (`9b28ac6`) with this change using
+three fresh Python processes per mode/revision, 120 Telemetry ticks each. Every
+benchmark subprocess used `OPENBLAS_NUM_THREADS=1`, `OMP_NUM_THREADS=1`, and
+`MKL_NUM_THREADS=1` to reduce short-run CPU noise from library thread activity.
+Other environment/dependency versions match the initial baseline above. Values
+below are medians of the three runs:
+
+| Measurement | Changing before | Changing after | Static before | Static after |
+| --- | ---: | ---: | ---: | ---: |
+| Elapsed seconds | 2.152 | 1.162 | 0.185 | 0.178 |
+| CPU seconds | 2.146 | 1.159 | 0.185 | 0.177 |
+| Mean complete tick, ms | 17.925 | 9.683 | 1.542 | 1.480 |
+| Mean budget validation, ms | 7.795 | <0.001 | 8.333 | <0.001 |
+| RSS / peak RSS, MiB | 45.16 / 46.33 | 45.86 / 45.86 | 44.17 / 45.50 | 44.23 / 46.41 |
+| Frames sent to memory sink | 120 | 120 | 3 | 3 |
+
+Changing-mode processing used about 46% less CPU and elapsed time in this
+comparison. Static mode had a smaller improvement because most ticks already
+skip encoding/sending. Memory differences varied across modes and do not
+establish a memory saving. These synthetic results do not imply a corresponding
+physical refresh-rate gain; the panel's conservative reply windows still
+dominate transfer time.

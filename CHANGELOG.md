@@ -2,6 +2,11 @@
 
 ## Unreleased — community fork baseline
 
+- Prepare each overlay's immutable color/mask pair once and reuse its mask for
+  Face budget validation and transfer. Synthetic changing-Face processing used
+  about 46% less CPU/time in a controlled comparison; physical reply windows and
+  wire payloads are unchanged. Encoded payloads are released after each tick.
+
 - Bounded performance counters/timings for owner operations, overlay rendering
   and encoding, sensor providers/subprocesses, USB helper writes, and reply drains.
 - Read-only `lumi perf` reports service CPU/RSS/context switches and stage timings;
