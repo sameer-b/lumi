@@ -3,15 +3,17 @@ from __future__ import annotations
 
 import time
 from copy import deepcopy
+from collections import OrderedDict
 from pathlib import Path
 
 from lumi import Device, DeviceError, media, overlay, state
-from lumi.performance import Recorder
+from lumi.performance import Recorder, count, measure
 
 
 class PanelSession:
     def __init__(self, device_options=None, idle_image=None, idle_rotate=0):
         self.telemetry = Recorder()
+        self._uploads = OrderedDict()
         self.device_options = device_options or {}
         self.idle_image, self.idle_rotate = idle_image, idle_rotate
         self.dev = None
@@ -45,6 +47,7 @@ class PanelSession:
     def connect(self):
         if self.dev is not None or self.connection_state == "powered_off":
             return self.status()
+        self._uploads.clear()
         if time.monotonic() < self.next_connect:
             raise DeviceError(self.last_error or "Panel reconnect is pending; try again shortly.")
         self.connection_state = "connecting"
@@ -71,6 +74,7 @@ class PanelSession:
             raise
 
     def lost(self, error):
+        self._uploads.clear()
         if self.dev is not None:
             self.dev.close()
         self.dev = self.renderer = None
@@ -191,7 +195,36 @@ class PanelSession:
             raise ValueError("Media file does not exist.")
         if type(rotate) is not int or rotate not in (0, 90, 180, 270):
             raise ValueError("Rotation must be 0, 90, 180, or 270.")
+        if name is not None:
+            destination_name = self._path(name, mode)
+            try:
+                encoded_name = destination_name.encode("ascii")
+            except UnicodeError as exc:
+                raise ValueError("Panel file names must use ASCII characters.") from exc
+            if len(encoded_name) > 236:
+                raise ValueError("Panel upload paths must fit 236 ASCII bytes.")
         dev = self._ensure()
+        from lumi.conversion_cache import digest
+        self.emit("progress", "Checking media…", -1.)
+        with measure("media.fingerprint"):
+            key = (digest(path), mode, rotate, name)
+        cached = self._uploads.get(key)
+        if cached:
+            if play:
+                try:
+                    self.play(cached, mode)
+                except DeviceError:
+                    self._uploads.pop(key, None)
+                else:
+                    self._uploads.move_to_end(key)
+                    count("media.upload_cache_hits")
+                    self.emit("progress", "Reusing stored media", 1.)
+                    return {"destination": cached, "reused": True, "status": self.status()}
+            else:
+                self._uploads.move_to_end(key)
+                count("media.upload_cache_hits")
+                return {"destination": cached, "reused": True, "status": self.status()}
+        count("media.upload_cache_misses")
         progress = lambda stage, fraction: self.emit("progress", stage, fraction)
         if mode == "image":
             destination = media.upload_image(dev, path, dest_name=name, play=play,
@@ -201,13 +234,19 @@ class PanelSession:
                                            transcode=False, progress=progress)
         if not destination:
             raise DeviceError("Panel did not confirm the upload.")
+        for old_key, old_path in list(self._uploads.items()):
+            if old_path == destination:
+                self._uploads.pop(old_key)
         if play:
             state.save_last(mode, source_path or path, device_name=destination, rotate=rotate)
             self.playing = destination
             self._restore_overlay()
         else:
             self.playing = None  # Both upload paths stop the previous decoder.
-        return {"destination": destination, "status": self.status()}
+        self._uploads[key] = destination
+        while len(self._uploads) > 128:
+            self._uploads.popitem(last=False)
+        return {"destination": destination, "reused": False, "status": self.status()}
 
     def delete(self, names=None, mode="video", all_files=False, resume=False):
         if not isinstance(names, list) or len(names) > 256 or not all(isinstance(n, str) for n in names):
@@ -224,6 +263,9 @@ class PanelSession:
             # This firmware provides no delete ACK; retain the existing
             # send-then-refresh behavior rather than inventing confirmation.
             media.delete_file(dev.lcd, path)
+            for key, cached in list(self._uploads.items()):
+                if cached == path:
+                    self._uploads.pop(key)
             state.forget_upload(path)
             deleted.append(path)
             self.emit("progress", f"Deleting {index + 1}/{len(targets)}…", (index + 1) / len(targets))
@@ -313,6 +355,7 @@ class PanelSession:
         return self.status()
 
     def close(self, power_off=True):
+        self._uploads.clear()
         self.renderer = None
         self.face_id = None
         self.next_frame = float("inf")

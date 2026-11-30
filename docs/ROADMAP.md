@@ -48,7 +48,8 @@ disconnects recover predictably without competing device owners.
 - [x] Ship a local gallery of useful faces and immediate local previews.
 - [x] Replace obsolete pending GUI face selections without overlapping transfers.
 - [x] Bound and cache generated gallery thumbnails/sample previews by content.
-- [ ] Cache media conversions/uploads with bounded disk use.
+- [x] Cache media conversions by content/recipe with bounded disk use and active
+  consumer leases; reuse known uploads only within the current owner connection.
 - [x] Prepare replacements before sending; attempt previous-overlay restoration on
   non-transport failure and retain active definitions across restart.
 - [x] Add GUI/CLI JSON import/export.
@@ -74,7 +75,8 @@ application. Imported faces must not execute arbitrary code.
 - [x] Filter overlay polling to providers needed by the active layout.
 - [x] Pause hidden GUI previews and defer media decoding/listing and sensor discovery.
 - [ ] Schedule clocks at their visible change boundaries.
-- [ ] Cache static layers and bound media/thumbnail caches and sensor history.
+- [x] Bound conversion/thumbnail caches and retain bounded sensor history.
+- [ ] Cache static layout layers.
 - [ ] Keep only the latest pending frame; never overlap protocol transfers.
 - [ ] Measure required settle times separately from reply deadlines.
 - [ ] Experiment with parsed replies, write batching, and firmware-supported deltas.

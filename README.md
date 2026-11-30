@@ -329,6 +329,11 @@ The device runs Linux and stores media in its onboard flash:
 
 ## Troubleshooting
 
+Repeated video/positioning operations reuse verified conversions; identical
+uploads can reuse media known to the current owner connection. `lumi cache`
+shows bounded conversion-cache use and `lumi cache clear` removes regenerable
+outputs without deleting saved media. See [caching](docs/CACHING.md).
+
 Settings saves are atomic and keep a validated backup. Corrupt files are left
 intact on read, with recovery from `.bak` when possible. Newer configuration
 schemas are refused rather than overwritten. See [settings recovery and

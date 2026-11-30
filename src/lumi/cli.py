@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import subprocess
 import sys
+from contextlib import nullcontext
 
 from lumi import DeviceError
 from lumi.log import logger
@@ -41,16 +42,18 @@ def _upload(args, mode, transcode=True):
     from pathlib import Path
     path = Path(args.path).resolve()
     rotate = args.rotate
+    prepared = nullcontext(path)
     if mode == "video" and transcode:
         from lumi import media
         owner = _request(args, "connect")
         # Prepare media in the client so the service continues live overlays
         # until the actual upload needs exclusive use of the panel.
-        path = media.transcode_cached(path, (owner["width"], owner["height"]), rotate)
+        prepared = media.prepared_video(path, (owner["width"], owner["height"]), rotate)
         rotate = 0
-    result = _request(args, "upload", path=str(path), mode=mode,
-                      name=args.name, rotate=rotate,
-                      play=not getattr(args, "no_play", False))
+    with prepared as path:
+        result = _request(args, "upload", path=str(path), mode=mode,
+                          name=args.name, rotate=rotate,
+                          play=not getattr(args, "no_play", False))
     print("Stored -> " + result["destination"])
 
 
@@ -240,6 +243,19 @@ def cmd_benchmark(args):
     report(benchmark(args.face, args.frames, not args.static), args.json)
 
 
+def cmd_cache(args):
+    import json
+    from lumi import conversion_cache
+    if args.action == "clear":
+        conversion_cache.clear()
+    result = conversion_cache.info()
+    if args.json:
+        print(json.dumps(result, indent=2))
+    else:
+        print(f"Conversion cache: {result['entries']} entries, {result['bytes'] / 1048576:.2f} MiB "
+              f"of {result['max_bytes'] / 1048576:.0f} MiB at {result['directory']}")
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="lumi", description="rev C USB-CDC LCD panel driver")
     p.add_argument("--port", default="AUTO", help="COM port (default: AUTO)")
@@ -248,6 +264,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--height", type=int, default=None)
     p.add_argument("--reset", action="store_true", help="Reset screen on connect")
     sub = p.add_subparsers(dest="cmd", required=True)
+    cache = sub.add_parser("cache", help="Inspect or clear regenerable conversion outputs")
+    cache.add_argument("action", choices=("status", "clear"), nargs="?", default="status")
+    cache.add_argument("--json", action="store_true")
+    cache.set_defaults(func=cmd_cache)
 
     performance = sub.add_parser("perf", help="Read measurements from the running owner without starting it")
     performance.add_argument("--json", action="store_true")
