@@ -493,10 +493,11 @@ def test_real_gui_client_attaches_without_changing_service_session(running_servi
 
 
 def test_video_is_prepared_in_client_before_serial_upload(tmp_path):
+    from contextlib import nullcontext
     original = tmp_path / "source.gif"
     converted = tmp_path / "ready.mp4"
     with patch.object(cli, "_request") as request, \
-            patch.object(session.media, "transcode_cached", return_value=converted) as transcode:
+            patch.object(session.media, "prepared_video", return_value=nullcontext(converted)) as transcode:
         request.side_effect = [{"width": 480, "height": 480}, {"destination": "/video/ready.mp4"}]
         assert cli.main(["gif", str(original)]) == 0
     transcode.assert_called_once_with(original, (480, 480), 0)
@@ -542,7 +543,10 @@ def test_bad_local_media_does_not_drop_healthy_panel_connection(panel_session, t
     request = service.Request("upload", {"path": str(invalid), "mode": "image"})
     with patch.object(session.media, "upload_image", side_effect=OSError("invalid image")):
         server._execute(request)
-    assert request.events.get_nowait()["ok"] is False
+    responses = []
+    while not request.events.empty():
+        responses.append(request.events.get_nowait())
+    assert responses[-1]["ok"] is False
     assert panel_session.dev is dev
     dev.close.assert_not_called()
 

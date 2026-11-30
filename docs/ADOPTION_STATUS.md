@@ -26,10 +26,10 @@ desktop tests plus the separately run installed-environment smoke check.
 7. Keep physical-only checks open until actual evidence is available.
 
 PR #12 completed local duplicate/reset/default controls and an 8 MiB
-content-keyed preview cache. Current work pins accepted upload inputs across
-client disconnects and source replacement, enabling safe conversion-cache
-eviction. Next: bounded conversion caching, shared
-metric snapshots/provider scheduling, and clock/static-layer scheduling.
+content-keyed preview cache. PR #13 pins accepted upload inputs across client
+disconnects and source replacement. Current work adds bounded content/recipe
+conversion caching with consumer leases and connection-scoped upload reuse.
+Next: shared metric snapshots/provider scheduling and clock/static-layer scheduling.
 
 The roadmap remains the acceptance checklist. Do not check an item off merely
 because a related foundation exists. Each implementation PR records its tests,

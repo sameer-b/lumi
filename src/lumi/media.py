@@ -14,6 +14,7 @@ import subprocess
 import time
 from pathlib import Path
 from typing import Optional
+from contextlib import contextmanager
 
 from lumi.log import logger
 from lumi.performance import count, measure, timed
@@ -108,6 +109,29 @@ def read_text(lcd, timeout: float = 3.0, size: int = 1024,
 
 # --- ffmpeg ---------------------------------------------------------------
 
+def _run_encoder(command, output):
+    """Bound encoder runtime and intermediate output without buffering logs."""
+    from lumi.conversion_cache import MAX_BYTES
+    deadline = time.monotonic() + 600
+    with subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as process:
+        try:
+            while True:
+                try:
+                    result = process.wait(timeout=.2)
+                    break
+                except subprocess.TimeoutExpired:
+                    if Path(output).exists() and Path(output).stat().st_size > MAX_BYTES:
+                        raise ValueError("Prepared media exceeds 512 MiB; use a shorter clip.")
+                    if time.monotonic() >= deadline:
+                        raise subprocess.TimeoutExpired(command, 600)
+            if result:
+                raise subprocess.CalledProcessError(result, command)
+        except BaseException:
+            process.kill()
+            process.wait()
+            raise
+
+
 def transcode_video(src: str | Path, dst: str | Path, size: tuple[int, int] = (480, 480),
                     rotate_cw: int = 0) -> Path:
     """Transcode to the panel's MP4 format (libx264, 24fps, yuv420p)."""
@@ -120,35 +144,43 @@ def transcode_video(src: str | Path, dst: str | Path, size: tuple[int, int] = (4
     elif rotate_cw == 180:
         vf.append("transpose=1,transpose=1")
     vf.append("setsar=1:1")
+    pre = ["-ignore_loop", "1"] if src.suffix.lower() == ".gif" else []
     cmd = [
-        "ffmpeg", "-y", "-i", str(src),
+        "ffmpeg", "-y", *pre, "-i", str(src),
         "-vf", ",".join(vf),
         "-c:v", "libx264", "-b:v", "2400k", "-bufsize", "2400k",
         "-r", "24", "-pix_fmt", "yuv420p", "-an", "-f", "mp4", str(dst),
     ]
     logger.info("ffmpeg: " + " ".join(cmd))
-    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    _run_encoder(cmd, dst)
     return dst
 
 
 def transcode_cached(src: str | Path, size: tuple[int, int] = (480, 480),
                      rotate_cw: int = 0) -> Path:
-    """Transcode to the local media cache, reusing a previous result if fresh.
+    """Return a cached conversion; use prepared_video to lease it across I/O."""
+    with prepared_video(src, size, rotate_cw) as output:
+        return output
 
-    Cache key = source basename + mtime + size + rotation. Re-applying a GIF or
-    video you've already uploaded skips ffmpeg entirely.
-    """
-    import glob
-    src = Path(src)
-    os.makedirs(LOCAL_MEDIA_DIR, exist_ok=True)
-    stem = src.stem
-    key = f"{int(src.stat().st_mtime)}_{size[0]}x{size[1]}_r{rotate_cw}"
-    # Reuse existing cache entry for this source if the key matches
-    for existing in glob.glob(os.path.join(LOCAL_MEDIA_DIR, f"{stem}.*{key}*.mp4")):
-        return Path(existing)
-    dst = Path(LOCAL_MEDIA_DIR) / f"{stem}.{key}.mp4"
-    transcode_video(src, dst, size, rotate_cw)
-    return dst
+
+@contextmanager
+def prepared_video(src, size=(480, 480), rotate_cw=0):
+    from lumi.conversion_cache import prepared
+    recipe = {"pipeline": 1, "operation": "transcode", "size": size, "rotate": rotate_cw}
+    with prepared(src, recipe, ".mp4", lambda source, output: transcode_video(source, output, size, rotate_cw)) as output:
+        yield output
+
+
+@contextmanager
+def prepared_positioned(src, geom, rotate_cw=0, panel=480):
+    from lumi.conversion_cache import prepared
+    image = Path(src).suffix.lower() in (".png", ".jpg", ".jpeg", ".bmp")
+    recipe = {"pipeline": 1, "operation": "position-image" if image else "position-video",
+              "geometry": geom, "rotate": rotate_cw, "panel": panel}
+    builder = render_image_positioned if image else render_video_positioned
+    with prepared(src, recipe, ".png" if image else ".mp4",
+                  lambda source, output: builder(source, geom, output, panel=panel, rotate_cw=rotate_cw)) as output:
+        yield output, "image" if image else "video"
 
 
 def render_image_positioned(src: str | Path, geom: dict, out: str | Path,
@@ -219,7 +251,7 @@ def render_video_positioned(src: str | Path, geom: dict, dst: str | Path,
         "-pix_fmt", "yuv420p", "-an", "-f", "mp4", str(dst),
     ]
     logger.info("ffmpeg: " + " ".join(cmd))
-    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    _run_encoder(cmd, dst)
     return dst
 
 

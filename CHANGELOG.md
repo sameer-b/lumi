@@ -2,6 +2,14 @@
 
 ## Unreleased — community fork baseline
 
+- CLI/GUI video and positioned-media preparation use a content/recipe-keyed,
+  hash-verified conversion cache bounded to 128 entries and 512 MiB of outputs.
+  Consumer leases prevent eviction during upload; failures never publish partial
+  conversions. Encoder runtime/output are monitored, and GIF conversion is finite.
+- Known uploads can be reused within one owner connection; replacing/deleting
+  destinations and reconnect/shutdown invalidate reuse records. `lumi cache`
+  inspects or clears regenerable conversions while preserving saved media copies.
+
 - Accepted upload inputs stay open across client disconnects and atomic source
   replacement. Regular-file/size checks run before queue acceptance; completion,
   queue rejection, and shutdown release descriptors. Saved state keeps the

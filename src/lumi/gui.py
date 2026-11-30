@@ -40,6 +40,7 @@ from lumi.preview import RoundPreview
 import logging
 import threading
 from copy import deepcopy
+from contextlib import nullcontext
 
 
 class _LogSignal(QObject):
@@ -180,32 +181,20 @@ class DeviceWorker(QObject):
 
     @Slot(str)
     def apply_positioned(self, src_path):
-        import tempfile
         geom = getattr(self, "_geom", None)
         if not geom:
             self.log.emit("No geometry; load media first.")
             return
         rotate = getattr(self, "_rotate", 0)
-        temporary = None
         self.busy.emit(True)
         try:
             self.progress.emit("Rendering…", -1.0)
-            if Path(src_path).suffix.lower() in (".png", ".jpg", ".jpeg", ".bmp"):
-                out = Path(M.LOCAL_MEDIA_DIR) / (Path(src_path).stem + ".render.png")
-                out.parent.mkdir(parents=True, exist_ok=True)
-                M.render_image_positioned(src_path, geom, out, rotate_cw=rotate)
-                self._request("upload", path=str(out.resolve()), mode="image")
-            else:
-                with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as stream:
-                    temporary = Path(stream.name)
-                M.render_video_positioned(src_path, geom, temporary, rotate_cw=rotate)
-                self._request("upload", path=str(temporary), mode="video")
+            with M.prepared_positioned(src_path, geom, rotate) as (output, mode):
+                self._request("upload", path=str(output), mode=mode)
             self.refresh_media()
         except Exception as exc:
             self.log.emit(f"Apply failed: {exc}")
         finally:
-            if temporary:
-                temporary.unlink(missing_ok=True)
             self.busy.emit(False)
 
     @Slot(str)
@@ -213,10 +202,13 @@ class DeviceWorker(QObject):
         mode = "image" if Path(path).suffix.lower() in (".png", ".jpg", ".jpeg", ".bmp") else "video"
         self.busy.emit(True)
         try:
+            prepared = nullcontext(Path(path))
             if mode == "video":
                 self.progress.emit("Transcoding…", -1.0)
-                path = M.transcode_cached(path)
-            if self._request("upload", path=str(Path(path).resolve()), mode=mode):
+                prepared = M.prepared_video(path)
+            with prepared as output:
+                result = self._request("upload", path=str(Path(output).resolve()), mode=mode)
+            if result:
                 self.refresh_media()
         except Exception as exc:
             self.log.emit(f"Upload failed: {exc}")
