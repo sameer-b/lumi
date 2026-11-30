@@ -9,15 +9,29 @@
 #   ./uninstall.sh --purge   # also remove ~/.config/lumi + ~/.local/share/lumi
 set -e
 
-VENV="$HOME/.local/share/lumi/venv"
+INSTALL_ROOT="$HOME/.local/share/lumi"
+VENV="$INSTALL_ROOT/current"
+[[ -x "$VENV/bin/lumi" ]] || VENV="$INSTALL_ROOT/venv"
 BIN="$HOME/.local/bin/lumi"
 UNIT="$HOME/.config/systemd/user/lumi.service"
 PURGE=0
 [[ "${1:-}" == "--purge" ]] && PURGE=1
 
+if [[ -d "$INSTALL_ROOT" ]]; then
+  if ! command -v flock >/dev/null 2>&1; then
+    echo "Uninstall needs flock (from util-linux) to protect concurrent installs." >&2
+    exit 1
+  fi
+  exec 9>"$INSTALL_ROOT/install.lock"
+  if ! flock -n 9; then
+    echo "Another Lumi install/rollback is running; retry uninstall after it finishes." >&2
+    exit 1
+  fi
+fi
+
 echo "==> Stopping + removing the systemd user service..."
 if systemctl --user is-active -q lumi; then
-  systemctl --user stop lumi || true
+  systemctl --user stop lumi
 fi
 CONTROL_SOCKET="${XDG_RUNTIME_DIR:-$HOME/.cache}/lumi/control.sock"
 if [[ -S "$CONTROL_SOCKET" ]]; then
@@ -29,9 +43,15 @@ systemctl --user disable lumi 2>/dev/null || true
 rm -f "$UNIT"
 systemctl --user daemon-reload
 
-echo "==> Removing the 'lumi' command + venv..."
-rm -f "$BIN"
-rm -rf "$VENV"
+echo "==> Removing Lumi launchers and installed environments..."
+if [[ -L "$BIN" ]]; then
+  case "$(readlink -m "$BIN")" in
+    "$INSTALL_ROOT/"*) rm -f "$BIN" ;;
+    *) echo "Keeping launcher that points outside this Lumi installation: $BIN" ;;
+  esac
+fi
+rm -f "$INSTALL_ROOT/current" "$INSTALL_ROOT/previous" "$INSTALL_ROOT/activation.json"
+rm -rf "$INSTALL_ROOT/versions" "$INSTALL_ROOT/venv"
 
 echo "==> Removing the udev rule (sudo)..."
 if [[ -f /etc/udev/rules.d/99-lumi.rules ]]; then
