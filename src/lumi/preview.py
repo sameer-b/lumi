@@ -43,6 +43,7 @@ class RoundPreview(QWidget):
         self._frames: list[QPixmap] = []
         self._frame_idx = 0
         self._frame_timer: QTimer | None = None
+        self._animations_enabled = True
         self._scale = 1.0
         self._offset = QPoint(0, 0)          # pan offset (in widget coords)
         self._drag_start: QPoint | None = None
@@ -89,6 +90,7 @@ class RoundPreview(QWidget):
             if self._auto_fit:
                 self._reset_transform_to_fit()
             self._movie.start()
+            self._movie.setPaused(not self._animations_enabled)
         elif suf in (".mp4", ".mov", ".avi", ".mkv", ".webm"):
             # Animated preview: extract a short frame loop and cycle it on a timer.
             self._stop_movie()
@@ -172,7 +174,20 @@ class RoundPreview(QWidget):
         if self._frame_timer is None:
             self._frame_timer = QTimer(self)
             self._frame_timer.timeout.connect(self._advance_frame)
-        self._frame_timer.start(max(20, int(ms)))
+        self._frame_timer.setInterval(max(20, int(ms)))
+        if self._animations_enabled:
+            self._frame_timer.start()
+
+    def set_animation_enabled(self, enabled):
+        """Pause hidden video/GIF previews without discarding decoded frames."""
+        self._animations_enabled = bool(enabled)
+        if self._movie is not None:
+            self._movie.setPaused(not enabled)
+        if self._frame_timer is not None:
+            if enabled and self._frames:
+                self._frame_timer.start()
+            else:
+                self._frame_timer.stop()
 
     def _advance_frame(self):
         if not self._frames:

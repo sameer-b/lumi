@@ -30,7 +30,7 @@ HEALTH_IDENTITY = True
 MAX_MESSAGE = 65536
 OPERATIONS = {"status", "connect", "brightness", "screen_on", "screen_off", "power_off",
               "library", "capacity", "play", "stop", "show_image", "upload", "delete",
-              "configure_overlay"}
+              "configure_overlay", "apply_face"}
 
 
 def control_path():

@@ -141,6 +141,10 @@ class FakeSession:
     def library(self, mode="video"):
         return {"files": [], "capacity": []}
 
+    def apply_face(self, face_id, options=None):
+        self.execution_threads.append(threading.get_ident())
+        return {"face_id": face_id, "options": options}
+
     def brightness(self, level):
         self.execution_threads.append(threading.get_ident())
         self.emit("progress", "Setting brightness", .5)
@@ -194,6 +198,14 @@ def test_concurrent_clients_share_one_serial_execution_thread(running_service):
     assert len(results) == fake.count == 8
     assert set(fake.execution_threads) == {owner.ident}
     assert server.path.stat().st_mode & 0o777 == 0o600
+
+
+def test_face_options_roundtrip_on_the_owner_thread(running_service):
+    server, fake, owner = running_service
+    result = service.ServiceClient(server.path).request(
+        "apply_face", face_id="builtin:telemetry", options={"frequency_unit": "GHz"})
+    assert result == {"face_id": "builtin:telemetry", "options": {"frequency_unit": "GHz"}}
+    assert set(fake.execution_threads) == {owner.ident}
 
 
 def test_progress_and_result_roundtrip(running_service):

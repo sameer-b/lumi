@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "id": "telemetry",
+  "name": "Telemetry",
+  "description": "CPU frequency and CPU/GPU temperatures.",
+  "author": "Lumi contributors",
+  "license": "GPL-3.0-or-later",
+  "version": "1.0",
+  "panel": {
+    "width": 480,
+    "height": 480,
+    "shape": "round"
+  },
+  "defaults": {
+    "accent": "#6FD8FF",
+    "frequency_unit": "GHz"
+  },
+  "layout": {
+    "interval": 2,
+    "widgets": [
+      {
+        "type": "text",
+        "data": "cpu.freq",
+        "pos": [
+          240,
+          180
+        ],
+        "size": 36,
+        "color": "$accent",
+        "plate": {
+          "color": "#0C0E16",
+          "alpha": 255,
+          "pad": 7,
+          "radius": 6
+        },
+        "format": "CPU {frequency}",
+        "placeholder": "CPU freq --"
+      },
+      {
+        "type": "text",
+        "data": "cpu.temp",
+        "pos": [
+          240,
+          244
+        ],
+        "size": 30,
+        "color": "#F0F4FA",
+        "plate": {
+          "color": "#0C0E16",
+          "alpha": 255,
+          "pad": 7,
+          "radius": 6
+        },
+        "format": "CPU {value:.0f}{unit}",
+        "placeholder": "CPU temp --"
+      },
+      {
+        "type": "text",
+        "data": "gpu.temp",
+        "pos": [
+          240,
+          304
+        ],
+        "size": 30,
+        "color": "#F0F4FA",
+        "plate": {
+          "color": "#0C0E16",
+          "alpha": 255,
+          "pad": 7,
+          "radius": 6
+        },
+        "format": "GPU {value:.0f}{unit}",
+        "placeholder": "GPU temp --"
+      }
+    ]
+  }
+}

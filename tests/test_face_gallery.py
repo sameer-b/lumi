@@ -1,0 +1,132 @@
+from unittest.mock import Mock, patch
+
+import pytest
+
+from lumi import faces, overlay, sensors
+
+
+@pytest.fixture
+def gallery(qt_app, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QMainWindow
+    from lumi.gui import DeviceWorker, MainWindow
+    monkeypatch.setattr(faces, "USER_DIR", tmp_path / "faces")
+    monkeypatch.setattr(overlay, "CONFIG_FILE", tmp_path / "overlay.json")
+    monkeypatch.setattr(overlay, "STATE_DIR", tmp_path)
+    overlay.save_config({"enabled": False})
+    window = MainWindow.__new__(MainWindow)
+    QMainWindow.__init__(window)
+    window.worker = DeviceWorker()
+    window.worker._attached = True
+    window.worker.client = Mock()
+    window.worker.client.request.return_value = {"state": "ready", "info": "Test panel", "brightness": 50, "playing": None}
+    window._on_overlay_applied = Mock()
+    window.worker.face_applying.connect(window._on_face_applying)
+    window.worker.face_applied.connect(window._on_face_applied)
+    window.worker.face_failed.connect(window._on_face_failed)
+    window.setCentralWidget(window._build_faces_page())
+    try:
+        yield window
+    finally:
+        window.worker.cancel_pending_faces()
+        window._closing = True
+        qt_app.processEvents()
+        window.deleteLater()
+        qt_app.processEvents()
+
+
+def _select(window, face_id):
+    from PySide6.QtCore import Qt
+    for index in range(window.face_list.count()):
+        if window.face_list.item(index).data(Qt.ItemDataRole.UserRole) == face_id:
+            window.face_list.setCurrentRow(index)
+            return
+    raise AssertionError(face_id)
+
+
+def test_gallery_has_sample_previews_and_never_applies_on_initial_load(gallery):
+    assert gallery.face_list.count() >= 3
+    assert not gallery.face_preview.pixmap().isNull()
+    gallery.worker.client.request.assert_not_called()
+
+
+def test_latest_pending_face_replaces_obsolete_clicks(gallery, qt_app):
+    busy = []
+    gallery.worker.busy.connect(busy.append)
+    for face_id in ("builtin:minimal-clock", "builtin:telemetry", "builtin:compact-stats"):
+        _select(gallery, face_id)
+        gallery._submit_face()
+    qt_app.processEvents()
+    assert gallery.worker.client.request.call_count == 1
+    assert gallery.worker.client.request.call_args.kwargs["face_id"] == "builtin:compact-stats"
+    assert "sent to panel" in gallery.face_status.text()
+    assert busy == []  # Face transfers do not open the modal operation dialog.
+
+
+def test_newest_choice_is_sent_after_an_inflight_request(gallery, qt_app):
+    applied = []
+
+    def request(operation, **params):
+        applied.append(params["face_id"])
+        if len(applied) == 1:
+            for face_id in ("builtin:telemetry", "builtin:compact-stats"):
+                _select(gallery, face_id)
+                gallery._submit_face()
+        return {"state": "ready", "info": "Test panel", "brightness": 50, "playing": None}
+
+    gallery.worker.client.request.side_effect = request
+    _select(gallery, "builtin:minimal-clock")
+    gallery._submit_face()
+    for _ in range(4):
+        qt_app.processEvents()
+    assert applied == ["builtin:minimal-clock", "builtin:compact-stats"]
+    assert "Compact Stats sent" in gallery.face_status.text()
+
+
+def test_cancelled_pending_selection_never_reaches_service(gallery, qt_app):
+    gallery._submit_face()
+    gallery.worker.cancel_pending_faces()
+    qt_app.processEvents()
+    gallery.worker.client.request.assert_not_called()
+
+
+def test_unit_and_accent_changes_update_preview_and_request(gallery, qt_app):
+    from PySide6.QtGui import QColor
+    _select(gallery, "builtin:telemetry")
+    before = gallery.face_preview.pixmap().cacheKey()
+    gallery.face_unit.setCurrentText("MHz")
+    with patch("lumi.gui.QColorDialog.getColor", return_value=QColor("#224466")):
+        gallery._choose_face_accent()
+    assert gallery.face_preview.pixmap().cacheKey() != before
+    qt_app.processEvents()
+    options = gallery.worker.client.request.call_args.kwargs["options"]
+    assert options["accent"] == "#224466"
+    assert options["frequency_unit"] == "MHz"
+
+
+def test_gallery_does_not_poll_native_sensors(gallery):
+    with patch.object(sensors, "default_sources", side_effect=AssertionError("unexpected polling")):
+        gallery._reload_faces()
+        _select(gallery, "builtin:telemetry")
+        gallery._refresh_face_preview()
+
+
+def test_face_metadata_is_displayed_as_plain_text(gallery):
+    from PySide6.QtCore import Qt
+    assert gallery.face_description.textFormat() == Qt.TextFormat.PlainText
+    assert gallery.face_name.textFormat() == Qt.TextFormat.PlainText
+
+
+def test_hidden_video_preview_pauses_without_discarding_frames(qt_app):
+    from PySide6.QtGui import QPixmap
+    from lumi.preview import RoundPreview
+    preview = RoundPreview()
+    preview._frames = [QPixmap(8, 8), QPixmap(8, 8)]
+    preview.set_animation_enabled(False)
+    preview._start_frame_timer(100)
+    assert not preview._frame_timer.isActive()
+    preview.set_animation_enabled(True)
+    assert preview._frame_timer.isActive()
+    preview.set_animation_enabled(False)
+    assert not preview._frame_timer.isActive()
+    assert len(preview._frames) == 2
+    preview.deleteLater()

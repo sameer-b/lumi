@@ -6,8 +6,8 @@ This community fork builds on [Waldo Kilian's Lumi](https://github.com/waldokili
 Work here prioritizes dependable installation, connection recovery, and shared,
 customizable display faces. See the [roadmap](docs/ROADMAP.md),
 [contribution guide](CONTRIBUTING.md), and [compatibility evidence](docs/COMPATIBILITY.md).
-The face gallery and portable face bundles are planned; current releases use
-the layouts described below.
+The local Faces gallery includes a clock, telemetry, and compact stats, with
+one-click application and portable JSON import/export. See the [Faces guide](docs/FACES.md).
 
 ID-COOLING's official customization software is **Windows-only** — Lumi brings
 full control of the round display to Linux. Show images, GIFs, and videos on
@@ -22,6 +22,8 @@ rotate), then push them to the panel. Open-source and built natively for Linux.
 
 ## Features
 
+- **Faces gallery** — choose a built-in or imported face over your current media;
+  preview accent and MHz/GHz changes immediately, then send them through the service.
 - **Live round preview** — load an image, GIF, or video, then **drag to pan,
   scroll to zoom**, and rotate (0 / 90 / 180 / 270°). What you see is exactly
   what shows on the device, corners clipped by the bezel.
@@ -129,11 +131,14 @@ lumi --help               # everything else
 
 `lumi gui` opens the main window:
 
-- **Left** — the round preview. **Load Media…**, position it (drag / scroll /
+- **Faces tab** — click a face to apply it, customize its accent and CPU frequency
+  unit, or import/export JSON. Previews use sample readings. Physical transfers
+  still take roughly ten seconds; the latest pending selection replaces earlier ones.
+- **Media tab, left** — the round preview. **Load Media…**, position it (drag / scroll /
   rotate), then **Apply to Panel**.
-- **Right** — brightness, Screen On / Off / **Power Off**, and the list of stored
+- **Media tab, right** — brightness, Screen On / Off / **Power Off**, and the list of stored
   videos (double-click to play).
-- **Bottom** — a log of the serial traffic (ACKs, transcodes, errors).
+- **Media tab, bottom** — a log of the serial traffic (ACKs, transcodes, errors).
 
 One background service owns the serial port. The GUI and CLI send it local
 requests; opening or closing the GUI does not restart playback, power-cycle the
@@ -189,6 +194,11 @@ content clockwise by default (`--rotate 90` on the CLI; a dropdown in the GUI).
 Override with `--rotate 0|90|180|270` if your panel is mounted differently.
 
 ## Live overlays
+
+The **Faces** tab offers shareable layouts without editing application code.
+Faces are overlays: existing media keeps playing. The **Overlay** tab retains
+the configurable sensor editor and legacy layouts. See [Faces](docs/FACES.md)
+for authoring, sharing, sensor mapping, and recovery details.
 
 ### Configurable sensor readouts
 

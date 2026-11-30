@@ -2,6 +2,14 @@
 
 ## Unreleased — community fork baseline
 
+- Local Faces gallery with three built-in layouts, immediate sample previews,
+  accent/MHz/GHz customization, and JSON import/export through GUI and CLI.
+- Bounded declarative face validation, sensor-role fallbacks, active-definition
+  snapshots, failed-application recovery, and latest-pending selection replacement.
+- Hidden media/overlay previews pause; media listing/decoding and sensor discovery
+  wait until their tabs are opened. Overlay polling uses only relevant providers.
+  Physical transfer timing is unchanged; new Faces hardware validation is pending.
+
 - Atomic, flushed saves and validated backups for overlay settings, playback,
   brightness, and upload history; corrupt originals remain available for recovery.
 - Versioned overlay/playback documents, legacy format migration, extension-field

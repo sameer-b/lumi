@@ -306,6 +306,26 @@ def default_sources() -> List[Source]:
     return [TimeSource(), PsutilSource(), LmSensorsSource(), NvidiaSource()]
 
 
+def sources_for_keys(keys):
+    """Poll only providers needed by the active layout, retaining custom sources."""
+    keys = tuple(key for key in keys if isinstance(key, str))
+    result = []
+    for source in default_sources():
+        if isinstance(source, TimeSource):
+            needed = any(key.startswith("clock.") for key in keys)
+        elif isinstance(source, PsutilSource):
+            needed = any(key.startswith(("cpu.", "gpu.temp", "mem.", "disk.", "swap.", "temp.")) for key in keys)
+        elif isinstance(source, LmSensorsSource):
+            needed = any(key.startswith(("cpu.temp", "gpu.temp", "temp.")) for key in keys)
+        elif isinstance(source, NvidiaSource):
+            needed = any(key.startswith("gpu.temp") for key in keys)
+        else:
+            needed = True
+        if needed:
+            result.append(source)
+    return result
+
+
 # --------------------------------------------------------------------------- registry
 
 class Metrics:

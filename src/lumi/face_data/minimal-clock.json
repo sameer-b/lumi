@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "id": "minimal-clock",
+  "name": "Minimal Clock",
+  "description": "A clean clock over your current media.",
+  "author": "Lumi contributors",
+  "license": "GPL-3.0-or-later",
+  "version": "1.0",
+  "panel": {
+    "width": 480,
+    "height": 480,
+    "shape": "round"
+  },
+  "defaults": {
+    "accent": "#6FD8FF",
+    "frequency_unit": "GHz"
+  },
+  "layout": {
+    "interval": 2,
+    "widgets": [
+      {
+        "type": "text",
+        "data": "clock.time",
+        "pos": [
+          240,
+          230
+        ],
+        "size": 88,
+        "color": "$accent",
+        "plate": {
+          "color": "#0C0E16",
+          "alpha": 255,
+          "pad": 7,
+          "radius": 6
+        }
+      },
+      {
+        "type": "text",
+        "data": "clock.date",
+        "pos": [
+          240,
+          305
+        ],
+        "size": 22,
+        "color": "#B7BDCA",
+        "plate": {
+          "color": "#0C0E16",
+          "alpha": 255,
+          "pad": 7,
+          "radius": 6
+        }
+      }
+    ]
+  }
+}

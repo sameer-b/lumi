@@ -190,6 +190,35 @@ def cmd_overlay(args):
         print("Settings saved; they will apply when the panel is available.")
 
 
+def cmd_face(args):
+    from lumi import faces, overlay
+    if args.action == "list":
+        catalog, errors = faces.catalog()
+        for face_id, definition in catalog.items():
+            print(f"{face_id:<30} {definition['name']}")
+        for error in errors:
+            print(error, file=sys.stderr)
+        return
+    if args.action == "import":
+        print(faces.import_face(args.path))
+        return
+    definition = faces.get(args.id)
+    saved = overlay.load_config().get("face_options", {})
+    options = dict(saved.get(args.id, {})) if isinstance(saved, dict) and isinstance(saved.get(args.id), dict) else {}
+    if args.accent:
+        options["accent"] = args.accent
+    if args.unit:
+        options["frequency_unit"] = args.unit
+    options = faces.normalize_options(definition, options)
+    if args.action == "export":
+        faces.export_face(args.id, args.path, options)
+        print("Face exported: " + args.path)
+    else:
+        result = _request(args, "apply_face", face_id=args.id, options=options)
+        print("Face sent to panel." if result["state"] == "ready" else
+              "Face saved; the service will restore it when a panel connects.")
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="lumi", description="rev C USB-CDC LCD panel driver")
     p.add_argument("--port", default="AUTO", help="COM port (default: AUTO)")
@@ -198,6 +227,21 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--height", type=int, default=None)
     p.add_argument("--reset", action="store_true", help="Reset screen on connect")
     sub = p.add_subparsers(dest="cmd", required=True)
+
+    face = sub.add_parser("face", help="Browse, apply, import, or export portable overlay faces")
+    actions = face.add_subparsers(dest="action", required=True)
+    actions.add_parser("list").set_defaults(func=cmd_face)
+    imported = actions.add_parser("import")
+    imported.add_argument("path")
+    imported.set_defaults(func=cmd_face)
+    for action in ("apply", "export"):
+        command = actions.add_parser(action)
+        command.add_argument("id")
+        if action == "export":
+            command.add_argument("path")
+        command.add_argument("--accent")
+        command.add_argument("--unit", choices=("MHz", "GHz"))
+        command.set_defaults(func=cmd_face)
 
     control = sub.add_parser("service", help="Inspect or stop the owner service without starting it")
     control.add_argument("action", choices=("status", "stop"))

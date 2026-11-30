@@ -142,8 +142,9 @@ def test_opening_and_closing_window_only_attaches_and_detaches(qt_app, tmp_path,
 
     def request(operation, **params):
         calls.append(operation)
-        if operation == "library":
+        if operation == "connect":
             connected.set()
+        if operation == "library":
             return {"files": [], "capacity": []}
         return {"state": "ready", "info": "Test panel", "brightness": 50, "playing": None}
 
@@ -163,4 +164,4 @@ def test_opening_and_closing_window_only_attaches_and_detaches(qt_app, tmp_path,
             qt_app.processEvents()
         device.assert_not_called()
         systemd.assert_not_called()
-    assert calls == ["connect", "library"]
+    assert calls == ["connect"]

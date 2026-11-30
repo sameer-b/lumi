@@ -120,10 +120,16 @@ class Widget:
 
     @property
     def keys(self) -> List[str]:
-        return [self.data] if self.data else []
+        keys = [self.data] if self.data else []
+        fallback = self._g("fallback")
+        if fallback and fallback not in keys:
+            keys.append(fallback)
+        return keys
 
     def _sample(self, ctx: DrawContext):
-        return ctx.metrics.get(self.data) if self.data else None
+        sample = ctx.metrics.get(self.data) if self.data else None
+        fallback = self._g("fallback")
+        return sample if sample is not None else (ctx.metrics.get(fallback) if fallback else None)
 
     def render(self, ctx: DrawContext) -> Optional[Image.Image]:
         raise NotImplementedError

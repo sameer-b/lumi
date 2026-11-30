@@ -13,6 +13,7 @@ venv/
 *.png
 !ui_preview.png
 !docs/sensor-overlays.png
+!docs/face-gallery.png
 
 # Local test/sample media (not part of the project)
 /GIF/
