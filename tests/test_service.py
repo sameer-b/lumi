@@ -208,6 +208,22 @@ def test_face_options_roundtrip_on_the_owner_thread(running_service):
     assert set(fake.execution_threads) == {owner.ident}
 
 
+def test_performance_roundtrip_is_read_only_and_records_owner_operations(running_service):
+    from lumi.performance import Recorder
+    server, fake, owner = running_service
+    fake.telemetry = Recorder()
+    fake.performance = lambda: fake.telemetry.snapshot()
+    client = service.ServiceClient(server.path)
+    client.request("brightness", level=42)
+    result = client.request("performance")
+    assert result["stages"]["operation.brightness"]["count"] == 1
+    assert result["stages"]["service.queue"]["count"] == 1
+    assert "operation.performance" not in result["stages"]
+    assert fake.count == 1
+    assert set(fake.execution_threads) == {owner.ident}
+    fake.close.assert_not_called()
+
+
 def test_progress_and_result_roundtrip(running_service):
     server, fake, _ = running_service
     events = []

@@ -2,6 +2,12 @@
 
 ## Unreleased — community fork baseline
 
+- Bounded performance counters/timings for owner operations, overlay rendering
+  and encoding, sensor providers/subprocesses, USB helper writes, and reply drains.
+- Read-only `lumi perf` reports service CPU/RSS/context switches and stage timings;
+  `lumi benchmark` exercises Face rendering/encoding with synthetic sensors and
+  no hardware I/O. Protocol timing and payloads are unchanged.
+
 - Linux app-menu launcher with literal-path escaping, XDG data-directory support,
   activation recovery, rollback compatibility, and managed-entry uninstall cleanup.
 - First-launch Setup page with background diagnostics, actionable remedies,

@@ -13,6 +13,7 @@ from typing import Optional
 from PIL import Image
 
 from lumi.log import logger
+from lumi.performance import count, measure, timed
 from lumi.lcd.lcd_comm_rev_c import LcdCommRevC
 from lumi.lcd.lcd_comm import Orientation
 
@@ -166,6 +167,7 @@ class Device:
             image = image.resize((w, h))
         self.lcd.DisplayPILImage(image, x, y, w, h)
 
+    @timed("overlay.transfer")
     def push_overlay_frame(self, image) -> None:
         """Establish/refresh the persistent overlay (e.g. the clock) over the
         playing media, using the official app's two-command sequence:
@@ -180,34 +182,43 @@ class Device:
         ``image`` is a full 480x480 PIL RGBA layer (transparent outside widgets).
         """
         from lumi import media, overlay
-        from lumi.lcd.serialize import image_to_BGRA
         if isinstance(image, (str, Path)):
             from PIL import Image as _I
             image = _I.open(image)
         if image.mode != "RGBA":
             image = image.convert("RGBA")
-        bgra, _ = image_to_BGRA(image)
-        mask = overlay.encode_mask(bgra, self.width, self.height)
-        if not mask:
-            # Keep one pixel in the rectangular frame's corner selected. It is
-            # hidden by the round bezel and avoids the empty-mask firmware path.
-            mask = b"\x00\x00\x00\x00\x01"
+        bgra, mask = overlay.encode_frame(image, self.width, self.height)
         # These settle times match the successful physical-panel diagnostic.
         # Short gaps can yield seq_png_init_sucess but leave the overlay hidden.
         # Drain queued replies without discarding them between protocol stages.
-        self.lcd.serial_flush_input()
-        media.send_cmd(self.lcd, 0xCA, len(bgra), b"", 0)
-        init_reply = media.read_text(self.lcd, 2.0, flush_input=False)
-        media.bulk_write(self.lcd, bgra)
-        self.lcd.serial_flush_output()
-        color_reply = media.read_text(self.lcd, 2.0, flush_input=False)
+        with measure("usb.overlay.commands"):
+            self.lcd.serial_flush_input()
+            media.send_cmd(self.lcd, 0xCA, len(bgra), b"", 0)
+        with measure("usb.overlay.color_init_wait"):
+            count("usb.overlay.wait_budget_ms", 2000)
+            init_reply = media.read_text(self.lcd, 2.0, flush_input=False)
+        with measure("usb.overlay.color_write"):
+            media.bulk_write(self.lcd, bgra)
+            count("overlay.color_bytes", len(bgra))
+            self.lcd.serial_flush_output()
+        with measure("usb.overlay.color_reply_wait"):
+            count("usb.overlay.wait_budget_ms", 2000)
+            color_reply = media.read_text(self.lcd, 2.0, flush_input=False)
         # cmd 208: visibility mask (+ EF69 terminator)
         pkt = bytearray(mask) + b"\xef\x69"
-        media.send_cmd(self.lcd, 0xD0, len(pkt), b"", 0)
-        mask_init_reply = media.read_text(self.lcd, 0.3, flush_input=False)
-        media.bulk_write(self.lcd, bytes(pkt))
-        self.lcd.serial_flush_output()
-        mask_reply = media.read_text(self.lcd, 3.0, flush_input=False)
+        with measure("usb.overlay.commands"):
+            media.send_cmd(self.lcd, 0xD0, len(pkt), b"", 0)
+        with measure("usb.overlay.mask_init_wait"):
+            count("usb.overlay.wait_budget_ms", 300)
+            mask_init_reply = media.read_text(self.lcd, 0.3, flush_input=False)
+        with measure("usb.overlay.mask_write"):
+            media.bulk_write(self.lcd, bytes(pkt))
+            count("overlay.mask_bytes", len(mask))
+            count("overlay.mask_runs", len(mask) // 5)
+            self.lcd.serial_flush_output()
+        with measure("usb.overlay.mask_reply_wait"):
+            count("usb.overlay.wait_budget_ms", 3000)
+            mask_reply = media.read_text(self.lcd, 3.0, flush_input=False)
         logger.info(f"overlay sent: {len(bgra)} color bytes, {len(mask) // 5} mask runs; "
                     f"panel replies: colors={color_reply!r}, mask={mask_reply!r}")
         for reply in (init_reply, color_reply, mask_init_reply, mask_reply):

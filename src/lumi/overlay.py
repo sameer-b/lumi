@@ -30,6 +30,7 @@ from PIL import Image
 
 from lumi import layouts
 from lumi.log import logger
+from lumi.performance import count, measure, timed
 from lumi.sensors import Metrics, sources_for_keys
 from lumi.storage import ConfigError, SCHEMA_VERSION, Store
 from lumi.widgets import DrawContext
@@ -314,6 +315,16 @@ def encode_mask(bgra: bytes, w: int, h: int, cap: int = 65000) -> bytes:
 
 # --- renderer --------------------------------------------------------------
 
+def encode_frame(image, width, height):
+    """Encode the same color/mask payloads for physical sends and benchmarks."""
+    from lumi.lcd.serialize import image_to_BGRA
+    with measure("overlay.bgra"):
+        bgra, _ = image_to_BGRA(image)
+    with measure("overlay.mask"):
+        mask = encode_mask(bgra, width, height)
+    # Keep a corner pixel behind the round bezel for the empty-mask firmware path.
+    return bgra, mask or b"\x00\x00\x00\x00\x01"
+
 class OverlayRenderer:
     """Renders one overlay frame and pushes the changed region to the device.
 
@@ -322,17 +333,19 @@ class OverlayRenderer:
     after the base media changes) so the next tick re-pushes the full overlay.
     """
 
-    def __init__(self, cfg: dict, panel: int = 480):
+    def __init__(self, cfg: dict, panel: int = 480, *, metrics=None, log_frames=True):
         self.panel = panel
+        self._log_frames = log_frames
         self.layout = get_layout(cfg)
-        self.metrics = Metrics(sources_for_keys(self.layout.keys))
+        self.metrics = metrics if metrics is not None else Metrics(sources_for_keys(self.layout.keys))
         self._face_budget = cfg.get("layout") == "face"
         self._budget_warned = False
         self.fonts = FontResolver()
         self._prev: Optional[np.ndarray] = None  # previous layer (H,W,4) uint8
         self._ticks = 0
         try:
-            self.metrics.poll()  # prime so the first frame has real data
+            with measure("sensors.poll"):
+                self.metrics.poll()  # prime so the first frame has real data
         except Exception as e:
             logger.warning(f"overlay: initial metric poll failed: {e}")
 
@@ -343,35 +356,46 @@ class OverlayRenderer:
     def reset(self) -> None:
         self._prev = None
 
+    @timed("overlay.tick")
     def tick(self, dev) -> bool:
         """Render one frame and push it if changed. Returns True if pushed."""
         self._ticks += 1
+        count("overlay.ticks")
         try:
-            self.metrics.poll()
+            with measure("sensors.poll"):
+                self.metrics.poll()
         except Exception as e:
             logger.warning(f"overlay: metric poll failed: {e}")
         now = datetime.now()
         ctx = DrawContext(panel=self.panel, now=now,
                           metrics=self.metrics, fonts=self.fonts)
-        new = np.asarray(self.layout.render(ctx))
-        changed = self._prev is None or bool(np.any(new != self._prev))
+        with measure("overlay.render"):
+            new = np.asarray(self.layout.render(ctx))
+        with measure("overlay.diff"):
+            changed = self._prev is None or bool(np.any(new != self._prev))
         due = (self._ticks % 60 == 0)
         if not (changed or due):
+            count("overlay.unchanged_skips")
             return False
         if self._face_budget and changed:
             from lumi.faces import MASK_BUDGET
-            if len(encode_mask(new.tobytes(), self.panel, self.panel)) // 5 > MASK_BUDGET:
+            with measure("overlay.budget"):
+                over_budget = len(encode_mask(new.tobytes(), self.panel, self.panel)) // 5 > MASK_BUDGET
+            if over_budget:
+                count("overlay.budget_skips")
                 if not self._budget_warned:
                     logger.warning("Face frame exceeds the panel mask budget; keeping the previous frame.")
                     self._budget_warned = True
                 return False
             self._budget_warned = False
-        # Safety re-establishment ~once a minute, in case the overlay layer was
+        # Safety re-establishment every 60 ticks, in case the overlay layer was
         # cleared externally (media change, glitch).
         self._prev = new
         try:
             dev.push_overlay_frame(Image.fromarray(new, mode="RGBA"))
-            logger.info("overlay frame sent (cmd 202 + 208; visual display is not acknowledged)")
+            count("overlay.frames_sent")
+            if self._log_frames:
+                logger.info("overlay frame sent (cmd 202 + 208; visual display is not acknowledged)")
             return True
         except OSError:
             # The serial link is gone (USB drop, port closed, ...). Propagate so
@@ -379,8 +403,10 @@ class OverlayRenderer:
             # every tick — spamming a dead device churns the serial port and can
             # wedge the panel. (serial.SerialException is an OSError subclass.)
             self._prev = None
+            count("overlay.send_failures")
             raise
         except Exception as e:
+            count("overlay.send_failures")
             logger.warning(f"overlay: push failed: {e}")
             self._prev = None  # force a full re-push next tick
             return False

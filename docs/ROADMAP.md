@@ -60,8 +60,10 @@ application. Imported faces must not execute arbitrary code.
 
 ## 4. Performance and resource use
 
-- [ ] Instrument sensor polling, render/encode, writes, reply waits, and total latency.
-- [ ] Establish baseline CPU, memory, wakeups, and subprocess counts.
+- [x] Instrument sensor polling, render/encode, helper writes, reply waits, queue
+  delays, and operation/tick latency; expose bounded owner reports and offline benchmarks.
+- [x] Record an initial synthetic Face CPU/memory/rendering baseline.
+- [ ] Establish physical-session CPU, memory, kernel wakeups, and subprocess baselines.
 - [ ] Share metric snapshots; poll only needed sources at independent intervals.
 - [x] Filter overlay polling to providers needed by the active layout.
 - [x] Pause hidden GUI previews and defer media decoding/listing and sensor discovery.

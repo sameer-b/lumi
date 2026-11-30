@@ -31,6 +31,7 @@ from datetime import datetime
 from typing import Dict, List, Optional, Tuple
 
 from lumi.log import logger
+from lumi.performance import count, measure
 
 # Samples retained for sparklines (~2 min at 1 Hz; longer at lower cadence).
 HISTORY = 120
@@ -196,6 +197,7 @@ class LmSensorsSource(Source):
         if not self._bin:
             return {}
         try:
+            count("sensors.subprocess_attempts")
             cp = subprocess.run(
                 [self._bin, "-j"], capture_output=True, text=True,
                 timeout=3, check=False)
@@ -279,6 +281,7 @@ class NvidiaSource(Source):
         if not self._bin:
             return {}
         try:
+            count("sensors.subprocess_attempts")
             cp = subprocess.run(
                 [self._bin, "--query-gpu=uuid,temperature.gpu", "--format=csv,noheader,nounits"],
                 capture_output=True, text=True, timeout=3, check=False)
@@ -344,7 +347,10 @@ class Metrics:
         snapshot: Dict[str, Tuple[float, str, float]] = {}
         for src in self._sources:
             try:
-                snapshot.update(src.poll())
+                provider = next((name for kind, name in ((TimeSource, "clock"), (PsutilSource, "psutil"),
+                                (LmSensorsSource, "lm_sensors"), (NvidiaSource, "nvidia")) if isinstance(src, kind)), "other")
+                with measure("sensors." + provider):
+                    snapshot.update(src.poll())
             except Exception as e:  # never let one backend kill the overlay
                 logger.warning(f"sensors: {src.__class__.__name__} poll failed: {e}")
         for key, (value, unit, rate) in snapshot.items():

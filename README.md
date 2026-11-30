@@ -362,6 +362,11 @@ on the screen or that USB reset permissions are available.
 
 ## Development checks
 
+Use `lumi perf --json` to read performance measurements from a running service,
+or `lumi benchmark --frames 120 --json` for a synthetic Face benchmark without
+hardware. See [performance measurement](docs/PERFORMANCE.md) for stages, baseline
+results, and comparison instructions.
+
 ```bash
 python -m pip install '.[gui,sensors,test]'
 QT_QPA_PLATFORM=offscreen python -m pytest

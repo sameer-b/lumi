@@ -25,7 +25,8 @@ events per operation; slow clients lose old progress events, not the result.
 
 Operations are explicitly allowlisted: `status`, `connect`, `brightness`,
 `screen_on`, `screen_off`, `power_off`, `library`, `capacity`, `play`, `stop`,
-`show_image`, `upload`, `delete`, `configure_overlay`, and `apply_face`. `ping` is a health
+`show_image`, `upload`, `delete`, `configure_overlay`, `apply_face`, and
+`performance`. `ping` is a health
 check that bypasses the device queue. `shutdown` acknowledges a stop request
 without interrupting the current device operation. Only `screen_on` wakes a
 deliberately powered-off panel. Offline overlay settings are persisted for the
@@ -39,6 +40,13 @@ Offline selections are saved without waking a deliberately powered-off panel.
 Non-transport failures attempt to restore the previous overlay/configuration;
 transport failures use ordinary reconnect recovery rather than sending another
 frame into a failed connection. Status includes `face_id` when a face is active.
+
+`performance` takes no parameters and returns an in-memory measurement snapshot
+(`schema_version: 1`), with process resources, bounded stage aggregates, and
+counters. It runs on the owner queue without issuing device commands or changing
+settings. It does not measure its own queue/operation duration. The CLI's
+`lumi perf` connects directly and never starts a service. See
+[performance measurement](PERFORMANCE.md) for interpretation and limitations.
 
 Health replies include the owner process ID. Staged activation checks that this
 ID matches systemd's MainPID and that its interpreter belongs to the selected
