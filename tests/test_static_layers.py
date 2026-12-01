@@ -35,7 +35,7 @@ def test_static_tiles_preserve_full_frame_bytes_and_dynamic_order():
         assert layout.render(ctx).tobytes() == expected
         assert layout.render(ctx).tobytes() == expected
         assert render_static.call_count == 1
-        assert render_dynamic.call_count == 2
+        assert render_dynamic.call_count == 1
     metrics["cpu.freq"].value = 5100
     assert layout.render(ctx).tobytes() == layout.render(ctx, cache_static=False).tobytes()
 
@@ -112,3 +112,53 @@ def test_analog_clock_declares_its_clock_dependencies():
     assert any(isinstance(source, sensors.TimeSource) for source in sensors.sources_for_keys(clock.keys))
     clock.cfg["show_second"] = False
     assert clock.keys == ["clock.hour", "clock.minute"]
+
+
+def test_text_cache_handles_fallback_missing_values_styles_and_clock_format():
+    layout=faces.compile_layout(faces.get('builtin:rgb-pulse'),{'time_format':'12h','sources':{'cpu.freq':'custom.freq'}})
+    fonts=FontResolver()
+    for n in range(80):
+        values=faces.sample_metrics(n%2==0)
+        values['clock.time'].text=('00:00','11:59','12:00','23:59')[n%4]
+        if n%3==0:values['custom.freq']=sensors.Sample('custom.freq',value=4210+n*31,unit='MHz')
+        if n%5==0:values.pop('cpu.freq',None)
+        if n%7==0:values.pop('gpu.temp',None)
+        ctx=DrawContext(480,datetime.now(),values,fonts)
+        assert layout.render(ctx).tobytes()==layout.render(ctx,cache_static=False).tobytes()
+    layout.widgets[0].cfg.update(color='#123456',size=35,clock_format='24h')
+    assert layout.render(ctx).tobytes()==layout.render(ctx,cache_static=False).tobytes()
+    fonts.cache_token=object()
+    assert layout.render(ctx).tobytes()==layout.render(ctx,cache_static=False).tobytes()
+    small=DrawContext(240,datetime.now(),values,fonts)
+    assert layout.render(small).tobytes()==layout.render(small,cache_static=False).tobytes()
+    info=layout._static.info()
+    assert info['entries']<=64 and info['bytes']<=512*1024
+
+
+def test_cache_captures_sample_once_even_when_sampler_changes_between_reads():
+    layout=Layout.from_spec({'id':'race','strict':True,'widgets':[
+        {'type':'text','data':'clock.time','clock_format':'12h','pos':[100,100],'size':32}]})
+    class Changing:
+        reads=0
+        def get(self,key):
+            self.reads+=1
+            return sensors.Sample(key,text='12:00' if self.reads%2==1 else '00:00')
+    metrics=Changing();ctx=DrawContext(240,datetime.now(),metrics,FontResolver())
+    reference=DrawContext(240,datetime.now(),{'clock.time':sensors.Sample('clock.time',text='12:00')},ctx.fonts)
+    expected=layout.render(reference,cache_static=False).tobytes()
+    assert layout.render(ctx).tobytes()==expected
+    assert metrics.reads==1
+    metrics.reads=0
+    assert layout.render(ctx).tobytes()==expected
+    assert metrics.reads==1
+
+
+def test_failing_text_is_not_cached_and_keeps_strict_error_behavior():
+    import pytest
+    layout=Layout.from_spec({'id':'broken','strict':True,'widgets':[
+        {'type':'text','data':'cpu.freq','pos':[100,100],'size':32}]})
+    ctx=DrawContext(240,datetime.now(),faces.sample_metrics(),FontResolver())
+    with patch.object(layout.widgets[0],'_text_string',side_effect=ValueError('sample failed')):
+        with pytest.raises(ValueError,match='sample failed'):layout.render(ctx)
+    assert layout._static.info()['entries']==0
+    assert layout.render(ctx).tobytes()==layout.render(ctx,cache_static=False).tobytes()

@@ -423,6 +423,7 @@ def _save_import(definition):
     from lumi import font_catalog
     destination = _import_destination(definition)
     font_catalog.materialize(definition)
+    face_assets.materialize_images(definition)
     atomic_bytes(destination, (json.dumps(definition, indent=2, sort_keys=True) + "\n").encode())
     return "user:" + definition["id"]
 
@@ -441,7 +442,7 @@ def import_face(path):
                 check_budget(definition, asset_root=root)
             face_assets.install(blobs, assets, inspected)
             return _save_import(definition)
-    definition = read_definition(path)
+    definition = with_options(read_definition(path))
     check_budget(definition)
     with _library_lock():
         return _save_import(definition)

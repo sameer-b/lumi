@@ -179,3 +179,12 @@ def test_decoder_timeout_is_reported_and_legacy_json_still_works(library, monkey
         assets.inspect_batch(blobs, doc['assets'])
     faces.export_face('builtin:minimal-clock', library / 'legacy.json')
     assert faces.import_face(library / 'legacy.json') == 'user:minimal-clock'
+
+
+@pytest.mark.parametrize('kind', [[], {}, ['image']])
+def test_invalid_asset_kind_is_a_validation_error(kind):
+    from lumi.face_assets import FaceError, validate_manifest
+    asset={'path':'assets/test.png','kind':kind,'sha256':'0'*64,'bytes':1,
+           'author':'Test','license':'GPL-3.0-or-later'}
+    with pytest.raises(FaceError):
+        validate_manifest({'test':asset})

@@ -12,3 +12,5 @@ recursive-include src/lumi/face_data/artwork *.png
 recursive-include src/lumi/font_data *.ttf *.txt *.json
 
 include tools/build_rgb_themes.py docs/rgb-themes.png
+
+include tools/benchmark_text_cache.py tools/capture_face_frames.py

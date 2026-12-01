@@ -67,22 +67,34 @@ class Layout:
         canvas = Image.new("RGBA", (ctx.panel, ctx.panel), (0, 0, 0, 0))
         for index, w in enumerate(self.widgets):
             cache_key = None
-            if cache_static and type(w) in (TextWidget, PlateWidget) and not w.keys and hasattr(ctx.fonts, "cache_token"):
+            render_text = None
+            dynamic_text = type(w) is TextWidget and bool(w.keys)
+            cache_kind = "text" if dynamic_text else "static"
+            if (cache_static and type(w) in (TextWidget, PlateWidget)
+                    and (not w.keys or dynamic_text) and hasattr(ctx.fonts, "cache_token")):
                 try:
                     spec = hashlib.sha256(json.dumps(w.cfg, sort_keys=True, allow_nan=False).encode()).digest()
                     cache_key = (index, w.type, ctx.panel, spec, ctx.fonts.cache_token)
+                    if dynamic_text:
+                        value = w._text_string(ctx)[0]
+                        if not isinstance(value, str):
+                            raise TypeError("Uncacheable text value")
+                        # Capture once: a sampler can change between keying and drawing.
+                        render_text = value
+                        cache_key += (hashlib.sha256(value.encode()).digest(),)
                     cached = self._static.get(cache_key)
                     if cached is not None:
                         position, tile = cached
                         if tile is not None:
                             canvas.alpha_composite(tile, dest=position)
-                        count("layout.static_cache_hits")
+                        count(f"layout.{cache_kind}_cache_hits")
                         continue
-                    count("layout.static_cache_misses")
-                except (ValueError, TypeError):
+                    count(f"layout.{cache_kind}_cache_misses")
+                except Exception:
+                    # Optional acceleration must preserve normal render/error handling.
                     cache_key = None
             try:
-                layer = w.render(ctx)
+                layer = w.render(ctx, text=render_text) if render_text is not None else w.render(ctx)
             except Exception as e:
                 if self.strict:
                     raise
