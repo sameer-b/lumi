@@ -50,7 +50,7 @@ when the host is available for disruptive testing. Attach evidence to issue #10.
 
 ## Protocol investigation and conservative fallback
 
-The current overlay transport sends color command `0xCA`, 921,600 BGRA bytes,
+The original conservative overlay transport sends color command `0xCA`, 921,600 BGRA bytes,
 mask command `0xD0`, then run-mask bytes and terminator. Configured reply windows
 remain 2.0, 2.0, 0.3 and 3.0 seconds. Instrumented drain windows include deliberate
 settling; early success text alone does not prove the pixels are visible.
@@ -80,3 +80,8 @@ raises a transport error so the owner closes/reconnects instead of hanging or
 sending an overlay recovery frame into an unsettled stream. These are failure
 bounds; ordinary wait windows and the 300 ms quiet tail are retained. This is
 not a measured transfer-speed optimization.
+
+The ROM89 reply-aware profile in rc12 retains the pre-data settle and exact
+packet stream, with guarded shorter later waits. The completed measurement is
+in [APPLY_LATENCY_2026-12-01.md](reviews/APPLY_LATENCY_2026-12-01.md). Its 18/18
+sub-five-second API run is distinct from the remaining physical visual checks.

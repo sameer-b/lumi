@@ -7,7 +7,7 @@ recorded separately; authorized merge exceptions restore branch protection.
 
 ## Requested work
 
-- [ ] Prioritize measured sub-five-second Face application on this ROM89 panel, with conservative fallback.
+- [x] Prioritize measured sub-five-second Face application on this ROM89 panel, with conservative fallback: final 18/18 run, median 4.50 s, max 4.58 s (PR #37).
 
 - [x] Ship Save / Save and apply / overwrite for user Faces, with conflict checks (#36).
 - [x] Ship visible queued/applying/error/retry feedback with elapsed time (#36).
