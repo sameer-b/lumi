@@ -24,7 +24,7 @@ from lumi.storage import ConfigError, UnsupportedSchema, atomic_bytes
 from lumi.widgets import DrawContext
 from lumi.widgets.fonts import FontResolver
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 MAX_BYTES = face_assets.MAX_MANIFEST
 MASK_BUDGET = 350
 BUILTIN_DIR = Path(__file__).with_name("face_data")
@@ -35,6 +35,9 @@ BACKGROUND_DEFAULTS = {"backing_enabled": False, "backing_color": "#0C0E16", "ba
 # Accepted only to migrate rc3 settings/bundles; never exported or rendered full-panel.
 _RETIRED_BACKGROUNDS = {"background_color", "background_opacity"}
 FONT_OPTIONS = {"font_family", "font_style"}
+BACKING_SHAPE = {'backing_shape_enabled': True, 'backing_padding': 6, 'backing_radius': 12,
+                 'backing_border_color': '#FFFFFF', 'backing_border_width': 0}
+CONTROL_OPTIONS = set(BACKING_SHAPE) | {'update_interval'}
 COLOR = re.compile(r"#[0-9a-fA-F]{6}\Z")
 ROLES = {"clock.time", "clock.date", "cpu.freq", "cpu.temp", "gpu.temp", "cpu.load", "mem.load", "mem.used"}
 _FONTS = FontResolver()
@@ -81,10 +84,22 @@ def normalize_options(definition, supplied=None):
         allowed_defaults |= FONT_OPTIONS
     if definition.get("schema_version", 1) >= 6:
         allowed_defaults.add("time_format")
+    if definition.get("schema_version", 1) >= 7:
+        allowed_defaults |= CONTROL_OPTIONS
     _fields(defaults, allowed_defaults, "face defaults")
     supplied = {} if supplied is None else supplied
-    _fields(supplied, basic | advanced | _RETIRED_BACKGROUNDS | FONT_OPTIONS | {"time_format"}, "face options")
+    _fields(supplied, basic | advanced | _RETIRED_BACKGROUNDS | FONT_OPTIONS | {"time_format"} | CONTROL_OPTIONS, "face options")
     result = {"accent": "#6FD8FF", "frequency_unit": "MHz", "sources": {}, **deepcopy(defaults), **deepcopy(supplied)}
+    if 'update_interval' in result:
+        _number(result['update_interval'], 'Refresh delay', 2, 60)
+    if set(BACKING_SHAPE).intersection(result):
+        result = {**BACKING_SHAPE, **result}
+        if type(result['backing_shape_enabled']) is not bool:
+            raise FaceError('Custom backing geometry must be a boolean.')
+        for key, maximum in (('backing_padding', 64), ('backing_radius', 120), ('backing_border_width', 12)):
+            _number(result[key], key, 0, maximum)
+        if not isinstance(result['backing_border_color'], str) or not COLOR.fullmatch(result['backing_border_color']):
+            raise FaceError('Border colors must be #RRGGBB colors.')
     if advanced.intersection(result):
         result = {**BACKGROUND_DEFAULTS, **result}
         if type(result["backing_enabled"]) is not bool:
@@ -158,8 +173,8 @@ def validate(document):
     version = document.get("schema_version")
     if type(version) is int and version > SCHEMA_VERSION:
         raise UnsupportedSchema(f"Face schema {version} requires a newer Lumi.")
-    if type(version) is not int or version not in (1, 2, 3, 4, 5, 6):
-        raise FaceError("Face schema_version must be 1, 2, 3, 4, 5, or 6.")
+    if type(version) is not int or version not in (1, 2, 3, 4, 5, 6, 7):
+        raise FaceError("Face schema_version must be 1 through 7.")
     allowed = {"schema_version", "id", "name", "description", "author", "license", "version", "panel", "defaults", "layout"}
     if version >= 2:
         allowed.add("assets")
@@ -201,6 +216,10 @@ def validate(document):
                 allowed.add("font")
             if version >= 5:
                 allowed.add("font_style")
+            if version >= 7:
+                allowed.add('backing_override')
+                if 'backing_override' in widget and type(widget['backing_override']) is not bool:
+                    raise FaceError('Text background override must be a boolean.')
             _fields(widget, allowed, "text widget")
             if "font" in widget and (not isinstance(widget["font"], str) or assets.get(widget["font"], {}).get("kind") != "font"):
                 raise FaceError("Text fonts must reference bundled font assets.")
@@ -225,10 +244,13 @@ def validate(document):
             _color(widget.get("color", "#FFFFFF"))
             plate = widget.get("plate", False)
             if isinstance(plate, dict):
-                _fields(plate, {"color", "alpha", "pad", "radius"}, "text backing")
+                _fields(plate, {"color", "alpha", "pad", "radius"} | ({'border_color', 'border_width'} if version >= 7 else set()), "text backing")
                 _color(plate.get("color", "#0C0E16"))
-                for field, default, high in (("alpha", 255, 255), ("pad", 6, 20), ("radius", 5, 30)):
+                for field, default, high in (("alpha", 255, 255), ("pad", 6, 64 if version >= 7 else 20), ("radius", 5, 120 if version >= 7 else 30)):
                     _number(plate.get(field, default), field, 0, high)
+                if version >= 7:
+                    _color(plate.get('border_color', '#FFFFFF'))
+                    _number(plate.get('border_width', 0), 'Border thickness', 0, 12)
             elif type(plate) is not bool:
                 raise FaceError("Text backing must be a boolean or an object.")
         elif kind == "image" and version >= 2:
@@ -296,11 +318,16 @@ def compile_layout(definition, options=None, asset_root=None):
                 widget[field] = options["accent"]
         if isinstance(widget.get("plate"), dict) and widget["plate"].get("color") == "$accent":
             widget["plate"]["color"] = options["accent"]
-        if widget["type"] == "text" and options.get("backing_enabled", False):
+        if widget["type"] == "text" and options.get("backing_enabled", False) and not widget.get('backing_override', False):
             # Retain the author's geometry, including zero padding/radius.
             plate = dict(widget["plate"]) if isinstance(widget.get("plate"), dict) else {}
             plate.update(color=options["backing_color"], alpha=round(options["backing_opacity"] * 255 / 100))
+            if options.get('backing_shape_enabled', False):
+                plate.update(pad=options['backing_padding'], radius=options['backing_radius'],
+                             border_color=options['backing_border_color'], border_width=options['backing_border_width'])
             widget["plate"] = plate
+        if isinstance(widget.get('plate'), dict) and widget['plate'].get('border_color') == '$accent':
+            widget['plate']['border_color'] = options['accent']
         role = widget.get("data")
         if role == "clock.time":
             widget["clock_format"] = options.get("time_format", "24h")
@@ -319,7 +346,7 @@ def compile_layout(definition, options=None, asset_root=None):
                     parts.append("{" + field + (":" + spec if spec else "") + "}")
             widget["format"] = "".join(parts)
     return Layout.from_spec({"id": definition["id"], "label": definition["name"], "strict": definition["schema_version"] >= 2,
-                             "interval": definition["layout"].get("interval", 2), "widgets": widgets})
+                             "interval": options.get('update_interval', definition["layout"].get("interval", 2)), "widgets": widgets})
 
 
 def sample_metrics(extreme=False):
@@ -476,6 +503,8 @@ def import_face(path):
 def with_options(definition, options=None):
     definition = deepcopy(validate(definition))
     selected = normalize_options(definition, options)
+    if CONTROL_OPTIONS.intersection(selected):
+        definition['schema_version'] = max(7, definition['schema_version'])
     if "time_format" in selected:
         definition["schema_version"] = max(6, definition["schema_version"])
     if set(BACKGROUND_DEFAULTS).intersection(selected):

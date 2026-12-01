@@ -633,3 +633,13 @@ def test_pending_face_choices_run_before_background_repair(tmp_path):
     thread.start();thread.join(3)
     assert not thread.is_alive()
     assert events==['first','second']
+
+
+def test_long_operation_errors_fit_the_bounded_control_envelope():
+    owner=Mock();owner.apply_face.side_effect=ValueError('💥'*70000)
+    server=service.ControlServer(session=owner)
+    request=service.Request('apply_face',{'face_id':'builtin:telemetry'})
+    server._execute(request)
+    event=request.events.get_nowait()
+    assert len(event['error'])==service.MAX_ERROR_CHARS
+    assert len(service._encode(event))<service.MAX_MESSAGE

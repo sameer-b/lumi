@@ -11,11 +11,11 @@ recorded separately; authorized merge exceptions restore branch protection.
 
 - [x] Ship Save / Save and apply / overwrite for user Faces, with conflict checks (#36).
 - [x] Ship visible queued/applying/error/retry feedback with elapsed time (#36).
-- [ ] Persist and display what/when was last successfully applied.
-- [ ] Per-text-layer background color/opacity, padding/corner radius in pixels, border color/thickness, with explicit overrides of global styling.
-- [ ] Make per-Face refresh delay configurable without changing conservative USB waits.
-- [ ] Run static analysis, review findings, fix confirmed bugs and add repeatable checks.
-- [ ] Find and measure further performance improvements; retain exact output comparisons.
+- [x] Persist and display what/when was last successfully applied.
+- [x] Per-text-layer background color/opacity, padding/corner radius in pixels, border color/thickness, with explicit overrides of global styling.
+- [x] Make per-Face refresh delay configurable without changing conservative USB waits.
+- [x] Run static analysis, review findings, fix confirmed bugs and add repeatable checks.
+- [x] Find and measure further performance improvements; retain exact output comparisons.
 - [ ] Add more colorful, maximalist and minimalist themes with offline previews/sharing.
 - [ ] Re-run regression testing against final built artifacts, not only source checkouts.
 - [ ] Install verified builds while preserving current settings and rollback.
@@ -24,8 +24,8 @@ recorded separately; authorized merge exceptions restore branch protection.
 ## Missing features selected for implementation
 
 - [ ] Gallery search/category filtering for the growing theme collection.
-- [ ] Explicit last-applied time after reopening the GUI, including other clients.
-- [ ] User-controlled refresh delay in gallery, editor, CLI and shared Face defaults.
+- [x] Explicit last-applied time after reopening the GUI, including other clients.
+- [x] User-controlled refresh delay in gallery, editor, CLI and shared Face defaults.
 - [ ] Keyboard-friendly apply/retry status and durable editing controls.
 - [ ] Built-in colorful/maximalist/minimalist collections with clear category metadata.
 

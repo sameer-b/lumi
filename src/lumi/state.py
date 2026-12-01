@@ -1,5 +1,6 @@
 """Validated, atomic playback, brightness, and upload-history persistence."""
 from pathlib import Path
+from datetime import datetime, timezone
 from typing import Optional
 
 from lumi.storage import ConfigError, SCHEMA_VERSION, Store
@@ -8,6 +9,36 @@ STATE_DIR = Path.home() / ".config" / "lumi"
 STATE_FILE = STATE_DIR / "state.json"
 BRIGHTNESS_FILE = STATE_DIR / "brightness"
 UPLOADS_FILE = STATE_DIR / "uploads.json"
+APPLICATION_FILE = STATE_DIR / "application.json"
+
+
+def _application(value):
+    if value is None:
+        return None
+    if not isinstance(value, dict) or value.get('kind') not in ('face', 'image', 'video', 'overlay'):
+        raise ConfigError('Invalid last-application record.')
+    if not isinstance(value.get('name'), str) or not 1 <= len(value['name']) <= 256 or not value['name'].isprintable():
+        raise ConfigError('Application name must be bounded printable text.')
+    if value.get('id') is not None and (not isinstance(value['id'], str) or len(value['id']) > 256 or not value['id'].isprintable()):
+        raise ConfigError('Invalid application identifier.')
+    try:
+        moment = datetime.fromisoformat(value['applied_at'])
+        if moment.tzinfo is None:
+            raise ValueError('Timezone required')
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ConfigError('Application time must include a timezone.') from exc
+    return {**value, 'schema_version': SCHEMA_VERSION}
+
+
+def save_application(kind, name, identifier=None):
+    clean = ''.join(char if char.isprintable() else ' ' for char in str(name)).strip()[:256] or 'Untitled'
+    Store(APPLICATION_FILE, _application, lambda: None).write({
+        'kind': kind, 'name': clean, 'id': identifier,
+        'applied_at': datetime.now(timezone.utc).isoformat(timespec='microseconds')})
+
+
+def load_application():
+    return Store(APPLICATION_FILE, _application, lambda: None).read()
 
 
 def _playback(value):

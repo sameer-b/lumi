@@ -92,3 +92,12 @@ Since 0.2.0rc2, `performance` is a thread-safe read-only handler (like `metrics`
 accepts no parameters, and bypasses the serial operation queue. Snapshots include
 approximate current owner metadata; fields may span a concurrent state change.
 No device methods or configuration writes are called from that handler.
+
+Status includes `last_applied` (null or `{schema_version: 1, kind, name,
+applied_at, id?}`) and `activity_error`. The timestamp is timezone-aware ISO UTC;
+GUI clients format it locally. Only successful explicit display operations write
+`~/.config/lumi/application.json`; offline saves and automatic restoration do not.
+Metadata errors are reported separately from a completed display operation.
+Face options also accept `update_interval` (integer 2–60), shared backing shape
+controls and schema-7 per-layer styling through Face definitions. Error text is
+bounded to 2,048 characters so even Unicode failures fit the 64 KiB envelope.

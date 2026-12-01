@@ -337,3 +337,33 @@ the Face name sent to the panel, or confirms that it was saved for a disconnecte
 panel. Errors stop the animation and offer **Retry**, which resubmits the exact
 failed Face/settings even if you have browsed elsewhere. Old request completions
 do not clear the newest request's progress. Timers stop when finished or closed.
+
+### Individual backgrounds, borders and refresh delay
+
+Open **Edit face**, select a text layer, and choose **Background and border…**.
+Enable **Use individual styling** to give that clock/readout its own color,
+opacity, padding, corner radius and border. **Show background** can disable only
+that layer's backing. Turning individual styling off resumes shared styling.
+The shared Background dialog optionally sets geometry/borders for layers without
+individual overrides. Changes participate in undo/redo and Save / Save and apply.
+
+Padding is measured from the text to the inside of the border. Border thickness
+adds to the outer bounds. The preview and mask-budget validation catch oversized
+styles before applying. Text/borders stay solid; the panel's binary visibility
+mask limits blending of translucent fills over video.
+
+**Refresh delay** offers Face default or 2–60 seconds in the gallery and editor.
+It is the delay after a completed frame; transfer time is additional. Clock-only
+Faces still wake at visible time boundaries. Explicit longer delays also reduce
+native sensor polling; an open sensor preview temporarily polls more often.
+`lumi face apply builtin:telemetry --interval 30` selects a 30-second delay;
+`face export` accepts the same flag. Schema 7 adds optional `update_interval`,
+shared `backing_shape_enabled`, `backing_padding`, `backing_radius`,
+`backing_border_color`, `backing_border_width`; text `backing_override` and plate
+`border_color`/`border_width`. Older versions reject schema 7 without overwriting
+it. Existing definitions do not acquire new geometry unless requested.
+
+The gallery's **Last applied** line persists the name and local date/time of the
+last successful explicit face, overlay, image or video application. Offline
+saves, clock ticks and reconnect restoration leave it unchanged. A successful
+transfer confirms protocol completion, not independent visual verification.

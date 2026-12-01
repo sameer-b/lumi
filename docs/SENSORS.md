@@ -43,3 +43,9 @@ Provider durations and subprocess attempts are recorded by the thread-safe owner
 performance recorder, whose process CPU totals include the sampler. Native poll
 timeouts remain in effect; closing/powering off the owner stops its sampler.
 Physical-session CPU, kernel wakeups, and soak evidence remain tracked in #10.
+
+An explicit Face `update_interval` (2–60 seconds) raises the active provider's
+polling period to at least that delay. Defaults retain the existing 10-second
+native / 15-second external periods. Preview leases temporarily use their
+normal 2-/5-second periods, and expire normally. A clock-only Face activates no
+native providers. This reduces scheduled polling, not a measured power claim.

@@ -46,6 +46,11 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg libegl1 libopengl0 desktop-file-utils libglib2.0-bin
+      - name: Static correctness and security checks
+        if: matrix.python == '3.11'
+        run: |
+          python -m pip install ruff==0.17.6 bandit==1.9.4
+          python tools/static_audit.py
       - name: Check installer syntax
         run: bash -n install.sh uninstall.sh
       - name: Build source archive and wheel

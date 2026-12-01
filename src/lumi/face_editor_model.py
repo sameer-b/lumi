@@ -47,6 +47,8 @@ class FaceEditorModel:
 
     def update(self, index, changes, remove=()):
         candidate = deepcopy(self.document)
+        if 'backing_override' in changes:
+            candidate['schema_version'] = max(7, candidate['schema_version'])
         widget = candidate['layout']['widgets'][index]
         for key in remove:
             widget.pop(key, None)
@@ -155,6 +157,23 @@ class FaceEditorModel:
 
     def set_time_format(self, value):
         self._commit(faces.with_options(self.document, {"time_format": value}))
+
+    def set_interval(self, value):
+        if value is None:
+            candidate = deepcopy(self.document)
+            candidate['defaults'].pop('update_interval', None)
+            self._commit(candidate)
+        else:
+            self._commit(faces.with_options(self.document, {'update_interval': value}))
+
+    def set_layer_background(self, index, plate, override=True):
+        candidate = deepcopy(self.document)
+        widget = candidate['layout']['widgets'][index]
+        if widget['type'] != 'text':
+            raise FaceError('Choose a text layer to customize its background.')
+        candidate['schema_version'] = max(7, candidate['schema_version'])
+        widget.update(plate=deepcopy(plate), backing_override=override)
+        self._commit(candidate)
 
     def set_backgrounds(self, options):
         self._commit(faces.with_options(self.document, options))

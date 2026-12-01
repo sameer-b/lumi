@@ -27,6 +27,16 @@ class PanelSession:
         self.next_connect = 0.0
         self.next_frame = float("inf")
         self.emit = lambda event, *args: None
+        self.activity_error = ''
+
+    def _record_application(self, kind, name, identifier=None):
+        from lumi.log import logger
+        try:
+            state.save_application(kind, name, identifier)
+            self.activity_error = ''
+        except (OSError, ValueError) as exc:
+            self.activity_error = str(exc)[:320]
+            logger.warning('Display operation completed, but its timestamp could not be saved: %s', self.activity_error)
 
     def performance(self):
         """Return a snapshot without touching the panel or configuration."""
@@ -39,9 +49,15 @@ class PanelSession:
 
     def status(self):
         dev = self.dev
+        try:
+            application = state.load_application()
+        except (OSError, ValueError) as exc:
+            application = None
+            self.activity_error = str(exc)[:320]
         return {
             "state": self.connection_state, "error": self.last_error,
             "face_id": self.face_id,
+            "last_applied": application, "activity_error": self.activity_error,
             "playing": self.playing, "brightness": state.load_brightness(),
             "width": dev.width if dev else self.device_options.get("width") or 480,
             "height": dev.height if dev else self.device_options.get("height") or 480,
@@ -113,8 +129,11 @@ class PanelSession:
 
     def _renderer(self, cfg):
         self.dev.overlay_timing = cfg.get("transfer_mode", "auto")
-        keys = overlay.get_layout(cfg).keys
-        return overlay.OverlayRenderer(cfg, panel=self.dev.width, metrics=self.sensor_hub.view(keys))
+        layout = overlay.get_layout(cfg)
+        saved = cfg.get('face', {})
+        explicit_interval = ('update_interval' in saved.get('options', {}) or 'update_interval' in saved.get('definition', {}).get('defaults', {})) if cfg.get('layout') == 'face' else False
+        metrics = self.sensor_hub.view(layout.keys, interval=layout.interval if explicit_interval else None)
+        return overlay.OverlayRenderer(cfg, panel=self.dev.width, metrics=metrics, prepared_layout=layout)
 
     def tick(self):
         if self.connection_state == "powered_off":
@@ -189,6 +208,7 @@ class PanelSession:
         state.save_last(mode, path, device_name=path)
         self.playing = path
         self._restore_overlay()
+        self._record_application(mode, path.rsplit('/', 1)[-1], path)
         return self.status()
 
     def stop(self):
@@ -204,6 +224,7 @@ class PanelSession:
         state.save_last("image", path, rotate=rotate)
         self.playing = None
         self._restore_overlay()
+        self._record_application('image', Path(path).name, str(path))
         return self.status()
 
     def upload(self, path, mode="video", name=None, rotate=0, play=True, source_path=None):
@@ -259,6 +280,7 @@ class PanelSession:
             state.save_last(mode, source_path or path, device_name=destination, rotate=rotate)
             self.playing = destination
             self._restore_overlay()
+            self._record_application(mode, destination.rsplit('/', 1)[-1], destination)
         else:
             self.playing = None  # Both upload paths stop the previous decoder.
         self._uploads[key] = destination
@@ -319,6 +341,7 @@ class PanelSession:
             self.sensor_hub.activate(())
             self.next_frame = float("inf")
             dev.clear_overlay()
+        self._record_application('overlay', cfg['face']['definition']['name'] if enabled and cfg.get('layout') == 'face' else (f"{cfg['layout']} overlay" if enabled else 'Overlay off'))
         return self.status()
 
     def apply_face(self, face_id, options=None):
@@ -333,7 +356,7 @@ class PanelSession:
             # classifying its local styling as corruption and restoring backups.
             definition["schema_version"] = max(4, definition["schema_version"])
         requested = dict(chosen)
-        if faces.FONT_OPTIONS.intersection(chosen) or "time_format" in chosen:
+        if faces.FONT_OPTIONS.intersection(chosen) or "time_format" in chosen or faces.CONTROL_OPTIONS.intersection(chosen):
             definition = faces.with_options(definition, chosen)
             chosen = dict(definition["defaults"])
         faces.check_budget(definition, chosen)
@@ -383,6 +406,7 @@ class PanelSession:
             raise DeviceError(f"Face change failed ({exc}); previous overlay restored.") from exc
         self.renderer, self.face_id = renderer, face_id
         self.next_frame = time.monotonic() + max(.1, renderer.interval)
+        self._record_application('face', definition['name'], face_id)
         return self.status()
 
     def close(self, power_off=True):

@@ -165,3 +165,41 @@ def test_opening_and_closing_window_only_attaches_and_detaches(qt_app, tmp_path,
         device.assert_not_called()
         systemd.assert_not_called()
     assert calls == ["connect"]
+
+
+def test_hidden_or_minimized_windows_pause_all_preview_timers(qt_app):
+    from PySide6.QtWidgets import QMainWindow,QWidget,QTabWidget,QCheckBox,QVBoxLayout
+    from PySide6.QtCore import QTimer
+    from PySide6.QtGui import QPixmap
+    from lumi.gui import MainWindow
+    from lumi.preview import RoundPreview
+    window=MainWindow.__new__(MainWindow);QMainWindow.__init__(window)
+    window.tabs=QTabWidget();window.media_page=QWidget();window.overlay_page=QWidget()
+    window.tabs.addTab(window.media_page,'Media');window.tabs.addTab(window.overlay_page,'Overlay')
+    window.setCentralWidget(window.tabs)
+    window.preview=RoundPreview();QVBoxLayout(window.media_page).addWidget(window.preview)
+    window.overlay_cb=QCheckBox();window.overlay_cb.setChecked(True)
+    window._ov_preview_timer=QTimer(window)
+    window.preview._frames=[QPixmap(8,8),QPixmap(8,8)]
+    window.preview._start_frame_timer(100)
+    with patch.object(window.preview,'_render_overlay_pixmap'):
+        try:
+            window._sync_preview_activity()
+            assert not window.preview._frame_timer.isActive()
+            window.show();qt_app.processEvents()
+            assert window.preview._frame_timer.isActive()
+            assert window.preview._overlay_timer.isActive()
+            window.showMinimized();qt_app.processEvents()
+            assert not window.preview._frame_timer.isActive()
+            assert not window.preview._overlay_timer.isActive()
+            assert not window._ov_preview_timer.isActive()
+            assert len(window.preview._frames)==2
+            window.showNormal();qt_app.processEvents()
+            assert window.preview._frame_timer.isActive()
+            window.tabs.setCurrentWidget(window.overlay_page);window._sync_preview_activity()
+            assert window._ov_preview_timer.isActive()
+            assert not window.preview._frame_timer.isActive()
+            window.hide();qt_app.processEvents()
+            assert not window._ov_preview_timer.isActive()
+        finally:
+            window._closing=True;window.deleteLater();qt_app.processEvents()

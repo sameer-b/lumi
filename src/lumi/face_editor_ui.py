@@ -165,6 +165,14 @@ class FaceEditor(QDialog):
         self.time_format.currentIndexChanged.connect(lambda: self._action(lambda: self.model.set_time_format(self.time_format.currentData())))
         maps.addWidget(self.time_format)
         maps.addStretch(1); root.addLayout(maps)
+        refresh_row = QHBoxLayout()
+        refresh_row.addWidget(QLabel('Refresh delay'))
+        self.refresh_delay = QSpinBox(); self.refresh_delay.setRange(1, 60)
+        self.refresh_delay.setSpecialValueText('Face default'); self.refresh_delay.setSuffix(' s')
+        self.refresh_delay.setToolTip('Delay after each completed frame; transfer time is additional.')
+        self.refresh_delay.valueChanged.connect(lambda value: self._action(lambda: self.model.set_interval(value if value > 1 else None)))
+        refresh_row.addWidget(self.refresh_delay); refresh_row.addStretch(1)
+        root.addLayout(refresh_row)
         self.status = QLabel('Sample preview. Earlier layers are drawn underneath later layers.')
         self.status.setTextFormat(Qt.TextFormat.PlainText); self.status.setWordWrap(True); root.addWidget(self.status)
         actions = QHBoxLayout()
@@ -185,12 +193,15 @@ class FaceEditor(QDialog):
         row = self.layers.currentRow() if select is None else select
         try:
             action()
-            self.status.setText('Preview updated. Save a copy to keep your changes.')
+            self.status.setText('Preview updated. Save to keep your changes.' if self.model.can_overwrite else 'Preview updated. Save a copy to keep your changes.')
             self._refresh(row)
         except (ValueError, OSError, IndexError) as exc:
             self.status.setText(str(exc))
 
     def _refresh(self, selected=0):
+        self.refresh_delay.blockSignals(True)
+        self.refresh_delay.setValue(self.model.document['defaults'].get('update_interval', 1))
+        self.refresh_delay.blockSignals(False)
         self.time_format.blockSignals(True)
         self.time_format.setCurrentIndex(self.time_format.findData(self.model.document['defaults'].get('time_format', '24h')))
         self.time_format.blockSignals(False)
@@ -265,7 +276,14 @@ class FaceEditor(QDialog):
             font_button = QPushButton(font_catalog.label(selector, self.model.document))
             font_button.clicked.connect(lambda checked=False, i=index: self._layer_font(i))
             self.form.addRow('Font', font_button)
-            plate = QCheckBox(); plate.setChecked(bool(widget.get('plate', False))); self.fields['plate'] = plate; self.form.addRow('Text backing', plate)
+            plate = QCheckBox()
+            inherited = self.model.document['defaults'].get('backing_enabled', False) and not widget.get('backing_override', False)
+            self._backing_initial_checked = bool(widget.get('plate', False)) or bool(inherited)
+            plate.setChecked(self._backing_initial_checked)
+            self.fields['plate'] = plate; self.form.addRow('Text backing', plate)
+            background_button = QPushButton('Background and border…')
+            background_button.clicked.connect(lambda checked=False, i=index: self._layer_background(i))
+            self.form.addRow('Individual style', background_button)
         elif kind in ('bar', 'plate'):
             for field, default in ([('fg', '$accent'), ('bg', '#202030')] if kind == 'bar' else [('color', '#101020'), ('alpha', 255)]):
                 line(field, widget.get(field, default))
@@ -298,7 +316,10 @@ class FaceEditor(QDialog):
                     changes['data'] = source; remove += ['text']
                     if source != widget.get('data'):
                         remove += ['format']
-                changes['plate'] = widget.get('plate') or True if self.fields['plate'].isChecked() else False
+                changes['plate'] = widget.get('plate', False)
+                if self.fields['plate'].isChecked() != self._backing_initial_checked:
+                    changes['plate'] = (widget.get('plate') or True) if self.fields['plate'].isChecked() else False
+                    changes['backing_override'] = True
             elif kind == 'bar':
                 changes.update(fg=values['fg'], bg=values['bg'], data=self.fields['source'].currentText())
             elif kind == 'plate':
@@ -355,6 +376,16 @@ class FaceEditor(QDialog):
         dialog = BackgroundDialog(self.model.document, parent=self)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             self._action(lambda: self.model.set_backgrounds(dialog.options))
+
+    def _layer_background(self, index):
+        from lumi.background_ui import BackgroundDialog
+        try:
+            dialog = BackgroundDialog(self.model.document, parent=self, layer_index=index)
+        except (OSError, ValueError, IndexError) as exc:
+            self.status.setText(f'Background unavailable: {exc}')
+            return
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self._action(lambda: self.model.set_layer_background(index, dialog.layer_plate, dialog.layer_override), index)
 
     def _save(self, apply, copy=False):
         try:

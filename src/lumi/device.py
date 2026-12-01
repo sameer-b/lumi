@@ -243,7 +243,7 @@ class Device:
                     f"mask_init={mask_init_reply[:128]!r}, mask={mask_reply[:128]!r}")
         for reply in (init_reply, color_reply, mask_init_reply, mask_reply):
             if any(word in reply.lower() for word in ("error", "fail", "invalid")):
-                raise DeviceError(f"Panel rejected overlay: {reply}")
+                raise DeviceError(f"Panel rejected overlay: {reply[:160]}")
 
     def clear_overlay(self) -> None:
         """Hide the overlay using a single corner pixel behind the round bezel.
