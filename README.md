@@ -400,3 +400,6 @@ GPL-3.0-or-later. The rev C serial transport in `src/lumi/lcd/` is vendored from
 [`turing-smart-screen-python`](https://github.com/mathoudebine/turing-smart-screen-python)
 (GPL-3.0-or-later, © Matthieu Houdebine et al.). The media pipeline, GUI,
 round-preview, and device-storage support are original to Lumi.
+
+Try three bundled [glass-inspired themes](docs/GLASS_THEMES.md): Glacier, Midnight
+and Orchid. Pick one in **Faces** and apply it over your current media.

@@ -42,7 +42,8 @@ def owner():
 def test_builtin_faces_are_packaged_renderable_and_within_mask_budget():
     catalog, errors = faces.catalog()
     builtins = {key: value for key, value in catalog.items() if key.startswith("builtin:")}
-    assert set(builtins) == {"builtin:minimal-clock", "builtin:telemetry", "builtin:compact-stats"}
+    assert set(builtins) == {"builtin:minimal-clock", "builtin:telemetry", "builtin:compact-stats",
+                             "builtin:glass-glacier", "builtin:glass-midnight", "builtin:glass-orchid"}
     assert not [error for error in errors if "builtin" in error]
     for document in builtins.values():
         for unit in ("MHz", "GHz"):

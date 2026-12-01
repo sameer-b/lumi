@@ -19,6 +19,7 @@ from lumi.cache import ByteCache
 from lumi.storage import ConfigError, atomic_bytes
 
 ASSET_DIR = Path.home() / ".local/share/lumi/face-assets"
+PACKAGED_IMAGES = Path(__file__).with_name("face_data") / "artwork"
 MAX_MANIFEST = 256 * 1024
 MAX_BUNDLE = 32 * 1024 * 1024
 MAX_ASSETS = 16
@@ -137,11 +138,51 @@ def staged(blobs, manifest, inspected):
         yield Path(directory)
 
 
+def packaged_image(asset):
+    """Resolve checksum-addressed, original package artwork without disk writes."""
+    digest = asset.get("sha256", "")
+    if asset.get("kind") != "image" or not isinstance(digest, str) or not _SHA.fullmatch(digest):
+        return None
+    path = PACKAGED_IMAGES / (digest + ".png")
+    if not path.exists() and not path.is_symlink():
+        return None
+    if path.is_symlink() or not path.is_file():
+        raise FaceError("Packaged artwork changed; reinstall Lumi to repair it.")
+    info = path.stat()
+    key = (str(path), digest, asset["bytes"], info.st_mtime_ns, info.st_size, info.st_ino)
+    if _VERIFIED.get(key) is None:
+        if info.st_size != asset["bytes"] or info.st_size > MAX_IMAGE:
+            raise FaceError("Packaged artwork size changed; reinstall Lumi to repair it.")
+        data = path.read_bytes()
+        if hashlib.sha256(data).hexdigest() != digest:
+            raise FaceError("Packaged artwork checksum changed; reinstall Lumi to repair it.")
+        inspect_bytes(data, "image")
+        _VERIFIED.put(key, True, 256)
+    return path
+
+
+def materialize_images(definition):
+    """Keep accepted package artwork across future catalog changes."""
+    for name, asset in definition.get("assets", {}).items():
+        source = packaged_image(asset)
+        if source is None:
+            continue
+        destination = ASSET_DIR / asset["sha256"]
+        if destination.exists() or destination.is_symlink():
+            resolve(asset)  # Reject corrupt stored copies instead of hiding damage.
+            continue
+        data = source.read_bytes()
+        install({name: data}, {name: asset}, inspected={name: inspect_bytes(data, "image")})
+
+
 def resolve(asset, root=None):
     path = (ASSET_DIR if root is None else Path(root)) / asset["sha256"]
     if root is None and not path.exists() and not path.is_symlink():
         from lumi.font_catalog import packaged_path
         packaged = packaged_path(asset)
+        if packaged is not None:
+            return packaged
+        packaged = packaged_image(asset)
         if packaged is not None:
             return packaged
     if path.is_symlink() or not path.is_file():

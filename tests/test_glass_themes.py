@@ -1,0 +1,84 @@
+"""Theme assets remain usable offline, portable and within device limits."""
+from copy import deepcopy
+from unittest.mock import Mock, patch
+
+import pytest
+
+from lumi import face_assets, faces, font_catalog, overlay, sensors
+from lumi.session import PanelSession
+
+THEMES = ('glass-glacier', 'glass-midnight', 'glass-orchid')
+
+
+@pytest.fixture
+def library(tmp_path, monkeypatch):
+    monkeypatch.setattr(face_assets, 'ASSET_DIR', tmp_path / 'assets')
+    monkeypatch.setattr(faces, 'USER_DIR', tmp_path / 'faces')
+    monkeypatch.setattr(overlay, 'CONFIG_FILE', tmp_path / 'overlay.json')
+    monkeypatch.setattr(sensors, 'default_sources', lambda: [])
+    overlay.save_config({'enabled': False})
+    return tmp_path
+
+
+@pytest.mark.parametrize('slug', THEMES)
+def test_glass_themes_preview_without_writes_and_share_without_package_artwork(slug, library, monkeypatch):
+    doc = faces.get('builtin:' + slug)
+    for entry in font_catalog.entries():
+        for unit in ('MHz', 'GHz'):
+            faces.check_budget(doc, {'font_family': 'builtin:' + entry['id'], 'frequency_unit': unit})
+    faces.preview(doc)
+    assert not face_assets.ASSET_DIR.exists()
+    output = library / (slug + '.lumiface')
+    faces.export_face('builtin:' + slug, output)
+    exported, blobs = face_assets.read_bundle(output, faces.validate)
+    assert len(blobs) == len(doc['assets']) + 1  # Complete Inter license and bytes.
+    face_id = faces.import_face(output)
+    monkeypatch.setattr(face_assets, 'PACKAGED_IMAGES', library / 'no-package-artwork')
+    with patch.object(font_catalog, '_catalog', return_value={}):
+        faces.check_budget(faces.get(face_id))
+        assert faces.preview(faces.get(face_id), size=185).getbbox()
+
+
+def test_applied_glass_snapshot_survives_removed_package_artwork(library, monkeypatch):
+    owner = PanelSession()
+    owner.dev = Mock(width=480, height=480)
+    owner.connection_state = 'ready'
+    owner.playing = 'current-video'
+    result = owner.apply_face('builtin:glass-midnight')
+    assert result['playing'] == 'current-video'
+    chosen = overlay.load_config()['face']
+    assert chosen['id'] == 'builtin:glass-midnight'
+    assert all((face_assets.ASSET_DIR / asset['sha256']).is_file()
+               for asset in chosen['definition']['assets'].values())
+    monkeypatch.setattr(face_assets, 'PACKAGED_IMAGES', library / 'no-package-artwork')
+    with patch.object(font_catalog, '_catalog', return_value={}):
+        faces.check_budget(chosen['definition'], chosen['options'])
+
+
+def test_corrupt_package_artwork_fails_before_device_or_configuration_changes(library, monkeypatch):
+    artwork = library / 'bad-artwork'
+    artwork.mkdir()
+    asset = next(iter(faces.get('builtin:glass-glacier')['assets'].values()))
+    (artwork / (asset['sha256'] + '.png')).write_bytes(b'x' * asset['bytes'])
+    monkeypatch.setattr(face_assets, 'PACKAGED_IMAGES', artwork)
+    owner = PanelSession()
+    owner.dev = Mock(width=480, height=480)
+    owner.connection_state = 'ready'
+    before = overlay.CONFIG_FILE.read_bytes()
+    with pytest.raises(faces.FaceError, match='checksum changed'):
+        owner.apply_face('builtin:glass-glacier')
+    assert overlay.CONFIG_FILE.read_bytes() == before
+    assert not owner.dev.mock_calls
+
+
+def test_package_artwork_symlinks_and_explicit_staging_roots_are_not_fallbacks(library, monkeypatch):
+    asset = deepcopy(next(iter(faces.get('builtin:glass-glacier')['assets'].values())))
+    original = face_assets.resolve(asset)
+    fake = library / 'fake-artwork'
+    fake.mkdir()
+    (fake / (asset['sha256'] + '.png')).symlink_to(original)
+    monkeypatch.setattr(face_assets, 'PACKAGED_IMAGES', fake)
+    with pytest.raises(faces.FaceError, match='artwork changed'):
+        face_assets.resolve(asset)
+    with pytest.raises(faces.FaceError, match='missing'):
+        face_assets.resolve(asset, root=library / 'empty-stage')
