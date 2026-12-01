@@ -45,7 +45,7 @@ def test_malformed_age_never_discards_an_otherwise_valid_reading(age):
     assert result['cpu.test'].value==42 and result['cpu.test'].age_s is None
 
 
-def test_status_rows_distinguish_missing_delayed_and_legacy_samples():
+def test_status_rows_distinguish_missing_delayed_and_legacy_samples(qt_app):
     from lumi.sensor_status_ui import reading_rows
     rows=reading_rows(['cpu.live','cpu.late','cpu.legacy','cpu.missing'],{'available':True,'samples':{
         'cpu.live':{'value':42,'unit':'MHz','rate':0,'age_s':1,'stale':False},
