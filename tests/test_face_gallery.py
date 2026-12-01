@@ -218,3 +218,97 @@ def test_time_format_picker_previews_and_queues_one_change(gallery, qt_app):
     assert gallery.worker.client.request.call_args.kwargs['options']['time_format']=='12h'
     _select(gallery,'builtin:telemetry')
     assert not gallery.face_time.isEnabled()
+
+
+def test_apply_feedback_is_visible_while_queued_and_sending_then_stops(gallery, qt_app):
+    assert gallery.face_progress.isHidden()
+    assert not gallery._face_feedback_timer.isActive()
+    _select(gallery,'builtin:rgb-spectrum')
+    gallery._submit_face()
+    assert 'Queued: RGB' in gallery.face_status.text()
+    assert not gallery.face_progress.isHidden()
+    assert not gallery.face_elapsed.isHidden()
+    assert gallery._face_feedback_timer.isActive()
+    assert gallery.face_progress.minimum()==gallery.face_progress.maximum()==0
+    def request(operation,**params):
+        assert 'Applying RGB' in gallery.face_status.text()
+        assert gallery._face_feedback_timer.isActive()
+        return {'state':'ready'}
+    gallery.worker.client.request.side_effect=request
+    qt_app.processEvents()
+    assert 'sent to panel' in gallery.face_status.text()
+    assert gallery.face_progress.isHidden() and gallery.face_elapsed.isHidden()
+    assert not gallery._face_feedback_timer.isActive()
+    assert gallery.face_retry.isHidden()
+
+
+def test_failed_apply_retry_keeps_exact_failed_choice_after_browsing(gallery,qt_app):
+    _select(gallery,'builtin:telemetry')
+    gallery.face_unit.setCurrentText('MHz')
+    failed_options=dict(gallery._face_options)
+    gallery.worker.client.request.side_effect=RuntimeError('Panel is unavailable')
+    gallery._submit_face();qt_app.processEvents()
+    assert 'Panel is unavailable' in gallery.face_status.text()
+    assert not gallery.face_retry.isHidden()
+    assert gallery.face_progress.isHidden()
+    assert not gallery._face_feedback_timer.isActive()
+    _select(gallery,'builtin:rgb-arcade')
+    gallery.worker.client.request.side_effect=None
+    gallery.face_retry.click()
+    assert gallery.face_retry.isHidden()
+    qt_app.processEvents()
+    assert gallery.worker.client.request.call_args.kwargs['face_id']=='builtin:telemetry'
+    assert gallery.worker.client.request.call_args.kwargs['options']==failed_options
+    assert 'Telemetry sent to panel' in gallery.face_status.text()
+
+
+def test_obsolete_completion_cannot_stop_latest_apply_feedback(gallery,qt_app):
+    _select(gallery,'builtin:minimal-clock');gallery._submit_face()
+    old=gallery._face_generation
+    _select(gallery,'builtin:rgb-pulse');gallery._submit_face()
+    gallery._on_face_applied(old,'builtin:minimal-clock',{'state':'ready'})
+    gallery._on_face_failed(old,'builtin:minimal-clock','obsolete error')
+    assert gallery._face_feedback_timer.isActive()
+    assert not gallery.face_progress.isHidden()
+    assert gallery.face_retry.isHidden()
+    assert 'RGB' in gallery.face_status.text()
+    qt_app.processEvents()
+    assert not gallery._face_feedback_timer.isActive()
+
+
+def test_offline_saved_face_finishes_feedback_without_retry(gallery,qt_app):
+    gallery.worker.client.request.return_value={'state':'disconnected'}
+    gallery._submit_face();qt_app.processEvents()
+    assert 'Face saved' in gallery.face_status.text()
+    assert gallery.face_progress.isHidden() and gallery.face_retry.isHidden()
+    assert not gallery._face_feedback_timer.isActive()
+
+
+def test_elapsed_feedback_uses_monotonic_clock(gallery):
+    gallery._face_clock=Mock()
+    gallery._face_clock.isValid.return_value=True
+    gallery._face_clock.elapsed.return_value=7100
+    gallery._update_face_elapsed()
+    assert gallery.face_elapsed.text()=='7s elapsed'
+
+
+def test_editor_updated_defaults_replace_old_history_without_changing_live_snapshot(gallery,qt_app):
+    from lumi.face_editor_model import FaceEditorModel
+    face_id=faces.duplicate('builtin:minimal-clock','My clock')
+    snapshot={'id':face_id,'definition':faces.get(face_id),'options':{'accent':'#123456'}}
+    overlay.save_config({'enabled':True,'layout':'face','face':snapshot,
+        'face_options':{face_id:{'time_format':'24h','accent':'#123456'},'builtin:telemetry':{'accent':'#ABCDEF'}}})
+    before=overlay.load_config()['face']
+    model=FaceEditorModel(faces.get(face_id),face_id=face_id)
+    model.set_time_format('12h');model.save('My clock')
+    gallery._editor_saved(face_id,False)
+    qt_app.processEvents()
+    gallery.worker.client.request.assert_not_called()
+    cfg=overlay.load_config()
+    assert cfg['face']==before
+    assert face_id not in cfg['face_options']
+    assert cfg['face_options']['builtin:telemetry']['accent']=='#ABCDEF'
+    assert gallery.face_time.currentData()=='12h'
+    gallery._editor_saved(face_id,True);qt_app.processEvents()
+    assert gallery.worker.client.request.call_args.kwargs['face_id']==face_id
+    assert gallery.worker.client.request.call_args.kwargs['options']['time_format']=='12h'

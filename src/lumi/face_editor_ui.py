@@ -110,18 +110,18 @@ class _Canvas(QGraphicsView):
 class FaceEditor(QDialog):
     saved = Signal(str, bool)
 
-    def __init__(self, definition, options=None, parent=None):
+    def __init__(self, definition, options=None, parent=None, face_id=None):
         super().__init__(parent)
-        self.model = FaceEditorModel(definition, options)
+        self.model = FaceEditorModel(definition, options, face_id)
         self.saved_id = None
         self.setWindowTitle('Face editor')
         self.resize(1050, 780)
         root = QVBoxLayout(self)
-        hint = QLabel('Drag square anchors to move layers. Snapping uses panel pixels. Save creates a new Face; your current panel stays unchanged until you apply it.')
+        hint = QLabel('Drag square anchors to move layers. Save updates this Face; Save and apply also updates your panel.' if self.model.can_overwrite else 'Drag square anchors to move layers. Built-in Faces stay unchanged; save an editable copy, then edit that copy in place.')
         hint.setWordWrap(True); root.addWidget(hint)
         top = QHBoxLayout()
-        self.name = QLineEdit((definition['name'][:58] + ' edit')); self.name.setMaxLength(64)
-        top.addWidget(QLabel('Copy name')); top.addWidget(self.name, 1)
+        self.name = QLineEdit(definition['name'] if self.model.can_overwrite else (definition['name'][:58] + ' edit')); self.name.setMaxLength(64)
+        top.addWidget(QLabel('Face name' if self.model.can_overwrite else 'Copy name')); top.addWidget(self.name, 1)
         self.grid = QSpinBox(); self.grid.setRange(1, 40); self.grid.setValue(10)
         top.addWidget(QLabel('Snap')); top.addWidget(self.grid)
         for label, action in [('Undo', self.model.undo), ('Redo', self.model.redo)]:
@@ -168,8 +168,13 @@ class FaceEditor(QDialog):
         self.status = QLabel('Sample preview. Earlier layers are drawn underneath later layers.')
         self.status.setTextFormat(Qt.TextFormat.PlainText); self.status.setWordWrap(True); root.addWidget(self.status)
         actions = QHBoxLayout()
-        for label, apply in [('Save copy', False), ('Save copy and apply', True)]:
+        labels = [('Save', False), ('Save and apply', True)] if self.model.can_overwrite else [('Save copy', False), ('Save copy and apply', True)]
+        for label, apply in labels:
             button = QPushButton(label); button.clicked.connect(lambda checked=False, a=apply: self._save(a)); actions.addWidget(button)
+        if self.model.can_overwrite:
+            copy_button = QPushButton('Save a copy')
+            copy_button.clicked.connect(lambda: self._save(False, copy=True))
+            actions.addWidget(copy_button)
         close = QPushButton('Close'); close.clicked.connect(self.reject); actions.addWidget(close); root.addLayout(actions)
         self._refresh(0)
 
@@ -351,9 +356,9 @@ class FaceEditor(QDialog):
         if dialog.exec() == QDialog.DialogCode.Accepted:
             self._action(lambda: self.model.set_backgrounds(dialog.options))
 
-    def _save(self, apply):
+    def _save(self, apply, copy=False):
         try:
-            self.saved_id = self.model.save_copy(self.name.text())
+            self.saved_id = (self.model.save_copy(self.name.text()) if copy else self.model.save(self.name.text()))
         except (ValueError, OSError) as exc:
             self.status.setText(f'Could not save: {exc}'); return
         self.saved.emit(self.saved_id, apply)

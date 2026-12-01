@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0rc11 — application feedback and in-place Face editing
+
+- Prominent queued/applying feedback with elapsed time, an activity bar, terminal
+  success/offline/error messages and retry of the exact failed selection.
+- Save and Save and apply update user Faces in place, with atomic replacement,
+  stale-editor checks and explicit Save a copy; package Faces remain protected.
+- Edited defaults replace old per-Face style history while Save alone preserves
+  the active panel snapshot. Render limits, asset integrity and attribution remain.
+
 ## 0.2.0rc10 — saved resource reliability and text rendering
 
 - Persist original theme artwork when saving duplicates/editor copies or importing

@@ -215,11 +215,12 @@ a palette value to open its color picker. References must remain valid: removing
 a referenced entry is rejected. Undo/redo keeps at most 50 prior versions and
 8 MiB of serialized history. Invalid edits are rejected as a whole.
 
-**Save copy** checks the render/mask budget, preserves attribution and assets,
-and writes a uniquely named imported Face without replacing the original.
-**Save copy and apply** does the same and queues the new Face through the normal
-single-owner service. The editor itself never opens the device. Closing without
-saving discards its draft; existing Faces, playback, and saved selections remain.
+**Save** updates a user-created Face in place; **Save and apply** also queues it
+through the normal single-owner service. **Save a copy** keeps a separate version.
+Built-ins offer **Save copy** and **Save copy and apply** once; edit that saved user
+Face afterward to update it in place. Saves check render/mask limits and preserve
+attribution/assets. The editor never opens the device, and Save alone leaves the
+active panel snapshot unchanged. Closing without saving discards the draft.
 
 ## Community gallery
 
@@ -314,3 +315,25 @@ snapshot without replacing it as corrupt; reset to a default Face before
 downgrading. CLI example: `lumi face apply builtin:rgb-spectrum --time-format 12h`.
 This setting changes Face clocks; the legacy standalone clock layout and date
 format are unchanged.
+
+### Saving and application feedback
+
+When editing a user-created Face, **Save** and **Save and apply** retain its ID
+and replace its existing file atomically. The name can change without creating
+another entry. **Save a copy** creates a separate variation. Built-ins remain
+package-owned: create a copy once, then edit that user Face in place. If another
+editor changes the file, or the original is moved/deleted, saving reports the
+conflict and keeps your draft; reopen the Face or save a copy. No overwrite
+confirmation is needed for the explicitly selected user Face.
+
+Edited defaults replace that Face's old gallery styling preferences. Save alone
+retains the active panel snapshot; Save and apply uses the updated defaults and
+existing selection queue. Other Faces' preferences are preserved.
+
+A feedback banner at the top of the gallery shows **Queued**, **Applying**, and
+elapsed time with an animated activity bar. The bar does not claim a percentage.
+Browsing remains available; the latest pending selection wins. Completion shows
+the Face name sent to the panel, or confirms that it was saved for a disconnected
+panel. Errors stop the animation and offer **Retry**, which resubmits the exact
+failed Face/settings even if you have browsed elsewhere. Old request completions
+do not clear the newest request's progress. Timers stop when finished or closed.

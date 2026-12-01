@@ -99,3 +99,69 @@ def test_palette_variable_dialog_and_rejected_drag_recover(model, qt_app):
         assert not editor.scene.itemsBoundingRect().isEmpty()
     finally:
         editor.deleteLater(); qt_app.processEvents()
+
+
+def test_user_face_can_save_repeatedly_in_place_and_explicitly_copy(model):
+    original=model.save_copy('My stats')
+    editing=FaceEditorModel(faces.get(original),face_id=original)
+    assert editing.can_overwrite
+    editing.update(0,{'size':42})
+    assert editing.save('My updated stats')==original
+    editing.update(0,{'size':44})
+    assert editing.save('My updated stats')==original
+    assert faces.get(original)['layout']['widgets'][0]['size']==44
+    assert len(list(faces.USER_DIR.glob('*.json')))==1
+    copy_id=editing.save_copy('Alternate stats')
+    assert copy_id!=original
+    assert faces.get(original)['name']=='My updated stats'
+
+
+def test_stale_editor_and_deleted_original_never_overwrite_saved_work(model):
+    original=model.save_copy('Shared stats')
+    first=FaceEditorModel(faces.get(original),face_id=original)
+    stale=FaceEditorModel(faces.get(original),face_id=original)
+    first.update(0,{'size':42});first.save('Shared stats')
+    stale.update(0,{'size':46})
+    with pytest.raises(faces.FaceError,match='changed since'):
+        stale.save('Stale stats')
+    assert faces.get(original)['layout']['widgets'][0]['size']==42
+    (faces.USER_DIR/(original[5:]+'.json')).unlink()
+    with pytest.raises(faces.FaceError,match='missing or moved'):
+        first.save('Deleted stats')
+    assert first.save_copy('Recovered draft').startswith('user:')
+
+
+def test_failed_in_place_write_preserves_original(model,monkeypatch):
+    original=model.save_copy('My stats')
+    path=faces.USER_DIR/(original[5:]+'.json');before=path.read_bytes()
+    editing=FaceEditorModel(faces.get(original),face_id=original)
+    editing.update(0,{'size':42})
+    def fail(*args,**kwargs):raise OSError('Disk full')
+    monkeypatch.setattr(faces,'atomic_bytes',fail)
+    with pytest.raises(OSError,match='Disk full'):editing.save('Updated')
+    assert path.read_bytes()==before
+
+
+def test_editor_save_and_apply_keeps_user_identity(model,qt_app):
+    from lumi.face_editor_ui import FaceEditor
+    original=model.save_copy('My stats')
+    editor=FaceEditor(faces.get(original),face_id=original)
+    saved=Mock();editor.saved.connect(saved)
+    try:
+        assert editor.name.text()=='My stats'
+        editor.fields['size'].setText('40');editor._update_layer()
+        editor._save(True)
+        saved.assert_called_once_with(original,True)
+        assert faces.get(original)['layout']['widgets'][0]['size']==40
+    finally:
+        editor.deleteLater();qt_app.processEvents()
+
+
+def test_in_place_save_rejects_builtin_and_id_changes(model):
+    builtin=faces.get('builtin:telemetry')
+    with pytest.raises(faces.FaceError,match='Only user-created'):
+        faces.replace_user('builtin:telemetry',builtin,builtin)
+    original=model.save_copy('My stats')
+    changed=faces.get(original);changed['id']='different'
+    with pytest.raises(faces.FaceError,match='cannot change'):
+        faces.replace_user(original,changed,faces.get(original))
