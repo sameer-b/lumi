@@ -43,6 +43,8 @@ class PanelSession:
         from lumi import __version__
         result = self.telemetry.snapshot()
         result['lumi_version'] = __version__
+        recent = getattr(self.dev, 'recent_overlay_transfers', ()) if self.dev else ()
+        result['recent_overlay_transfers'] = list(recent) if isinstance(recent, tuple) else []
         result['owner'] = {'state': self.connection_state, 'face_id': self.face_id,
                            'last_error': self.last_error, 'media_playing': bool(self.playing)}
         return result

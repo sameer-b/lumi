@@ -225,6 +225,9 @@ class ControlServer:
                 profile = getattr(getattr(self.session, 'dev', None), 'last_overlay_profile', None)
                 if result.get('state') == 'ready' and profile in ('responsive', 'conservative'):
                     timing['transfer_profile'] = profile
+                    diagnostic = getattr(self.session.dev, 'last_overlay_diagnostics', None)
+                    if isinstance(diagnostic, dict) and isinstance(diagnostic.get('reason'), str):
+                        timing['fallback_reason'] = diagnostic['reason'][:80]
                 result = {**result, 'apply_timing': timing}
             request.publish({"ok": True, "result": result})
         except Exception as exc:

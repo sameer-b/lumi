@@ -193,6 +193,8 @@ class Device:
         if (frame.width, frame.height) != (self.width, self.height):
             raise ValueError("Encoded overlay dimensions must match the panel.")
         self.last_overlay_profile = None
+        transfer_started = time.monotonic()
+        ack_details = {}
         bgra, mask = frame.bgra, frame.mask
         eligible = (getattr(self, "overlay_timing", "auto") == "auto"
                       and getattr(self, "size", None) == '2.1"'
@@ -216,7 +218,7 @@ class Device:
         with measure("usb.overlay.color_reply_wait"):
             count("usb.overlay.wait_budget_ms", 2000)
             if responsive:
-                color_reply, recognized = media.read_overlay_ack(self.lcd)
+                color_reply, recognized = media.read_overlay_ack(self.lcd, details=ack_details)
                 if not recognized:
                     responsive = False
                     count("overlay.timing_fallbacks")
@@ -246,6 +248,17 @@ class Device:
             if any(word in reply.lower() for word in ("error", "fail", "invalid")):
                 raise DeviceError(f"Panel rejected overlay: {reply[:160]}")
         self.last_overlay_profile = "responsive" if responsive else "conservative"
+        mode = getattr(self, 'overlay_timing', 'auto')
+        reason = ('known_ack' if responsive else ('manual_conservative' if mode == 'conservative' else
+                  ('unsupported_firmware' if not eligible else ('missing_ack' if not color_reply else 'unrecognized_ack'))))
+        def preview(reply):return ''.join(char if char.isprintable() else '.' for char in reply[:48])
+        diagnostic = {'profile': self.last_overlay_profile, 'reason': reason,
+                      'duration_ms': (time.monotonic()-transfer_started)*1000,
+                      'ack': ack_details, 'init_reply': preview(init_reply), 'color_reply': preview(color_reply),
+                      'mask_init_reply': preview(mask_init_reply), 'mask_reply': preview(mask_reply)}
+        self.last_overlay_diagnostics = diagnostic
+        self.recent_overlay_transfers = (*getattr(self, 'recent_overlay_transfers', ()), diagnostic)[-8:]
+
 
     def clear_overlay(self) -> None:
         """Hide the overlay using a single corner pixel behind the round bezel.

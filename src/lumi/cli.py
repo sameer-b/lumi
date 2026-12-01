@@ -359,6 +359,11 @@ def build_parser() -> argparse.ArgumentParser:
     control.set_defaults(func=cmd_service)
 
     sub.add_parser("rollback", help="Restore the previous installed version of Lumi").set_defaults(func=cmd_rollback)
+    tidy = sub.add_parser('cleanup', help='Preview or remove verified inactive installations')
+    tidy.add_argument('--apply', action='store_true', help='Remove eligible versions after protection checks')
+    tidy.add_argument('--keep', type=int, default=1, help='Extra newest inactive versions to retain (default: 1)')
+    tidy.add_argument('--json', action='store_true')
+    tidy.set_defaults(func=cmd_cleanup)
 
     doctor = sub.add_parser("doctor", help="Check installation and permissions without opening the panel")
     doctor.add_argument("--json", action="store_true", help="Print a shareable JSON report")
@@ -450,6 +455,24 @@ def build_parser() -> argparse.ArgumentParser:
     ov.set_defaults(func=cmd_overlay)
 
     return p
+
+
+def cmd_cleanup(args):
+    from lumi.install_cleanup import cleanup
+    from lumi.installer import InstallError
+    try:
+        result = cleanup(apply=args.apply, keep=args.keep)
+    except InstallError as exc:
+        raise DeviceError(str(exc)) from exc
+    if args.json:
+        import json
+        print(json.dumps(result, indent=2))
+    else:
+        for row in result['versions']:
+            action = 'removed' if row['removed'] else (row['reason'] or ('eligible' if not args.apply else 'preserved after process recheck'))
+            print(f"{row['name']}: {action} ({row['bytes']/1024**2:.1f} MiB)")
+        print(f"Removed {result['removed_bytes']/1024**3:.2f} GiB." if args.apply else 'Preview only. Use --apply to remove eligible versions.')
+    return 0
 
 
 def cmd_rollback(args):
