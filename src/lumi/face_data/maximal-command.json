@@ -1,0 +1,189 @@
+{
+  "schema_version": 7,
+  "id": "maximal-command",
+  "name": "Maximal \u00b7 Command",
+  "description": "A dense precision console: time, fastest-core frequency, CPU/GPU temperatures, utilization and memory. Cyan, amber and green on a gridded navy card.",
+  "author": "Lumi contributors",
+  "license": "GPL-3.0-or-later",
+  "version": "1.0",
+  "panel": {
+    "width": 480,
+    "height": 480,
+    "shape": "round"
+  },
+  "defaults": {
+    "accent": "#8DFFBA",
+    "frequency_unit": "GHz",
+    "font_family": "builtin:jetbrainsmono",
+    "font_style": "Regular"
+  },
+  "assets": {
+    "collection-425be5b79d6d": {
+      "path": "assets/collection-425be5b79d6d.png",
+      "kind": "image",
+      "sha256": "425be5b79d6d9c6e8d9a4e72667c74ffdac88a8c7fc08d0ceccd4a0a1670cc28",
+      "bytes": 3699,
+      "author": "Lumi contributors",
+      "license": "GPL-3.0-or-later",
+      "notice": "Original procedural collection artwork by Lumi contributors. Generated with tools/build_collection_themes.py. GPL-3.0-or-later; see LICENSE."
+    }
+  },
+  "layout": {
+    "interval": 2,
+    "widgets": [
+      {
+        "type": "text",
+        "data": "clock.time",
+        "pos": [
+          240,
+          92
+        ],
+        "size": 27,
+        "color": "#E1F5FF",
+        "plate": {
+          "color": "#12283B",
+          "alpha": 255,
+          "pad": 9,
+          "radius": 16,
+          "border_width": 1,
+          "border_color": "#548195"
+        },
+        "backing_override": true
+      },
+      {
+        "type": "image",
+        "asset": "collection-425be5b79d6d",
+        "pos": [
+          63,
+          133
+        ],
+        "size": [
+          354,
+          248
+        ],
+        "anchor": "nw"
+      },
+      {
+        "type": "text",
+        "text": "SYSTEM / LIVE",
+        "pos": [
+          240,
+          155
+        ],
+        "size": 12,
+        "color": "#91B8CB"
+      },
+      {
+        "type": "text",
+        "data": "cpu.freq",
+        "pos": [
+          240,
+          195
+        ],
+        "size": 43,
+        "color": "$accent",
+        "format": "{frequency}"
+      },
+      {
+        "type": "text",
+        "data": "cpu.temp",
+        "pos": [
+          165,
+          242
+        ],
+        "size": 20,
+        "color": "#FFCF83",
+        "format": "CPU {value:.0f}{unit}"
+      },
+      {
+        "type": "text",
+        "data": "gpu.temp",
+        "pos": [
+          314,
+          242
+        ],
+        "size": 20,
+        "color": "#91DFFF",
+        "format": "GPU {value:.0f}{unit}"
+      },
+      {
+        "type": "text",
+        "data": "cpu.load",
+        "pos": [
+          151,
+          282
+        ],
+        "size": 16,
+        "color": "#FFCF83",
+        "format": "CPU {value:.0f}{unit}"
+      },
+      {
+        "type": "bar",
+        "data": "cpu.load",
+        "rect": [
+          233,
+          279,
+          151,
+          6
+        ],
+        "radius": 3,
+        "fg": "#FFCF83",
+        "bg": "#293C48"
+      },
+      {
+        "type": "text",
+        "data": "mem.load",
+        "pos": [
+          151,
+          319
+        ],
+        "size": 16,
+        "color": "#91DFFF",
+        "format": "RAM {value:.0f}{unit}"
+      },
+      {
+        "type": "bar",
+        "data": "mem.load",
+        "rect": [
+          233,
+          316,
+          151,
+          6
+        ],
+        "radius": 3,
+        "fg": "#91DFFF",
+        "bg": "#293C48"
+      },
+      {
+        "type": "text",
+        "data": "mem.used",
+        "pos": [
+          240,
+          355
+        ],
+        "size": 17,
+        "color": "#A8C7DC",
+        "format": "MEMORY {value:.1f} {unit}"
+      },
+      {
+        "type": "text",
+        "data": "clock.date",
+        "pos": [
+          240,
+          414
+        ],
+        "size": 17,
+        "color": "#BCD5E5",
+        "plate": {
+          "color": "#12283B",
+          "alpha": 255,
+          "pad": 9,
+          "radius": 16,
+          "border_width": 0,
+          "border_color": "#12283B"
+        },
+        "backing_override": true
+      }
+    ]
+  }
+}

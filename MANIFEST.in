@@ -18,3 +18,5 @@ include tools/benchmark_text_cache.py tools/capture_face_frames.py
 include tools/measure_apply_latency.py
 
 include tools/static_audit.py
+
+include tools/build_collection_themes.py docs/face-collections.png

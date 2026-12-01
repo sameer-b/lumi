@@ -330,3 +330,65 @@ def test_last_application_timestamp_and_refresh_picker(gallery,qt_app):
     assert 'update_interval' not in gallery.worker.client.request.call_args.kwargs['options']
     gallery._on_last_application(record,'Disk full')
     assert 'Disk full' in gallery.face_last_applied.text()
+
+
+def _visible_ids(window):
+    from PySide6.QtCore import Qt
+    return [window.face_list.item(row).data(Qt.ItemDataRole.UserRole)
+            for row in range(window.face_list.count()) if not window.face_list.item(row).isHidden()]
+
+
+def test_search_matches_multiple_terms_without_rendering_or_applying(gallery, qt_app):
+    _select(gallery, 'builtin:color-lagoon')
+    with patch.object(gallery, '_face_pixmap', side_effect=AssertionError('Unexpected thumbnail render')):
+        gallery.face_search.setText('LAGOON seafoam')
+        assert _visible_ids(gallery) == ['builtin:color-lagoon']
+        gallery.face_search.setText('not-present-zzzz')
+        assert not _visible_ids(gallery)
+        assert gallery._face_selected is None
+        assert 'No matching faces' in gallery.face_matches.text()
+        gallery._submit_face()
+    qt_app.processEvents()
+    gallery.worker.client.request.assert_not_called()
+
+
+def test_filters_distinguish_clocks_and_performance_and_preserve_inflight_status(gallery, qt_app):
+    gallery.face_filter.setCurrentIndex(gallery.face_filter.findData('clock'))
+    visible = _visible_ids(gallery)
+    assert 'builtin:minimal-focus' in visible and 'builtin:minimal-paper' in visible
+    assert 'builtin:telemetry' not in visible
+    _select(gallery, 'builtin:minimal-focus');gallery._submit_face()
+    before = gallery.face_status.text()
+    gallery.face_filter.setCurrentIndex(gallery.face_filter.findData('performance'))
+    assert 'builtin:maximal-command' in _visible_ids(gallery)
+    assert 'builtin:minimal-focus' not in _visible_ids(gallery)
+    assert gallery.face_status.text() == before
+    qt_app.processEvents()
+    assert gallery.worker.client.request.call_count == 1
+    assert gallery.worker.client.request.call_args.kwargs['face_id'] == 'builtin:minimal-focus'
+
+
+def test_search_results_keep_options_and_refresh_search_but_explicit_selection_reveals(gallery):
+    _select(gallery, 'builtin:color-lagoon')
+    gallery._face_options['accent'] = '#123456'
+    gallery.face_search.setText('lagoon')
+    assert gallery._face_options['accent'] == '#123456'
+    gallery._reload_faces()
+    assert gallery.face_search.text() == 'lagoon'
+    gallery._reload_faces(select='builtin:maximal-festival')
+    assert not gallery.face_search.text()
+    assert gallery.face_filter.currentData() == 'all'
+    assert gallery._face_selected == 'builtin:maximal-festival'
+
+
+def test_my_faces_filter_and_keyboard_results_focus(gallery, qt_app):
+    face_id = faces.duplicate('builtin:minimal-focus', 'Personal quiet clock')
+    gallery._reload_faces(select=face_id)
+    gallery.face_filter.setCurrentIndex(gallery.face_filter.findData('user'))
+    assert _visible_ids(gallery) == [face_id]
+    gallery.show();qt_app.processEvents()
+    gallery.face_search.setFocus()
+    gallery.face_search.returnPressed.emit();qt_app.processEvents()
+    assert gallery.face_list.hasFocus()
+    gallery.worker.client.request.assert_not_called()
+    gallery.hide()

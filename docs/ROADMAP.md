@@ -63,6 +63,11 @@ disconnects recover predictably without competing device owners.
 - [x] Add an opt-in curated community catalog with immutable revision downloads,
   verified imports, bounded offline caching, and repository contributions.
 
+- [x] Save/overwrite user Faces in place, with conflict protection and Save and apply.
+- [x] Show queued/applying/retry feedback and persist successful application timestamps.
+- [x] Support independent text backgrounds, borders and spacing, curated fonts,
+  AM/PM and frequency units, configurable refresh delay, offline collections and search.
+
 Exit criterion: select, customize, export, and import a face without code edits.
 Show physical transfer progress honestly; instant preview is distinct from panel
 application. Imported faces must not execute arbitrary code.
@@ -91,8 +96,9 @@ application. Imported faces must not execute arbitrary code.
   draw order; bound and invalidate the legacy decoded-image cache.
 - [x] Generate periodic frames only when the owner is ready, without a periodic
   frame backlog; retain only the latest pending GUI Face and serialize transfers.
-- [ ] Measure required settle times separately from reply deadlines.
-- [ ] Experiment with parsed replies, write batching, and firmware-supported deltas.
+- [x] Measure and separate reply deadlines from settle guards on the supported ROM89 profile (PR #37).
+- [x] Parse exact ROM89 color replies with per-frame conservative fallback (PR #37).
+- [ ] Establish firmware support before experimenting with write batching or overlay deltas.
 - [ ] Keep conservative fallbacks and prove improvements with hardware soak tests.
 
 Baseline observed during adoption: synthetic sensor rendering/BGRA/mask took
@@ -103,3 +109,11 @@ benchmark or a promise that the waits can safely be removed.
 
 Exit criterion: measured reductions in latency and resource use with no increase
 in visual failures, reconnects, or stalled transfers.
+
+Current ROM89 evidence: eighteen full Face requests completed in 4.50 s median,
+4.58 s maximum in PR #37; rc13's three follow-up requests took 4.42–4.52 s.
+Unknown/missing replies use full conservative windows and may exceed five seconds;
+queueing, reconnects and startup also fall outside that target. A complete ACK is
+not an independent visual acknowledgment. Further physical soak/lifecycle checks
+and controlled kernel-wakeup measurements remain open. See
+[execution checklist](EXECUTION_CHECKLIST.md) and [adoption status](ADOPTION_STATUS.md).

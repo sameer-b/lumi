@@ -58,3 +58,15 @@ current. Contributions are reviewed for correctness, compatibility, and upkeep;
 acceptance is not automatic. Additional maintainers and hardware testers are
 welcome. Preserve existing attribution and GPL-3.0-or-later notices, including
 the vendored transport's upstream credits.
+
+### Static correctness and security checks
+
+Install the pinned analysis extra (`python -m pip install -e '.[analysis]'`) and
+run `python tools/static_audit.py`. This checks Python 3.9 parsing, selected Ruff
+correctness rules and Bandit medium/high findings. Investigate findings rather
+than suppressing a whole rule. The desktop CI job repeats the same check.
+
+Theme contributions should include attributed assets, a deterministic generator
+where appropriate, and fit the mask budget across the bundled fonts and time/unit
+options. Gallery categories derive from expanded sensor roles and builtin/user
+origin. Search/filter changes must not apply a Face or rebuild thumbnails.

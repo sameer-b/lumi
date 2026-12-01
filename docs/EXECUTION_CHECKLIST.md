@@ -16,18 +16,18 @@ recorded separately; authorized merge exceptions restore branch protection.
 - [x] Make per-Face refresh delay configurable without changing conservative USB waits.
 - [x] Run static analysis, review findings, fix confirmed bugs and add repeatable checks.
 - [x] Find and measure further performance improvements; retain exact output comparisons.
-- [ ] Add more colorful, maximalist and minimalist themes with offline previews/sharing.
+- [x] Add more colorful, maximalist and minimalist themes with offline previews/sharing.
 - [ ] Re-run regression testing against final built artifacts, not only source checkouts.
 - [ ] Install verified builds while preserving current settings and rollback.
 - [ ] Merge all completed audit PRs and verify protection restoration.
 
 ## Missing features selected for implementation
 
-- [ ] Gallery search/category filtering for the growing theme collection.
+- [x] Gallery search/category filtering for the growing theme collection.
 - [x] Explicit last-applied time after reopening the GUI, including other clients.
 - [x] User-controlled refresh delay in gallery, editor, CLI and shared Face defaults.
-- [ ] Keyboard-friendly apply/retry status and durable editing controls.
-- [ ] Built-in colorful/maximalist/minimalist collections with clear category metadata.
+- [x] Keyboard-friendly apply/retry status and durable editing controls.
+- [x] Built-in colorful/maximalist/minimalist collections with searchable names and role-derived category filters.
 
 ## Deferred items requiring separate evidence or product scope
 
@@ -39,3 +39,7 @@ These are documented limitations, not completion claims or requests for approval
 - Real-time blur/refraction of playing video is unavailable through this panel's compositor.
 - Hosted release publication and full CI matrix while GitHub Actions remains disabled (#27).
 - Hardware RGB-controller integration/color-cycling animation is outside static Face themes.
+
+Current feature batch: rc13 controls (#38) and rc14 collections/search. Final
+artifact/install/merge evidence is recorded in their audit PRs. Remaining native
+and external issues are summarized in [MAINTAINER_ISSUES.md](MAINTAINER_ISSUES.md).

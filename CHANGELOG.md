@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0rc14 — Face collections and gallery discovery
+
+- Add Sunrise, Lagoon and Confetti colorful Faces; Command and Festival
+  maximalist dashboards; Paper and Focus minimalist clocks.
+- Search names/descriptions/authors and filter built-ins, user Faces, clocks or
+  performance layouts without rerendering thumbnails or applying a selection.
+- Ctrl+F focuses search; Enter moves to results, where Enter applies a Face.
+- Audit artwork for every bundled Face in release artifacts.
+
 ## 0.2.0rc13 — independent text styling and application history
 
 - Give each text layer its own fill, opacity, padding, radius and border; shared

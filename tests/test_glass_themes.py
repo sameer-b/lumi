@@ -8,7 +8,9 @@ from lumi import face_assets, faces, font_catalog, overlay, sensors
 from lumi.session import PanelSession
 
 THEMES = ('glass-glacier', 'glass-midnight', 'glass-orchid',
-          'rgb-spectrum', 'rgb-pulse', 'rgb-arcade')
+          'rgb-spectrum', 'rgb-pulse', 'rgb-arcade',
+          'color-sunrise', 'color-lagoon', 'color-confetti',
+          'maximal-command', 'maximal-festival', 'minimal-paper', 'minimal-focus')
 
 
 @pytest.fixture
@@ -26,7 +28,8 @@ def test_themes_preview_without_writes_and_share_without_package_artwork(slug, l
     doc = faces.get('builtin:' + slug)
     for entry in font_catalog.entries():
         for unit in ('MHz', 'GHz'):
-            faces.check_budget(doc, {'font_family': 'builtin:' + entry['id'], 'frequency_unit': unit})
+            for clock in ('12h', '24h'):
+                faces.check_budget(doc, {'font_family': 'builtin:' + entry['id'], 'frequency_unit': unit, 'time_format': clock})
     faces.preview(doc)
     assert not face_assets.ASSET_DIR.exists()
     output = library / (slug + '.lumiface')
@@ -102,3 +105,14 @@ def test_saved_theme_copies_keep_artwork_without_first_applying(how, library, mo
     with patch.object(font_catalog, '_catalog', return_value={}):
         faces.check_budget(faces.get(saved))
         assert faces.preview(faces.get(saved), size=187).getbbox()
+
+
+@pytest.mark.parametrize('slug', ['minimal-paper','minimal-focus'])
+def test_minimal_collections_activate_no_native_sensor_providers(slug, library):
+    from lumi.sensor_hub import SensorHub
+    hub = SensorHub(sources=[sensors.TimeSource(), sensors.PsutilSource()], autostart=False)
+    layout = faces.compile_layout(faces.get('builtin:'+slug))
+    view = hub.view(layout.keys);view.poll()
+    assert all(key.startswith('clock.') for key in layout.keys)
+    assert hub._needed(hub.clock()) == []
+    hub.close()

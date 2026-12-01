@@ -1,0 +1,64 @@
+{
+  "schema_version": 7,
+  "id": "minimal-focus",
+  "name": "Minimal \u00b7 Focus",
+  "description": "A clear monochrome clock and a small date with individual dark backings. Generous space, no artwork and no native sensor polling.",
+  "author": "Lumi contributors",
+  "license": "GPL-3.0-or-later",
+  "version": "1.0",
+  "panel": {
+    "width": 480,
+    "height": 480,
+    "shape": "round"
+  },
+  "defaults": {
+    "accent": "#FFFFFF",
+    "frequency_unit": "GHz",
+    "font_family": "builtin:inter",
+    "font_style": "Regular"
+  },
+  "assets": {},
+  "layout": {
+    "interval": 2,
+    "widgets": [
+      {
+        "type": "text",
+        "data": "clock.time",
+        "pos": [
+          240,
+          218
+        ],
+        "size": 70,
+        "color": "$accent",
+        "plate": {
+          "color": "#11131A",
+          "alpha": 255,
+          "pad": 17,
+          "radius": 24,
+          "border_width": 1,
+          "border_color": "#48505D"
+        },
+        "backing_override": true
+      },
+      {
+        "type": "text",
+        "data": "clock.date",
+        "pos": [
+          240,
+          302
+        ],
+        "size": 18,
+        "color": "#C7CDD7",
+        "plate": {
+          "color": "#11131A",
+          "alpha": 255,
+          "pad": 9,
+          "radius": 16,
+          "border_width": 0,
+          "border_color": "#11131A"
+        },
+        "backing_override": true
+      }
+    ]
+  }
+}

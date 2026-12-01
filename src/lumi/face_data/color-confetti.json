@@ -1,0 +1,170 @@
+{
+  "schema_version": 7,
+  "id": "color-confetti",
+  "name": "Color \u00b7 Confetti",
+  "description": "A playful hot-pink clock with mango and sky-blue activity strips. Static decorative confetti adds color without animation overhead.",
+  "author": "Lumi contributors",
+  "license": "GPL-3.0-or-later",
+  "version": "1.0",
+  "panel": {
+    "width": 480,
+    "height": 480,
+    "shape": "round"
+  },
+  "defaults": {
+    "accent": "#FFF3A1",
+    "frequency_unit": "GHz",
+    "font_family": "builtin:spacegrotesk",
+    "font_style": "Regular"
+  },
+  "assets": {
+    "collection-929f7716103e": {
+      "path": "assets/collection-929f7716103e.png",
+      "kind": "image",
+      "sha256": "929f7716103e1b634af2ae80037ce66eb2bc6b1fb2890a002f222cdd97e59da7",
+      "bytes": 3214,
+      "author": "Lumi contributors",
+      "license": "GPL-3.0-or-later",
+      "notice": "Original procedural collection artwork by Lumi contributors. Generated with tools/build_collection_themes.py. GPL-3.0-or-later; see LICENSE."
+    },
+    "collection-6382d25f4652": {
+      "path": "assets/collection-6382d25f4652.png",
+      "kind": "image",
+      "sha256": "6382d25f4652e639c95a379421eae0a5207f323412b403917b2ee7e42168b1d7",
+      "bytes": 1234,
+      "author": "Lumi contributors",
+      "license": "GPL-3.0-or-later",
+      "notice": "Original procedural collection artwork by Lumi contributors. Generated with tools/build_collection_themes.py. GPL-3.0-or-later; see LICENSE."
+    },
+    "collection-596a871a6652": {
+      "path": "assets/collection-596a871a6652.png",
+      "kind": "image",
+      "sha256": "596a871a66527b54c79273f31d3596e74a1674ecacc91db5d0381bb06393d8ab",
+      "bytes": 1373,
+      "author": "Lumi contributors",
+      "license": "GPL-3.0-or-later",
+      "notice": "Original procedural collection artwork by Lumi contributors. Generated with tools/build_collection_themes.py. GPL-3.0-or-later; see LICENSE."
+    }
+  },
+  "layout": {
+    "interval": 2,
+    "widgets": [
+      {
+        "type": "text",
+        "data": "clock.date",
+        "pos": [
+          240,
+          99
+        ],
+        "size": 18,
+        "color": "#FFD9F3",
+        "plate": {
+          "color": "#502B57",
+          "alpha": 255,
+          "pad": 9,
+          "radius": 16,
+          "border_width": 0,
+          "border_color": "#502B57"
+        },
+        "backing_override": true
+      },
+      {
+        "type": "image",
+        "asset": "collection-929f7716103e",
+        "pos": [
+          82,
+          140
+        ],
+        "size": [
+          316,
+          116
+        ],
+        "anchor": "nw"
+      },
+      {
+        "type": "text",
+        "data": "clock.time",
+        "pos": [
+          240,
+          198
+        ],
+        "size": 68,
+        "color": "#FFF5CD"
+      },
+      {
+        "type": "image",
+        "asset": "collection-6382d25f4652",
+        "pos": [
+          105,
+          286
+        ],
+        "size": [
+          270,
+          46
+        ],
+        "anchor": "nw"
+      },
+      {
+        "type": "text",
+        "data": "cpu.load",
+        "pos": [
+          180,
+          309
+        ],
+        "size": 17,
+        "color": "#5D325A",
+        "format": "CPU {value:.0f}{unit}"
+      },
+      {
+        "type": "bar",
+        "data": "cpu.load",
+        "rect": [
+          258,
+          306,
+          89,
+          6
+        ],
+        "radius": 3,
+        "fg": "#894276",
+        "bg": "#E9A676"
+      },
+      {
+        "type": "image",
+        "asset": "collection-596a871a6652",
+        "pos": [
+          105,
+          347
+        ],
+        "size": [
+          270,
+          46
+        ],
+        "anchor": "nw"
+      },
+      {
+        "type": "text",
+        "data": "mem.load",
+        "pos": [
+          180,
+          370
+        ],
+        "size": 17,
+        "color": "#273E75",
+        "format": "RAM {value:.0f}{unit}"
+      },
+      {
+        "type": "bar",
+        "data": "mem.load",
+        "rect": [
+          258,
+          367,
+          89,
+          6
+        ],
+        "radius": 3,
+        "fg": "#46589F",
+        "bg": "#8BB3DE"
+      }
+    ]
+  }
+}

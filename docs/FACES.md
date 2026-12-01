@@ -367,3 +367,12 @@ The gallery's **Last applied** line persists the name and local date/time of the
 last successful explicit face, overlay, image or video application. Offline
 saves, clock ticks and reconnect restoration leave it unchanged. A successful
 transfer confirms protocol completion, not independent visual verification.
+
+### Finding Faces
+
+The offline gallery includes sixteen built-ins; see [collections](FACE_COLLECTIONS.md).
+Search matches names, descriptions and authors. Category filters select built-ins,
+user Faces, clocks only or performance layouts. Filtering never applies a Face or
+rebuilds thumbnails. Ctrl+F focuses search, Enter moves to results, and Enter on a
+result applies it. Saving/importing an explicit selection reveals it by clearing
+filters; Refresh gallery keeps your current search.
