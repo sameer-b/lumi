@@ -101,7 +101,19 @@ class _Handle(QGraphicsRectItem):
             QTimer.singleShot(0, lambda: self.callback(self.index, x, y))
 
 
+class _LayerList(QListWidget):
+    def keyPressEvent(self, event):
+        handler = getattr(self, 'key_handler', None)
+        if handler and handler(event, False):event.accept()
+        else:super().keyPressEvent(event)
+
+
 class _Canvas(QGraphicsView):
+    def keyPressEvent(self, event):
+        handler = getattr(self, 'key_handler', None)
+        if handler and handler(event, True):event.accept()
+        else:super().keyPressEvent(event)
+
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self.fitInView(self.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio)
@@ -129,9 +141,9 @@ class FaceEditor(QDialog):
         root.addLayout(top)
         body = QHBoxLayout(); root.addLayout(body, 1)
         self.scene = QGraphicsScene(0, 0, 480, 480, self)
-        self.canvas = _Canvas(self.scene); self.canvas.setMinimumSize(340, 340); body.addWidget(self.canvas, 2)
+        self.canvas = _Canvas(self.scene); self.canvas.key_handler = self._layer_key; self.canvas.setMinimumSize(340, 340); body.addWidget(self.canvas, 2)
         right = QVBoxLayout(); body.addLayout(right, 1)
-        self.layers = QListWidget(); self.layers.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.layers = _LayerList(); self.layers.key_handler = self._layer_key; self.layers.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.layers.currentRowChanged.connect(self._properties); right.addWidget(self.layers)
         add_row = QHBoxLayout()
         self.add_kind = QComboBox(); self.add_kind.addItems(['text', 'bar', 'plate'])
@@ -173,6 +185,8 @@ class FaceEditor(QDialog):
         self.refresh_delay.valueChanged.connect(lambda value: self._action(lambda: self.model.set_interval(value if value > 1 else None)))
         refresh_row.addWidget(self.refresh_delay); refresh_row.addStretch(1)
         root.addLayout(refresh_row)
+        help_text = QLabel('Canvas: arrows move 1 px; Shift+arrows use Snap spacing. Canvas/layers: Ctrl+↑/↓ reorder; Ctrl+Z / Ctrl+Shift+Z undo/redo.')
+        help_text.setWordWrap(True); root.addWidget(help_text)
         self.status = QLabel('Sample preview. Earlier layers are drawn underneath later layers.')
         self.status.setTextFormat(Qt.TextFormat.PlainText); self.status.setWordWrap(True); root.addWidget(self.status)
         actions = QHBoxLayout()
@@ -185,6 +199,25 @@ class FaceEditor(QDialog):
             actions.addWidget(copy_button)
         close = QPushButton('Close'); close.clicked.connect(self.reject); actions.addWidget(close); root.addLayout(actions)
         self._refresh(0)
+
+    def _layer_key(self, event, canvas):
+        key, modifiers = event.key(), event.modifiers()
+        ctrl, shift = Qt.KeyboardModifier.ControlModifier, Qt.KeyboardModifier.ShiftModifier
+        if modifiers == ctrl and key in (Qt.Key.Key_Up, Qt.Key.Key_Down):
+            self._reorder(-1 if key == Qt.Key.Key_Up else 1); return True
+        if key == Qt.Key.Key_Z and modifiers in (ctrl, ctrl | shift):
+            self._action(self.model.undo if modifiers == ctrl else self.model.redo); return True
+        arrows = {Qt.Key.Key_Left:(-1,0), Qt.Key.Key_Right:(1,0), Qt.Key.Key_Up:(0,-1), Qt.Key.Key_Down:(0,1)}
+        if canvas and key in arrows and modifiers in (Qt.KeyboardModifier.NoModifier, shift):
+            indices = self._selected()
+            if not indices:return True
+            dx, dy = arrows[key]; step = self.grid.value() if modifiers == shift else 1
+            current = self.layers.currentRow()
+            self._action(lambda:self.model.nudge(indices, dx*step, dy*step), current)
+            for index in indices:
+                if 0 <= index < self.layers.count():self.layers.item(index).setSelected(True)
+            return True
+        return False
 
     def _selected(self):
         return sorted(self.layers.row(item) for item in self.layers.selectedItems())

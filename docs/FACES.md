@@ -388,3 +388,17 @@ sources. It distinguishes updated, delayed and missing/warming readings. Sample
 Face previews remain synthetic, as labeled; the separate live window reads the
 owner. Its polling stops when hidden or closed and temporarily requests faster
 preview sensor sampling while visible.
+
+### Favorites, local tags and keyboard editing
+
+Use **Favorite** and **Tags…** beside the selected Face. Favorites and tag filters
+combine with category/search; tag words are searchable. Tags are comma-separated,
+case-insensitive, at most eight per Face and 24 characters each. Organization is
+local to this desktop and does not alter exports, authored definitions or the
+panel. Refresh preserves filters; explicit saves/imports reveal their selection.
+
+Focus the editor canvas: **arrows** move selected layers one pixel;
+**Shift+arrows** move by Snap spacing. **Ctrl+Up/Down** reorders the current layer
+from canvas or layer list. **Ctrl+Z / Ctrl+Shift+Z** undo/redo in those views;
+text fields keep normal text editing. Multi-layer movement is atomic and preserves
+relative offsets; invalid boundary moves leave the entire selection unchanged.

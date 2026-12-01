@@ -673,7 +673,11 @@ class MainWindow(QMainWindow):
         for label, value in [('All faces', 'all'), ('Built-in', 'builtin'), ('My faces', 'user'),
                              ('Clocks only', 'clock'), ('Performance', 'performance')]:
             self.face_filter.addItem(label, value)
+        self.face_favorites_only = QCheckBox('Favorites')
+        self.face_tag_filter = QComboBox(); self.face_tag_filter.setAccessibleName('Filter Face tags')
+        self.face_tag_filter.addItem('All tags', '')
         filters.addWidget(self.face_search, 1); filters.addWidget(self.face_filter)
+        filters.addWidget(self.face_favorites_only); filters.addWidget(self.face_tag_filter)
         layout.addLayout(filters)
         self.face_matches = QLabel()
         self.face_matches.setObjectName('dim')
@@ -704,6 +708,16 @@ class MainWindow(QMainWindow):
         for label in (self.face_name, self.face_description, self.face_credit):
             label.setTextFormat(Qt.TextFormat.PlainText)
             details.addWidget(label)
+        organization = QHBoxLayout()
+        self.face_favorite = QPushButton('☆ Favorite'); self.face_favorite.setCheckable(True)
+        self.face_favorite.setAccessibleName('Favorite selected Face')
+        self.face_favorite.toggled.connect(self._toggle_face_favorite)
+        self.face_tags = QPushButton('Tags…'); self.face_tags.clicked.connect(self._edit_face_tags)
+        organization.addWidget(self.face_favorite); organization.addWidget(self.face_tags)
+        details.addLayout(organization)
+        self.face_organization_status = QLabel(); self.face_organization_status.setWordWrap(True)
+        self.face_organization_status.setTextFormat(Qt.TextFormat.PlainText); self.face_organization_status.hide()
+        details.addWidget(self.face_organization_status)
         sample = QLabel("Sample readings · 480 × 480 round panel")
         sample.setObjectName("dim")
         details.addWidget(sample)
@@ -769,6 +783,8 @@ class MainWindow(QMainWindow):
         self.face_unit.currentIndexChanged.connect(self._face_options_changed)
         self.face_time.currentIndexChanged.connect(self._face_time_changed)
         self.face_interval.valueChanged.connect(self._face_interval_changed)
+        self.face_favorites_only.toggled.connect(self._filter_faces)
+        self.face_tag_filter.currentIndexChanged.connect(self._filter_faces)
         self.face_search.textChanged.connect(self._filter_faces)
         self.face_filter.currentIndexChanged.connect(self._filter_faces)
         self.face_search.returnPressed.connect(self._focus_face_results)
@@ -785,7 +801,14 @@ class MainWindow(QMainWindow):
     def _reload_faces(self, select=None):
         from lumi import faces, overlay
         from lumi.face_design import expand
+        from lumi import gallery_preferences
         self._face_catalog, errors = faces.catalog()
+        try:
+            self._gallery_preferences = gallery_preferences.load()
+        except (OSError, ValueError) as exc:
+            self._gallery_preferences = {'favorites':[], 'tags':{}}
+            errors.append(f'Gallery organization unavailable: {exc}')
+        self._refresh_face_tag_choices()
         cfg = overlay.load_config()
         self._saved_face_options = cfg.get("face_options", {})
         if not isinstance(self._saved_face_options, dict):
@@ -793,6 +816,8 @@ class MainWindow(QMainWindow):
         if select is not None:
             self.face_search.blockSignals(True); self.face_search.clear(); self.face_search.blockSignals(False)
             self.face_filter.blockSignals(True); self.face_filter.setCurrentIndex(0); self.face_filter.blockSignals(False)
+            self.face_favorites_only.blockSignals(True); self.face_favorites_only.setChecked(False); self.face_favorites_only.blockSignals(False)
+            self.face_tag_filter.blockSignals(True); self.face_tag_filter.setCurrentIndex(0); self.face_tag_filter.blockSignals(False)
         select = select or self._face_selected or cfg.get("face", {}).get("id")
         self.face_list.blockSignals(True)
         self.face_list.clear()
@@ -818,6 +843,7 @@ class MainWindow(QMainWindow):
                          ' '.join((definition['name'], definition.get('description', ''), definition.get('author', ''))).casefold())
             item.setData(Qt.ItemDataRole.UserRole + 2, sorted(categories))
             item.setToolTip(definition.get('description', ''))
+            self._organize_face_item(item)
             self.face_list.addItem(item)
             if face_id == select:
                 selected_row = self.face_list.count() - 1
@@ -834,7 +860,10 @@ class MainWindow(QMainWindow):
         visible = []
         for row in range(self.face_list.count()):
             item = self.face_list.item(row)
-            matches = (category == 'all' or category in item.data(Qt.ItemDataRole.UserRole + 2)) and all(
+            face_id = item.data(Qt.ItemDataRole.UserRole)
+            organization_match = ((not self.face_favorites_only.isChecked() or face_id in self._gallery_preferences['favorites'])
+                                  and (not self.face_tag_filter.currentData() or self.face_tag_filter.currentData() in self._gallery_preferences['tags'].get(face_id, [])))
+            matches = organization_match and (category == 'all' or category in item.data(Qt.ItemDataRole.UserRole + 2)) and all(
                 term in item.data(Qt.ItemDataRole.UserRole + 1) for term in terms)
             item.setHidden(not matches)
             if matches:visible.append(item)
@@ -847,6 +876,60 @@ class MainWindow(QMainWindow):
             self._show_face(chosen)
         self.face_matches.setText(f'{len(visible)} of {self.face_list.count()} faces' if visible else
                                  'No matching faces. Clear search or choose another filter.')
+
+    def _refresh_face_tag_choices(self):
+        current = self.face_tag_filter.currentData()
+        choices = sorted({tag for key, tags in self._gallery_preferences['tags'].items() if key in self._face_catalog for tag in tags})
+        self.face_tag_filter.blockSignals(True); self.face_tag_filter.clear(); self.face_tag_filter.addItem('All tags', '')
+        for tag in choices:self.face_tag_filter.addItem(tag, tag)
+        self.face_tag_filter.setCurrentIndex(max(0, self.face_tag_filter.findData(current)))
+        self.face_tag_filter.blockSignals(False)
+
+    def _organize_face_item(self, item):
+        face_id = item.data(Qt.ItemDataRole.UserRole); definition = self._face_catalog[face_id]
+        tags = self._gallery_preferences['tags'].get(face_id, [])
+        favorite = face_id in self._gallery_preferences['favorites']
+        item.setText(('★ ' if favorite else '')+definition['name'])
+        item.setData(Qt.ItemDataRole.UserRole + 1, ' '.join((definition['name'], definition.get('description',''), definition.get('author',''), *tags)).casefold())
+        item.setToolTip(definition.get('description','')+('\nTags: '+', '.join(tags) if tags else ''))
+
+    def _show_face_organization(self, face_id):
+        self.face_favorite.setEnabled(True); self.face_tags.setEnabled(True)
+        self.face_favorite.blockSignals(True)
+        favorite = face_id in self._gallery_preferences['favorites']
+        self.face_favorite.setChecked(favorite); self.face_favorite.setText('★ Favorite' if favorite else '☆ Favorite')
+        self.face_favorite.blockSignals(False)
+        tags = self._gallery_preferences['tags'].get(face_id, [])
+        self.face_tags.setText('Tags…' if not tags else ('Tags: '+', '.join(tags))[:32])
+        self.face_tags.setToolTip(', '.join(tags) or 'Organize this Face with local tags')
+
+    def _organization_changed(self):
+        self.face_organization_status.clear(); self.face_organization_status.hide()
+        for row in range(self.face_list.count()):self._organize_face_item(self.face_list.item(row))
+        self._refresh_face_tag_choices(); self._filter_faces()
+        if self._face_selected:self._show_face_organization(self._face_selected)
+
+    def _toggle_face_favorite(self, checked):
+        if not self._face_selected:return
+        from lumi import gallery_preferences
+        try:
+            self._gallery_preferences = gallery_preferences.set_favorite(self._face_selected, checked)
+            self._organization_changed()
+        except (OSError, ValueError) as exc:
+            self._show_face_organization(self._face_selected)
+            self.face_organization_status.setText(f'Favorite could not be saved: {exc}'); self.face_organization_status.show()
+
+    def _edit_face_tags(self):
+        if not self._face_selected:return
+        from lumi import gallery_preferences
+        current = self._gallery_preferences['tags'].get(self._face_selected, [])
+        text, accepted = QInputDialog.getText(self, 'Face tags', 'Up to eight tags, separated by commas (24 characters each)', text=', '.join(current))
+        if not accepted:return
+        try:
+            self._gallery_preferences = gallery_preferences.set_tags(self._face_selected, text.split(','))
+            self._organization_changed()
+        except (OSError, ValueError) as exc:
+            self.face_organization_status.setText(f'Tags could not be saved: {exc}'); self.face_organization_status.show()
 
     def _focus_face_results(self):
         if self.face_list.currentItem() is not None:
@@ -905,10 +988,12 @@ class MainWindow(QMainWindow):
 
     def _show_face(self, item):
         from lumi import faces
+        self.face_organization_status.clear(); self.face_organization_status.hide()
         if item is None:
             self._face_selected = None
             self.face_preview.clear(); self.face_name.setText('No matching face')
             self.face_description.clear(); self.face_credit.clear()
+            self.face_favorite.setEnabled(False); self.face_tags.setEnabled(False)
             return
         face_id = item.data(Qt.ItemDataRole.UserRole)
         definition = self._face_catalog[face_id]
@@ -917,6 +1002,7 @@ class MainWindow(QMainWindow):
             self._face_options = faces.normalize_options(definition, self._saved_face_options.get(face_id))
         except faces.FaceError:
             self._face_options = faces.normalize_options(definition)
+        self._show_face_organization(face_id)
         self.face_name.setText(definition["name"])
         self.face_description.setText(definition.get("description", ""))
         self.face_credit.setText(f"{definition['author']} · {definition['license']}")

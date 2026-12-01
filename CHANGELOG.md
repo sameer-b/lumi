@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0rc18 — gallery organization and editor keyboard controls
+
+- Favorite Faces, assign local tags and combine favorites/tag/category/search
+  filters without applying a Face or rebuilding its thumbnails.
+- Keep organization atomic, bounded and separate from shared Face definitions;
+  preserve application progress when organization cannot be saved.
+- Nudge selected layers on the canvas with arrows, use Shift for Snap spacing,
+  Ctrl+Up/Down to reorder, and scoped undo/redo without stealing text-field keys.
+
 ## 0.2.0rc17 — safe installation cleanup and transfer diagnostics
 
 - Preview or explicitly remove verified inactive environments with current,
