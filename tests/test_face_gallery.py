@@ -411,3 +411,36 @@ def test_live_status_uses_selected_bindings_and_releases_the_dialog(gallery):
     dialog.return_value.exec.assert_called_once()
     dialog.return_value._dispose.assert_called_once()
     dialog.return_value.deleteLater.assert_called_once()
+
+
+def test_favorites_and_tags_persist_filter_and_never_apply_or_rebuild_thumbnails(gallery,qt_app):
+    from lumi import gallery_preferences
+    _select(gallery,'builtin:color-lagoon')
+    with patch.object(gallery,'_face_pixmap',side_effect=AssertionError('Thumbnail rebuilt')):
+        gallery.face_favorite.click()
+        with patch('lumi.gui.QInputDialog.getText',return_value=('Ocean, Quiet',True)):
+            gallery._edit_face_tags()
+        gallery.face_favorites_only.setChecked(True)
+        assert _visible_ids(gallery)==['builtin:color-lagoon']
+        gallery.face_tag_filter.setCurrentIndex(gallery.face_tag_filter.findData('ocean'))
+        assert _visible_ids(gallery)==['builtin:color-lagoon']
+        gallery.face_search.setText('quiet');assert _visible_ids(gallery)==['builtin:color-lagoon']
+        gallery.face_favorite.click();assert not _visible_ids(gallery)
+    qt_app.processEvents();gallery.worker.client.request.assert_not_called()
+    value=gallery_preferences.load()
+    assert not value['favorites'] and value['tags']['builtin:color-lagoon']==['ocean','quiet']
+    gallery._reload_faces(select='builtin:color-lagoon')
+    assert not gallery.face_favorites_only.isChecked() and not gallery.face_tag_filter.currentData()
+    assert gallery.face_tags.toolTip()=='ocean, quiet'
+
+
+def test_bad_tag_save_preserves_organization_and_apply_feedback(gallery):
+    gallery.face_status.setText('Applying already queued')
+    with patch('lumi.gui.QInputDialog.getText',return_value=('good',False)):
+        gallery._edit_face_tags()
+    assert gallery.face_status.text()=='Applying already queued'
+    with patch('lumi.gui.QInputDialog.getText',return_value=('x'*25,True)):
+        gallery._edit_face_tags()
+    assert 'could not be saved' in gallery.face_organization_status.text()
+    assert gallery.face_status.text()=='Applying already queued'
+    assert not gallery._gallery_preferences['tags']

@@ -64,6 +64,26 @@ class FaceEditorModel:
         coords[:2] = [round(x / grid) * grid, round(y / grid) * grid]
         self.update(index, {field: coords})
 
+    def nudge(self, indices, dx, dy):
+        if type(dx) is not int or type(dy) is not int:raise FaceError('Movement must use whole pixels.')
+        indices = sorted(set(indices))
+        if not indices:return
+        if any(type(index) is not int or not 0 <= index < len(self.widgets) for index in indices):
+            raise FaceError('Choose valid layers to move.')
+        candidate = deepcopy(self.document)
+        for index in indices:
+            widget = candidate['layout']['widgets'][index]
+            field = 'offset' if widget['type'] == 'group' else ('pos' if widget['type'] in ('text', 'image') else 'rect')
+            coords = list(widget.get(field, [0, 0]))
+            for axis, delta in enumerate((dx, dy)):
+                value = coords[axis]
+                if isinstance(value, str) and value.startswith('$variable.'):
+                    value = candidate.get('variables', {}).get(value[len('$variable.'):])
+                if type(value) is not int:raise FaceError('Resolve this layer position before moving it.')
+                coords[axis] = value + delta
+            widget[field] = coords
+        self._commit(candidate)
+
     def add(self, kind):
         defaults = {
             'text': dict(type='text', text='Label', pos=[240, 240], size=30, color='$accent', plate=True),

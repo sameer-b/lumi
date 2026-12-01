@@ -165,3 +165,37 @@ def test_in_place_save_rejects_builtin_and_id_changes(model):
     changed=faces.get(original);changed['id']='different'
     with pytest.raises(faces.FaceError,match='cannot change'):
         faces.replace_user(original,changed,faces.get(original))
+
+
+def test_multi_layer_nudging_is_one_transaction_and_invalid_move_keeps_all_layers(model):
+    from copy import deepcopy
+    original=deepcopy(model.document)
+    model.nudge([0,1],1,2)
+    assert model.widgets[0]['pos'][0]==original['layout']['widgets'][0]['pos'][0]+1
+    model.undo();assert model.document==original
+    model.redo();before=deepcopy(model.document)
+    with pytest.raises(ValueError):model.nudge([0,1],9999,0)
+    assert model.document==before
+
+
+def test_editor_keyboard_scopes_nudging_reorder_and_text_fields(qt_app):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from lumi.face_editor_ui import FaceEditor
+    editor=FaceEditor(faces.get('builtin:telemetry'))
+    try:
+        editor.show();qt_app.processEvents();editor.canvas.setFocus()
+        x=editor.model.widgets[0]['pos'][0]
+        QTest.keyClick(editor.canvas,Qt.Key.Key_Right)
+        assert editor.model.widgets[0]['pos'][0]==x+1
+        QTest.keyClick(editor.canvas,Qt.Key.Key_Right,Qt.KeyboardModifier.ShiftModifier)
+        assert editor.model.widgets[0]['pos'][0]==x+11
+        QTest.keyClick(editor.canvas,Qt.Key.Key_Z,Qt.KeyboardModifier.ControlModifier)
+        assert editor.model.widgets[0]['pos'][0]==x+1
+        first=editor.model.widgets[0].copy()
+        QTest.keyClick(editor.layers,Qt.Key.Key_Down,Qt.KeyboardModifier.ControlModifier)
+        assert editor.model.widgets[1]==first and editor.layers.currentRow()==1
+        field=editor.fields['x'];field.setFocus();before=deepcopy(editor.model.document)
+        QTest.keyClick(field,Qt.Key.Key_Left)
+        assert editor.model.document==before
+    finally:editor.reject();editor.deleteLater();qt_app.processEvents()
