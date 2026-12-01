@@ -119,7 +119,8 @@ so their absolute console-script paths continue to work. Settings and media
 are preserved; rollback selects application code, not an older configuration.
 System prerequisites such as ffmpeg, udev permissions, and user linger are not
 rolled back. Older environments are retained to avoid removing code still used
-by an open GUI; automatic disk pruning is not yet implemented. Uninstall removes
+by an open GUI. Use `lumi cleanup` to preview protected cleanup and `--apply` to
+remove verified inactive builds; cleanup is never automatic. Uninstall removes
 all installed environments while retaining settings/media unless `--purge` is used.
 
 If the installer is interrupted during activation, the next install or rollback
