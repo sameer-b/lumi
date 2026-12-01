@@ -154,6 +154,8 @@ class FaceEditor(QDialog):
         maps = QHBoxLayout()
         for field, title in [('palette', 'Edit palette…'), ('variables', 'Edit variables…')]:
             button = QPushButton(title); button.clicked.connect(lambda checked=False, f=field: self._named(f)); maps.addWidget(button)
+        backgrounds = QPushButton('Background…'); backgrounds.clicked.connect(self._background)
+        maps.addWidget(backgrounds)
         maps.addStretch(1); root.addLayout(maps)
         self.status = QLabel('Sample preview. Earlier layers are drawn underneath later layers.')
         self.status.setTextFormat(Qt.TextFormat.PlainText); self.status.setWordWrap(True); root.addWidget(self.status)
@@ -321,6 +323,12 @@ class FaceEditor(QDialog):
         dialog = NamedValuesDialog(field, self.model.document.get(field, {}), self)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             self._action(lambda: self.model.set_named(field, dialog.values))
+
+    def _background(self):
+        from lumi.background_ui import BackgroundDialog
+        dialog = BackgroundDialog(self.model.document, parent=self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self._action(lambda: self.model.set_backgrounds(dialog.options))
 
     def _save(self, apply):
         try:

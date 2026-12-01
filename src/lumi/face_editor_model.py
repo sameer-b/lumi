@@ -12,9 +12,8 @@ class FaceEditorModel:
     HISTORY_BYTES = 8 * 1024 * 1024
 
     def __init__(self, definition, options=None):
-        self.document = faces.validate(definition)
-        self.document['schema_version'] = 3
-        self.document['defaults'] = faces.normalize_options(definition, options)
+        self.document = faces.with_options(definition, options)
+        self.document['schema_version'] = max(3, self.document['schema_version'])
         self.past, self.future = [], []
 
     def _commit(self, candidate):
@@ -124,6 +123,9 @@ class FaceEditorModel:
         candidate = deepcopy(self.document)
         candidate[field] = deepcopy(values)
         self._commit(candidate)
+
+    def set_backgrounds(self, options):
+        self._commit(faces.with_options(self.document, options))
 
     def save_copy(self, name):
         candidate = deepcopy(self.document)

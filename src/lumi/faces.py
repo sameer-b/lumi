@@ -24,13 +24,15 @@ from lumi.storage import ConfigError, UnsupportedSchema, atomic_bytes
 from lumi.widgets import DrawContext
 from lumi.widgets.fonts import FontResolver
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 MAX_BYTES = face_assets.MAX_MANIFEST
 MASK_BUDGET = 350
 BUILTIN_DIR = Path(__file__).with_name("face_data")
 USER_DIR = Path.home() / ".config/lumi/faces"
 DEFAULT_FACE_ID = "builtin:minimal-clock"
 SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,47}\Z")
+BACKGROUND_DEFAULTS = {"backing_enabled": False, "backing_color": "#0C0E16", "backing_opacity": 100,
+                       "background_color": "#000000", "background_opacity": 0}
 COLOR = re.compile(r"#[0-9a-fA-F]{6}\Z")
 ROLES = {"clock.time", "clock.date", "cpu.freq", "cpu.temp", "gpu.temp", "cpu.load", "mem.load", "mem.used"}
 _FONTS = FontResolver()
@@ -70,10 +72,21 @@ def _coordinates(value, length, label):
 
 def normalize_options(definition, supplied=None):
     defaults = definition.get("defaults", {})
-    _fields(defaults, {"accent", "frequency_unit", "sources"}, "face defaults")
+    basic = {"accent", "frequency_unit", "sources"}
+    advanced = set(BACKGROUND_DEFAULTS)
+    _fields(defaults, basic | (advanced if definition.get("schema_version", 1) >= 4 else set()), "face defaults")
     supplied = {} if supplied is None else supplied
-    _fields(supplied, {"accent", "frequency_unit", "sources"}, "face options")
+    _fields(supplied, basic | advanced, "face options")
     result = {"accent": "#6FD8FF", "frequency_unit": "MHz", "sources": {}, **deepcopy(defaults), **deepcopy(supplied)}
+    if advanced.intersection(result):
+        result = {**BACKGROUND_DEFAULTS, **result}
+        if type(result["backing_enabled"]) is not bool:
+            raise FaceError("Custom readout backing must be a boolean.")
+        for field in ("backing_color", "background_color"):
+            if not isinstance(result[field], str) or not COLOR.fullmatch(result[field]):
+                raise FaceError("Background colors must be #RRGGBB colors.")
+        for field in ("backing_opacity", "background_opacity"):
+            _number(result[field], "Background opacity", 0, 100)
     if not isinstance(result["accent"], str) or not COLOR.fullmatch(result["accent"]):
         raise FaceError("Accent must be a #RRGGBB color.")
     if result["frequency_unit"] not in ("MHz", "GHz"):
@@ -107,8 +120,8 @@ def validate(document):
     version = document.get("schema_version")
     if type(version) is int and version > SCHEMA_VERSION:
         raise UnsupportedSchema(f"Face schema {version} requires a newer Lumi.")
-    if type(version) is not int or version not in (1, 2, 3):
-        raise FaceError("Face schema_version must be 1, 2, or 3.")
+    if type(version) is not int or version not in (1, 2, 3, 4):
+        raise FaceError("Face schema_version must be 1, 2, 3, or 4.")
     allowed = {"schema_version", "id", "name", "description", "author", "license", "version", "panel", "defaults", "layout"}
     if version >= 2:
         allowed.add("assets")
@@ -135,7 +148,7 @@ def validate(document):
             sample = deepcopy(document)
             sample["layout"]["widgets"] = members
             concrete = {key: value for key, value in sample.items() if key not in {"palette", "variables", "groups"}}
-            concrete["schema_version"] = 2
+            concrete["schema_version"] = 4 if version >= 4 else 2
             concrete["layout"]["widgets"] = expand(sample)
             validate(concrete)
     if not isinstance(widgets, list) or not 1 <= len(widgets) <= 32:
@@ -229,6 +242,11 @@ def compile_layout(definition, options=None, asset_root=None):
                 widget[field] = options["accent"]
         if isinstance(widget.get("plate"), dict) and widget["plate"].get("color") == "$accent":
             widget["plate"]["color"] = options["accent"]
+        if widget["type"] == "text" and options.get("backing_enabled", False):
+            # Retain the author's geometry, including zero padding/radius.
+            plate = dict(widget["plate"]) if isinstance(widget.get("plate"), dict) else {}
+            plate.update(color=options["backing_color"], alpha=round(options["backing_opacity"] * 255 / 100))
+            widget["plate"] = plate
         role = widget.get("data")
         if role in options["sources"]:
             widget["data"] = options["sources"][role]
@@ -244,6 +262,9 @@ def compile_layout(definition, options=None, asset_root=None):
                 elif field is not None:
                     parts.append("{" + field + (":" + spec if spec else "") + "}")
             widget["format"] = "".join(parts)
+    if options.get("background_opacity", 0):
+        widgets.insert(0, {"type": "plate", "rect": [0, 0, 480, 480], "color": options["background_color"],
+                           "alpha": round(options["background_opacity"] * 255 / 100), "radius": 0})
     return Layout.from_spec({"id": definition["id"], "label": definition["name"], "strict": definition["schema_version"] >= 2,
                              "interval": definition["layout"].get("interval", 2), "widgets": widgets})
 
@@ -371,10 +392,18 @@ def import_face(path):
         return _save_import(definition)
 
 
+def with_options(definition, options=None):
+    definition = deepcopy(validate(definition))
+    selected = normalize_options(definition, options)
+    if set(BACKGROUND_DEFAULTS).intersection(selected):
+        definition["schema_version"] = max(4, definition["schema_version"])
+    definition["defaults"] = selected
+    return validate(definition)
+
+
 def duplicate(face_id, name=None, options=None):
-    definition = get(face_id)
+    definition = with_options(get(face_id), options)
     definition["name"] = name if name is not None else (definition["name"][:59] + " copy")
-    definition["defaults"] = normalize_options(definition, options)
     prefix = definition["id"][:36] + "-copy"
     with _library_lock():
         existing, _ = catalog()
@@ -389,8 +418,7 @@ def duplicate(face_id, name=None, options=None):
 
 
 def export_face(face_id, path, options=None):
-    definition = get(face_id)
-    definition["defaults"] = normalize_options(definition, options)
+    definition = with_options(get(face_id), options)
     if Path(path).suffix == ".lumiface":
         from io import BytesIO
         buffer = BytesIO()

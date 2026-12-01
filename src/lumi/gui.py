@@ -653,6 +653,9 @@ class MainWindow(QMainWindow):
         self.face_unit = QComboBox(); self.face_unit.addItems(["MHz", "GHz"])
         form.addRow("Accent", self.face_accent)
         form.addRow("CPU frequency", self.face_unit)
+        self.face_background = QPushButton("Customize…")
+        self.face_background.clicked.connect(self._choose_face_background)
+        form.addRow("Background", self.face_background)
         details.addLayout(form)
         details.addStretch(1)
         row.addLayout(details)
@@ -799,6 +802,17 @@ class MainWindow(QMainWindow):
         self._saved_face_options[self._face_selected] = deepcopy(self._face_options)
         self.face_status.setText(f"Applying {self.face_name.text()}… You can keep browsing.")
         self.worker.queue_face(self._face_generation, self._face_selected, self._face_options)
+
+    def _choose_face_background(self):
+        if not self._face_selected:
+            return
+        from lumi.background_ui import BackgroundDialog
+        from PySide6.QtWidgets import QDialog
+        dialog = BackgroundDialog(self._face_catalog[self._face_selected], self._face_options, self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self._face_options = dialog.options
+            self._refresh_face_preview()
+            self._submit_face()
 
     def _choose_face_accent(self):
         if not self._face_selected:

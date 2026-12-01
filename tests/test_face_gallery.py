@@ -161,3 +161,27 @@ def test_editor_save_only_and_apply_use_existing_selection_queue(gallery, qt_app
     qt_app.processEvents()
     assert gallery.worker.client.request.call_args.args[0] == 'apply_face'
     assert gallery.worker.client.request.call_args.kwargs['face_id'] == face_id
+
+
+def test_background_dialog_apply_uses_queue_and_cancel_keeps_options(gallery, qt_app):
+    from copy import deepcopy
+    from PySide6.QtWidgets import QDialog
+    _select(gallery, 'builtin:telemetry')
+    chosen=faces.normalize_options(gallery._face_catalog[gallery._face_selected],
+        {'backing_enabled':True,'backing_color':'#123456','backing_opacity':40,'background_opacity':10})
+    with patch('lumi.background_ui.BackgroundDialog') as dialog:
+        dialog.return_value.exec.return_value=QDialog.DialogCode.Accepted
+        dialog.return_value.options=chosen
+        gallery._choose_face_background()
+    qt_app.processEvents()
+    assert gallery.worker.client.request.call_args.kwargs['options']==chosen
+    gallery.worker.client.request.reset_mock()
+    before=deepcopy(gallery._face_options)
+    with patch('lumi.background_ui.BackgroundDialog') as dialog:
+        dialog.return_value.exec.return_value=QDialog.DialogCode.Rejected
+        gallery._choose_face_background()
+    qt_app.processEvents()
+    assert gallery._face_options==before
+    gallery.worker.client.request.assert_not_called()
+    gallery._reset_face_options();qt_app.processEvents()
+    assert 'backing_enabled' not in gallery.worker.client.request.call_args.kwargs['options']
