@@ -119,7 +119,7 @@ def read_text(lcd, timeout: float = 3.0, size: int = 1024,
 
 # --- ffmpeg ---------------------------------------------------------------
 
-def read_overlay_ack(lcd, timeout=2., settle=.5):
+def read_overlay_ack(lcd, timeout=2., settle=.5, *, details=None):
     """Recognize ROM89's complete color ACK; otherwise retain the full drain.
 
     No input flushing, bounded bytes/time, and a quiet settle after the last byte.
@@ -133,6 +133,13 @@ def read_overlay_ack(lcd, timeout=2., settle=.5):
     last_data = started
     raw = bytearray()
     recognized = False
+    first_data = None
+    def finish():
+        if details is not None:
+            details.update(received_bytes=len(raw), elapsed_ms=(time.monotonic()-started)*1000,
+                           first_byte_ms=None if first_data is None else (first_data-started)*1000,
+                           last_byte_ms=None if not raw else (last_data-started)*1000)
+        return raw.decode("utf-8", "replace").rstrip("\x00 \r\n"), recognized
     while time.monotonic() < deadline:
         got = lcd.serial_readall()
         count("usb.read_polls")
@@ -142,6 +149,7 @@ def read_overlay_ack(lcd, timeout=2., settle=.5):
                 raise OSError(errno.EPROTO, "Overlay reply exceeded its bounded buffer; reconnect required.")
             raw.extend(got)
             last_data = time.monotonic()
+            if first_data is None:first_data = last_data
             text = raw.decode("utf-8", "replace").rstrip("\x00 \r\n")
             if any(word in text.lower() for word in ("error", "fail", "invalid")):
                 raise OSError(errno.EPROTO, "Panel rejected overlay; reconnect required: " + text[:160])
@@ -149,11 +157,11 @@ def read_overlay_ack(lcd, timeout=2., settle=.5):
             deadline = min(hard_end, max(deadline, last_data + settle))
         now = time.monotonic()
         if recognized and now - last_data >= settle:
-            return raw.decode("utf-8", "replace").rstrip("\x00 \r\n"), True
+            return finish()
         time.sleep(.025)
     if deadline == hard_end:
         raise OSError(errno.EPROTO, "Overlay replies did not settle; reconnect required.")
-    return raw.decode("utf-8", "replace").rstrip("\x00 \r\n"), recognized
+    return finish()
 
 def _run_encoder(command, output):
     """Bound encoder runtime and intermediate output without buffering logs."""

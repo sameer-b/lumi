@@ -417,3 +417,9 @@ power-off/wake cycle during upgrades. Default service stop and system shutdown
 still power the panel off. `lumi service stop --keep-display` is available for
 intentional handoffs; it requires a capable owner. Older installations retain
 the existing stop/reconnect path until upgraded.
+
+Run `lumi cleanup` to preview old managed installations; `lumi cleanup --apply`
+removes verified inactive builds while keeping current, rollback, running
+Python/Lumi environments and one extra newest inactive build. `--keep N` changes
+extra retention. Settings/media stay outside cleanup; unknown directories and
+pending activation recovery are preserved. Cleanup is explicit, never automatic.

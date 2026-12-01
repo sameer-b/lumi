@@ -73,3 +73,26 @@ def test_unknown_reply_falls_back_and_next_frame_must_qualify_again():
         dev.push_overlay_frame(Image.new('RGBA',(480,480),'white'))
     assert ack.call_count==2
     assert [c.args[1] for c in drain.call_args_list]==[2.,.3,3.,2.,.3,1.]
+
+
+def test_diagnostics_describe_missing_and_recognized_replies_without_changing_waits():
+    dev=device()
+    with patch.object(media,'read_text',return_value='') as waits,patch.object(media,'read_overlay_ack',side_effect=[('',False),('seq_png_init_sucess',True)]):
+        dev.push_overlay_frame(Image.new('RGBA',(480,480),'white'))
+        first=dev.recent_overlay_transfers
+        dev.push_overlay_frame(Image.new('RGBA',(480,480),'white'))
+    assert first[0]['reason']=='missing_ack'
+    assert dev.recent_overlay_transfers[-1]['reason']=='known_ack'
+    assert len(first)==1  # Published snapshots are immutable tuples.
+    assert [c.args[1] for c in waits.call_args_list]==[2.,.3,3.,2.,.3,1.]
+
+
+def test_ack_details_measure_reply_arrival_without_changing_deadlines():
+    clock=Clock();incoming=iter([b'seq_png_',b'init_sucess']);details={}
+    lcd=SimpleNamespace(serial_readall=lambda:next(incoming,b''))
+    with patch.object(media.time,'monotonic',clock.monotonic),patch.object(media.time,'sleep',clock.sleep):
+        reply,known=media.read_overlay_ack(lcd,details=details)
+    assert known and reply=='seq_png_init_sucess'
+    assert details['received_bytes']==len(reply)
+    assert details['first_byte_ms']==0 and details['last_byte_ms']>0
+    assert 500<=details['elapsed_ms']<700

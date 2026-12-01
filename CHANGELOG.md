@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0rc17 — safe installation cleanup and transfer diagnostics
+
+- Preview or explicitly remove verified inactive environments with current,
+  rollback, extra-retention and process-reference protection under install locks.
+- Retain eight bounded transfer diagnostics with ACK byte/arrival/wait information
+  and explicit missing/unrecognized/manual/unsupported fallback reasons.
+- Keep serial packets, deadlines and conservative fallback unchanged.
+
 ## 0.2.0rc16 — sensor freshness diagnostics
 
 - Add an opt-in live sensor status window with reading age, delayed samples and

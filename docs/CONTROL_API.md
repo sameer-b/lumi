@@ -121,3 +121,10 @@ Metadata uses the same provider precedence and expiration as values; clocks are
 sampled synchronously for snapshots. No new lease or lifetime is introduced.
 Older clients ignore the fields, and new clients accept older responses without
 these fields. Absent/expired samples remain absent.
+
+Performance adds `recent_overlay_transfers`, an immutable-published list of at
+most eight completed transfers with profile, reason, duration, ACK timing/byte
+counts and four sanitized reply previews (48 characters each). Apply timing adds
+optional `fallback_reason`. Reasons are `known_ack`, `missing_ack`,
+`unrecognized_ack`, `manual_conservative`, or `unsupported_firmware`. These
+in-memory diagnostics do not change serial deadlines or replace visual validation.
