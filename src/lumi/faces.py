@@ -24,7 +24,7 @@ from lumi.storage import ConfigError, UnsupportedSchema, atomic_bytes
 from lumi.widgets import DrawContext
 from lumi.widgets.fonts import FontResolver
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 MAX_BYTES = face_assets.MAX_MANIFEST
 MASK_BUDGET = 350
 BUILTIN_DIR = Path(__file__).with_name("face_data")
@@ -79,9 +79,11 @@ def normalize_options(definition, supplied=None):
     allowed_defaults = basic | (advanced | _RETIRED_BACKGROUNDS if definition.get("schema_version", 1) >= 4 else set())
     if definition.get("schema_version", 1) >= 5:
         allowed_defaults |= FONT_OPTIONS
+    if definition.get("schema_version", 1) >= 6:
+        allowed_defaults.add("time_format")
     _fields(defaults, allowed_defaults, "face defaults")
     supplied = {} if supplied is None else supplied
-    _fields(supplied, basic | advanced | _RETIRED_BACKGROUNDS | FONT_OPTIONS, "face options")
+    _fields(supplied, basic | advanced | _RETIRED_BACKGROUNDS | FONT_OPTIONS | {"time_format"}, "face options")
     result = {"accent": "#6FD8FF", "frequency_unit": "MHz", "sources": {}, **deepcopy(defaults), **deepcopy(supplied)}
     if advanced.intersection(result):
         result = {**BACKGROUND_DEFAULTS, **result}
@@ -125,6 +127,8 @@ def normalize_options(definition, supplied=None):
         raise FaceError("Accent must be a #RRGGBB color.")
     if result["frequency_unit"] not in ("MHz", "GHz"):
         raise FaceError("Frequency unit must be MHz or GHz.")
+    if result.get("time_format", "24h") not in ("24h", "12h"):
+        raise FaceError("Time format must be 12h (AM/PM) or 24h.")
     if not isinstance(result["sources"], dict) or set(result["sources"]) - (ROLES - {"clock.time", "clock.date"}):
         raise FaceError("Sensor sources must map known sensor roles to channel IDs.")
     for source in result["sources"].values():
@@ -154,8 +158,8 @@ def validate(document):
     version = document.get("schema_version")
     if type(version) is int and version > SCHEMA_VERSION:
         raise UnsupportedSchema(f"Face schema {version} requires a newer Lumi.")
-    if type(version) is not int or version not in (1, 2, 3, 4, 5):
-        raise FaceError("Face schema_version must be 1, 2, 3, 4, or 5.")
+    if type(version) is not int or version not in (1, 2, 3, 4, 5, 6):
+        raise FaceError("Face schema_version must be 1, 2, 3, 4, 5, or 6.")
     allowed = {"schema_version", "id", "name", "description", "author", "license", "version", "panel", "defaults", "layout"}
     if version >= 2:
         allowed.add("assets")
@@ -298,12 +302,14 @@ def compile_layout(definition, options=None, asset_root=None):
             plate.update(color=options["backing_color"], alpha=round(options["backing_opacity"] * 255 / 100))
             widget["plate"] = plate
         role = widget.get("data")
+        if role == "clock.time":
+            widget["clock_format"] = options.get("time_format", "24h")
         if role in options["sources"]:
             widget["data"] = options["sources"][role]
             widget["fallback"] = role
         if role == "cpu.freq":
             widget["unit"] = options["frequency_unit"]
-            expansion = "{value:.2f}{unit}" if options["frequency_unit"] == "GHz" else "{value:.0f}{unit}"
+            expansion = "{value:.1f}{unit}" if options["frequency_unit"] == "GHz" else "{value:.0f}{unit}"
             parts = []
             for literal, field, spec, _ in Formatter().parse(widget.get("format", "{frequency}")):
                 parts.append(literal.replace("{", "{{").replace("}", "}}"))
@@ -444,6 +450,8 @@ def import_face(path):
 def with_options(definition, options=None):
     definition = deepcopy(validate(definition))
     selected = normalize_options(definition, options)
+    if "time_format" in selected:
+        definition["schema_version"] = max(6, definition["schema_version"])
     if set(BACKGROUND_DEFAULTS).intersection(selected):
         definition["schema_version"] = max(4, definition["schema_version"])
     if FONT_OPTIONS.intersection(selected):

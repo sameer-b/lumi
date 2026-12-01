@@ -110,7 +110,7 @@ def get_layout(cfg: Optional[dict]):
                 label = {"cpu.freq": "CPU", "cpu.temp": "CPU", "gpu.temp": "GPU"}[key]
                 widgets.append({
                     "type": "text", "data": settings["source"],
-                    "format": label + (" {value:.2f}{unit}" if settings.get("unit") == "GHz"
+                    "format": label + (" {value:.1f}{unit}" if settings.get("unit") == "GHz"
                                        else " {value:.0f}{unit}"),
                     "unit": settings.get("unit"),
                     "placeholder": label + " --",

@@ -158,6 +158,12 @@ class FaceEditor(QDialog):
         maps.addWidget(font_button)
         backgrounds = QPushButton('Background…'); backgrounds.clicked.connect(self._background)
         maps.addWidget(backgrounds)
+        maps.addWidget(QLabel('Time format'))
+        self.time_format = QComboBox()
+        self.time_format.addItem('24-hour · 14:35', '24h')
+        self.time_format.addItem('12-hour · 2:35 PM', '12h')
+        self.time_format.currentIndexChanged.connect(lambda: self._action(lambda: self.model.set_time_format(self.time_format.currentData())))
+        maps.addWidget(self.time_format)
         maps.addStretch(1); root.addLayout(maps)
         self.status = QLabel('Sample preview. Earlier layers are drawn underneath later layers.')
         self.status.setTextFormat(Qt.TextFormat.PlainText); self.status.setWordWrap(True); root.addWidget(self.status)
@@ -180,6 +186,9 @@ class FaceEditor(QDialog):
             self.status.setText(str(exc))
 
     def _refresh(self, selected=0):
+        self.time_format.blockSignals(True)
+        self.time_format.setCurrentIndex(self.time_format.findData(self.model.document['defaults'].get('time_format', '24h')))
+        self.time_format.blockSignals(False)
         self.layers.blockSignals(True); self.layers.clear()
         for index, widget in enumerate(self.model.widgets):
             label = widget.get('text', widget.get('data', widget.get('group', widget.get('asset', ''))))

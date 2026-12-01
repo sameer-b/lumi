@@ -43,7 +43,8 @@ def test_builtin_faces_are_packaged_renderable_and_within_mask_budget():
     catalog, errors = faces.catalog()
     builtins = {key: value for key, value in catalog.items() if key.startswith("builtin:")}
     assert set(builtins) == {"builtin:minimal-clock", "builtin:telemetry", "builtin:compact-stats",
-                             "builtin:glass-glacier", "builtin:glass-midnight", "builtin:glass-orchid"}
+                             "builtin:glass-glacier", "builtin:glass-midnight", "builtin:glass-orchid",
+                             "builtin:rgb-spectrum", "builtin:rgb-pulse", "builtin:rgb-arcade"}
     assert not [error for error in errors if "builtin" in error]
     for document in builtins.values():
         for unit in ("MHz", "GHz"):
@@ -129,13 +130,13 @@ def test_sensor_channels_fall_back_to_portable_roles_and_frequency_units():
     layout = faces.compile_layout(doc, {"frequency_unit": "GHz", "sources": {"cpu.freq": "cpu.freq.removed"}})
     widget = layout.widgets[0]
     ctx = DrawContext(480, datetime.now(), faces.sample_metrics())
-    assert widget._text_string(ctx)[0] == "CPU 4.25GHz"
+    assert widget._text_string(ctx)[0] == "CPU 4.2GHz"
     assert "cpu.freq.removed" in layout.keys and "cpu.freq" in layout.keys
     mhz = faces.compile_layout(doc, {"frequency_unit": "MHz"}).widgets[0]
     assert mhz._text_string(ctx)[0] == "CPU 4250MHz"
     doc["layout"]["widgets"][0]["format"] = "CPU {{frequency}} {frequency}"
     escaped = faces.compile_layout(doc).widgets[0]
-    assert escaped._text_string(ctx)[0] == "CPU {frequency} 4.25GHz"
+    assert escaped._text_string(ctx)[0] == "CPU {frequency} 4.2GHz"
 
 
 def test_applying_face_keeps_media_and_persists_exact_snapshot(face_env):

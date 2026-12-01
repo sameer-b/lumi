@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.2.0rc9 — AM/PM time format picker
+
+- Choose 12-hour time with AM/PM or 24-hour time in Faces and the editor.
+  Longer clock text fits within the original clock width. Existing clocks retain
+  24-hour time until changed. Per-Face choices persist and travel in exports.
+- Schema 6 protects saved time preferences from older releases; CLI supports
+  `--time-format 12h` and editor changes support undo/redo.
+
+## 0.2.0rc8 — RGB Face collection
+
+- Add Spectrum, Pulse and Arcade to the offline gallery, with original rainbow
+  rims, neon colors and Inter, JetBrains Mono or Orbitron typography.
+- Clock, fastest-core telemetry and CPU/memory meters use existing bounded image
+  caches and normal two-second refreshes. Themes share complete artwork/fonts.
+- Retain one-decimal GHz formatting from rc7.
+
+## 0.2.0rc7 — one decimal for GHz
+
+- Show CPU frequency in GHz to one decimal place (4.2GHz), including Faces,
+  glass themes and the sensor layout. MHz stays whole-number precision.
+
 ## 0.2.0rc6 — glass-inspired theme collection
 
 - Three offline gallery Faces: Glass · Glacier, Glass · Midnight and Glass · Orchid,

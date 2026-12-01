@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import math
 import os
+from datetime import datetime
 from typing import List, Optional, Tuple
 
 from PIL import Image, ImageDraw
@@ -64,6 +65,12 @@ class TextWidget(Widget):
         if s is None:
             return str(self._g("placeholder", "--")), True
         if s.text:
+            if self._g("clock_format") == "12h":
+                try:
+                    moment = datetime.strptime(s.text, "%H:%M")
+                    return f"{moment.hour % 12 or 12}:{moment.minute:02d} {'AM' if moment.hour < 12 else 'PM'}", True
+                except ValueError:
+                    pass
             return s.text, True
         fmt = self._g("format", "{value:.0f}{unit}")
         value, unit = s.value, s.unit
@@ -85,6 +92,20 @@ class TextWidget(Widget):
         text, _ = self._text_string(ctx)
         font_asset = self._g("font_asset")
         font = ctx.fonts.get(size, font_asset) if font_asset else ctx.fonts.get(size)
+        if self._g("clock_format") == "12h":
+            # Keep the original clock's width so AM/PM fits existing cards.
+            left, _, right, _ = (font.getmask("23:59").getbbox()
+                                  or draw.textbbox((0, 0), "23:59", font=font))
+            limit = right - left
+            left, _, right, _ = draw.textbbox((0, 0), text, font=font)
+            if right - left > limit:
+                size = max(8, int(size * limit / max(1, right - left)))
+                while True:
+                    font = ctx.fonts.get(size, font_asset) if font_asset else ctx.fonts.get(size)
+                    left, _, right, _ = draw.textbbox((0, 0), text, font=font)
+                    if right - left <= limit or size <= 8:
+                        break
+                    size -= 1
 
         l, t, r, b = draw.textbbox((0, 0), text, font=font)
         tw, th = r - l, b - t

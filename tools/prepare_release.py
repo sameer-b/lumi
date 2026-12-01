@@ -47,12 +47,13 @@ def audit(directory, tag, commit, checks_url):
                 raise ValueError('Bundled font checksum mismatch: ' + entry['name'])
             if b'SIL OPEN FONT LICENSE' not in notice or not any('.dist-info/licenses/' in n and n.endswith('/' + entry['license_file']) for n in names):
                 raise ValueError('Missing complete font license: ' + entry['name'])
-        for slug in ('glass-glacier', 'glass-midnight', 'glass-orchid'):
+        for slug in ('glass-glacier', 'glass-midnight', 'glass-orchid',
+                     'rgb-spectrum', 'rgb-pulse', 'rgb-arcade'):
             definition = json.loads(wheel.read('lumi/face_data/' + slug + '.json'))
             for asset in definition['assets'].values():
                 data = wheel.read('lumi/face_data/artwork/' + asset['sha256'] + '.png')
                 if len(data) != asset['bytes'] or hashlib.sha256(data).hexdigest() != asset['sha256']:
-                    raise ValueError('Bundled glass artwork checksum mismatch: ' + slug)
+                    raise ValueError('Bundled theme artwork checksum mismatch: ' + slug)
         with tarfile.open(sources[0], 'r:gz') as source:
             members = source.getnames()
             root = members[0].split('/')[0] + '/'

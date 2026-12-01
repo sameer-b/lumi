@@ -332,7 +332,7 @@ class PanelSession:
             # classifying its local styling as corruption and restoring backups.
             definition["schema_version"] = max(4, definition["schema_version"])
         requested = dict(chosen)
-        if faces.FONT_OPTIONS.intersection(chosen):
+        if faces.FONT_OPTIONS.intersection(chosen) or "time_format" in chosen:
             definition = faces.with_options(definition, chosen)
             chosen = dict(definition["defaults"])
         faces.check_budget(definition, chosen)
