@@ -20,3 +20,6 @@ include tools/measure_apply_latency.py
 include tools/static_audit.py
 
 include tools/build_collection_themes.py docs/face-collections.png
+
+include tools/capture_usb_acks.py tools/analyze_usb_acks.py tools/summarize_soak.py
+include tools/plot_usb_ack_timing.py docs/reviews/usb-ack-timing-2026-12-01.png

@@ -90,3 +90,17 @@ conditional, not a hard deadline.
 The [execution checklist](EXECUTION_CHECKLIST.md) records the current batch and
 selected missing features. Deferred items are documented work, not silent
 completion claims. Resume by inspecting the checkout and latest audit evidence.
+
+## rc18 trace and extended observation
+
+A [180-second native usbmon capture](reviews/USB_TRACE_RC18_2026-12-01.md) completed
+without drops. One of 21 complete cycles had no bulk-IN ACK while all outgoing
+color data completed; notification endpoint errors were also observed. This
+narrows the fault below the application reader without establishing a firmware,
+controller or physical-link cause. No transfer guards were shortened.
+
+A separate eight-hour rc18 application soak started December 1 at 14:02 PST,
+with a read-only local report scheduled around 22:06 PST. It was **still running
+when this record was committed**; no eight-hour completion is claimed here.
+The service and report paths in the trace document identify the authoritative
+results. Physical visual/lifecycle and hosted-execution gates remain open.
