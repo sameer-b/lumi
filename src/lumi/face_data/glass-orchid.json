@@ -1,0 +1,190 @@
+{
+  "schema_version": 5,
+  "id": "glass-orchid",
+  "name": "Glass \u00b7 Orchid",
+  "description": "An iOS-inspired lavender clock with pearl highlights, pill details and paired CPU/memory tiles. Airy Inter typography and soft lilac surfaces create a gentle desktop-widget aesthetic. Glass is simulated and keeps the surrounding media visible.",
+  "author": "Lumi contributors",
+  "license": "GPL-3.0-or-later",
+  "version": "1.0",
+  "panel": {
+    "width": 480,
+    "height": 480,
+    "shape": "round"
+  },
+  "defaults": {
+    "accent": "#9863C7",
+    "frequency_unit": "GHz",
+    "font_family": "builtin:inter",
+    "font_style": "Regular"
+  },
+  "assets": {
+    "glass-aacc978771b0": {
+      "path": "assets/glass-aacc978771b0.png",
+      "kind": "image",
+      "sha256": "aacc978771b0eb923406707ac6848d4146a5bac377e808f82d499ea36c2225df",
+      "bytes": 4328,
+      "author": "Lumi contributors",
+      "license": "GPL-3.0-or-later",
+      "notice": "Original procedural glass card artwork by Lumi contributors. Generated with tools/build_glass_themes.py. Licensed under GPL-3.0-or-later; see LICENSE."
+    },
+    "glass-1cb57dcec717": {
+      "path": "assets/glass-1cb57dcec717.png",
+      "kind": "image",
+      "sha256": "1cb57dcec717b47390737a80962f8001fb8b9025b6c9424a3123e10239e7e6f2",
+      "bytes": 4394,
+      "author": "Lumi contributors",
+      "license": "GPL-3.0-or-later",
+      "notice": "Original procedural glass card artwork by Lumi contributors. Generated with tools/build_glass_themes.py. Licensed under GPL-3.0-or-later; see LICENSE."
+    }
+  },
+  "layout": {
+    "interval": 2,
+    "widgets": [
+      {
+        "type": "text",
+        "data": "clock.date",
+        "pos": [
+          240,
+          104
+        ],
+        "size": 22,
+        "color": "#E2D3EF",
+        "plate": {
+          "color": "#283345",
+          "alpha": 255,
+          "pad": 8,
+          "radius": 15
+        }
+      },
+      {
+        "type": "image",
+        "asset": "glass-aacc978771b0",
+        "pos": [
+          98,
+          146
+        ],
+        "size": [
+          284,
+          115
+        ],
+        "anchor": "nw"
+      },
+      {
+        "type": "text",
+        "data": "clock.time",
+        "pos": [
+          240,
+          204
+        ],
+        "size": 70,
+        "color": "#382744"
+      },
+      {
+        "type": "image",
+        "asset": "glass-1cb57dcec717",
+        "pos": [
+          106,
+          291
+        ],
+        "size": [
+          128,
+          88
+        ],
+        "anchor": "nw"
+      },
+      {
+        "type": "text",
+        "text": "CPU",
+        "pos": [
+          170,
+          311
+        ],
+        "size": 12,
+        "color": "#5C426F"
+      },
+      {
+        "type": "text",
+        "data": "cpu.load",
+        "pos": [
+          170,
+          344
+        ],
+        "size": 31,
+        "color": "#372443",
+        "format": "{value:.0f}{unit}"
+      },
+      {
+        "type": "bar",
+        "data": "cpu.load",
+        "rect": [
+          136,
+          365,
+          68,
+          3
+        ],
+        "radius": 1,
+        "fg": "$accent",
+        "bg": "#AF97C1"
+      },
+      {
+        "type": "image",
+        "asset": "glass-1cb57dcec717",
+        "pos": [
+          246,
+          291
+        ],
+        "size": [
+          128,
+          88
+        ],
+        "anchor": "nw"
+      },
+      {
+        "type": "text",
+        "text": "MEMORY",
+        "pos": [
+          310,
+          311
+        ],
+        "size": 12,
+        "color": "#5C426F"
+      },
+      {
+        "type": "text",
+        "data": "mem.load",
+        "pos": [
+          310,
+          344
+        ],
+        "size": 31,
+        "color": "#372443",
+        "format": "{value:.0f}{unit}"
+      },
+      {
+        "type": "bar",
+        "data": "mem.load",
+        "rect": [
+          276,
+          365,
+          68,
+          3
+        ],
+        "radius": 1,
+        "fg": "$accent",
+        "bg": "#AF97C1"
+      },
+      {
+        "type": "plate",
+        "rect": [
+          211,
+          402,
+          58,
+          5
+        ],
+        "radius": 2,
+        "color": "$accent",
+        "alpha": 255
+      }
+    ]
+  }
+}

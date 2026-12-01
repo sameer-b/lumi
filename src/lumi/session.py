@@ -343,6 +343,7 @@ class PanelSession:
             raise faces.FaceError("Faces currently support the 2.1-inch round 480×480 panel only.")
         from lumi import font_catalog
         font_catalog.materialize(definition)
+        faces.face_assets.materialize_images(definition)
         candidate = deepcopy(old)
         candidate.update(enabled=True, layout="face", face={"id": face_id, "definition": definition, "options": chosen})
         candidate["face_options"] = dict(saved_options) if isinstance(saved_options, dict) else {}

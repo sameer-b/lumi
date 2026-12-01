@@ -1,0 +1,152 @@
+{
+  "schema_version": 5,
+  "id": "glass-glacier",
+  "name": "Glass \u00b7 Glacier",
+  "description": "An iOS-inspired clock in icy blue and pearl, with luminous rounded glass-like cards and clear Inter typography. Includes fastest-core frequency and CPU/GPU temperatures. Decorative glass is simulated; your video remains visible around the cards.",
+  "author": "Lumi contributors",
+  "license": "GPL-3.0-or-later",
+  "version": "1.0",
+  "panel": {
+    "width": 480,
+    "height": 480,
+    "shape": "round"
+  },
+  "defaults": {
+    "accent": "#77BFFF",
+    "frequency_unit": "GHz",
+    "font_family": "builtin:inter",
+    "font_style": "Regular"
+  },
+  "assets": {
+    "glass-b75bc8f46e46": {
+      "path": "assets/glass-b75bc8f46e46.png",
+      "kind": "image",
+      "sha256": "b75bc8f46e463d8f2b0074ba6a7512d1fbc216f82e38228d161a2ab45b8ab83e",
+      "bytes": 4050,
+      "author": "Lumi contributors",
+      "license": "GPL-3.0-or-later",
+      "notice": "Original procedural glass card artwork by Lumi contributors. Generated with tools/build_glass_themes.py. Licensed under GPL-3.0-or-later; see LICENSE."
+    },
+    "glass-a7884858c0ea": {
+      "path": "assets/glass-a7884858c0ea.png",
+      "kind": "image",
+      "sha256": "a7884858c0eada8320f8fe7bbd3698a742d13307fdf3ca796581d2ef1ade48e8",
+      "bytes": 4599,
+      "author": "Lumi contributors",
+      "license": "GPL-3.0-or-later",
+      "notice": "Original procedural glass card artwork by Lumi contributors. Generated with tools/build_glass_themes.py. Licensed under GPL-3.0-or-later; see LICENSE."
+    }
+  },
+  "layout": {
+    "interval": 2,
+    "widgets": [
+      {
+        "type": "text",
+        "data": "clock.date",
+        "pos": [
+          240,
+          103
+        ],
+        "size": 22,
+        "color": "#CFDCEA",
+        "plate": {
+          "color": "#283345",
+          "alpha": 255,
+          "pad": 8,
+          "radius": 15
+        }
+      },
+      {
+        "type": "image",
+        "asset": "glass-b75bc8f46e46",
+        "pos": [
+          88,
+          143
+        ],
+        "size": [
+          304,
+          118
+        ],
+        "anchor": "nw"
+      },
+      {
+        "type": "text",
+        "data": "clock.time",
+        "pos": [
+          240,
+          202
+        ],
+        "size": 76,
+        "color": "#14263D"
+      },
+      {
+        "type": "image",
+        "asset": "glass-a7884858c0ea",
+        "pos": [
+          111,
+          288
+        ],
+        "size": [
+          258,
+          94
+        ],
+        "anchor": "nw"
+      },
+      {
+        "type": "text",
+        "text": "PERFORMANCE",
+        "pos": [
+          240,
+          309
+        ],
+        "size": 12,
+        "color": "#3B5670"
+      },
+      {
+        "type": "text",
+        "data": "cpu.freq",
+        "pos": [
+          240,
+          337
+        ],
+        "size": 30,
+        "color": "#153D64",
+        "format": "{frequency}"
+      },
+      {
+        "type": "text",
+        "data": "cpu.temp",
+        "pos": [
+          180,
+          364
+        ],
+        "size": 16,
+        "color": "#263F56",
+        "format": "CPU {value:.0f}{unit}"
+      },
+      {
+        "type": "text",
+        "data": "gpu.temp",
+        "pos": [
+          300,
+          364
+        ],
+        "size": 16,
+        "color": "#263F56",
+        "format": "GPU {value:.0f}{unit}"
+      },
+      {
+        "type": "plate",
+        "rect": [
+          211,
+          401,
+          58,
+          5
+        ],
+        "radius": 2,
+        "color": "$accent",
+        "alpha": 255
+      }
+    ]
+  }
+}

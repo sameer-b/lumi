@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0rc6 — glass-inspired theme collection
+
+- Three offline gallery Faces: Glass · Glacier, Glass · Midnight and Glass · Orchid,
+  with original shaded glass cards, rounded shapes, pill details and Inter type.
+- Themes retain media playback and work with the existing font/accent/unit/editor
+  controls. Shared bundles include artwork, fonts and complete license notices.
+- Checksum-verified package artwork, persistent accepted snapshots and release
+  asset audits; simulated glass uses static cached images without live blur.
+
 ## 0.2.0rc5 — offline font picker
 
 - Searchable, categorized Face and per-layer font picker with real Face previews,

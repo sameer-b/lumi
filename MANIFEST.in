@@ -6,5 +6,7 @@ recursive-include tests *.py
 
 recursive-include community *.json *.lumiface *.md
 include tools/build_catalog.py tools/prepare_release.py
+include tools/build_glass_themes.py docs/glass-themes.png
+recursive-include src/lumi/face_data/artwork *.png
 
 recursive-include src/lumi/font_data *.ttf *.txt *.json

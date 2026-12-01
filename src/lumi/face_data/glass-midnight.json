@@ -1,0 +1,175 @@
+{
+  "schema_version": 5,
+  "id": "glass-midnight",
+  "name": "Glass \u00b7 Midnight",
+  "description": "A macOS-inspired midnight instrument cluster: deep navy, cool blue highlights, softly rounded cards and Inter. Fastest-core frequency takes center stage above CPU/GPU temperatures. Glass-like highlights are rendered locally without video blur.",
+  "author": "Lumi contributors",
+  "license": "GPL-3.0-or-later",
+  "version": "1.0",
+  "panel": {
+    "width": 480,
+    "height": 480,
+    "shape": "round"
+  },
+  "defaults": {
+    "accent": "#64D5FF",
+    "frequency_unit": "GHz",
+    "font_family": "builtin:inter",
+    "font_style": "Regular"
+  },
+  "assets": {
+    "glass-37ca7c4a869f": {
+      "path": "assets/glass-37ca7c4a869f.png",
+      "kind": "image",
+      "sha256": "37ca7c4a869f1ba7c636387b067a568975f30eadb9c87794fa931cf1f65a041c",
+      "bytes": 7570,
+      "author": "Lumi contributors",
+      "license": "GPL-3.0-or-later",
+      "notice": "Original procedural glass card artwork by Lumi contributors. Generated with tools/build_glass_themes.py. Licensed under GPL-3.0-or-later; see LICENSE."
+    },
+    "glass-540dc9f8f514": {
+      "path": "assets/glass-540dc9f8f514.png",
+      "kind": "image",
+      "sha256": "540dc9f8f5141dc7450631b85e43e30488612e097bfee337d0d7f882ef4e5679",
+      "bytes": 5333,
+      "author": "Lumi contributors",
+      "license": "GPL-3.0-or-later",
+      "notice": "Original procedural glass card artwork by Lumi contributors. Generated with tools/build_glass_themes.py. Licensed under GPL-3.0-or-later; see LICENSE."
+    }
+  },
+  "layout": {
+    "interval": 2,
+    "widgets": [
+      {
+        "type": "text",
+        "data": "clock.date",
+        "pos": [
+          240,
+          108
+        ],
+        "size": 20,
+        "color": "#BBCBDD",
+        "plate": {
+          "color": "#283345",
+          "alpha": 255,
+          "pad": 8,
+          "radius": 15
+        }
+      },
+      {
+        "type": "image",
+        "asset": "glass-37ca7c4a869f",
+        "pos": [
+          105,
+          157
+        ],
+        "size": [
+          270,
+          104
+        ],
+        "anchor": "nw"
+      },
+      {
+        "type": "text",
+        "text": "FASTEST CORE",
+        "pos": [
+          240,
+          180
+        ],
+        "size": 12,
+        "color": "#A9C1DB"
+      },
+      {
+        "type": "text",
+        "data": "cpu.freq",
+        "pos": [
+          240,
+          219
+        ],
+        "size": 48,
+        "color": "$accent",
+        "format": "{frequency}"
+      },
+      {
+        "type": "image",
+        "asset": "glass-540dc9f8f514",
+        "pos": [
+          108,
+          289
+        ],
+        "size": [
+          122,
+          88
+        ],
+        "anchor": "nw"
+      },
+      {
+        "type": "text",
+        "text": "CPU",
+        "pos": [
+          169,
+          309
+        ],
+        "size": 12,
+        "color": "#A7B7CE"
+      },
+      {
+        "type": "text",
+        "data": "cpu.temp",
+        "pos": [
+          169,
+          345
+        ],
+        "size": 30,
+        "color": "#F3F6FF",
+        "format": "{value:.0f}{unit}"
+      },
+      {
+        "type": "image",
+        "asset": "glass-540dc9f8f514",
+        "pos": [
+          250,
+          289
+        ],
+        "size": [
+          122,
+          88
+        ],
+        "anchor": "nw"
+      },
+      {
+        "type": "text",
+        "text": "GPU",
+        "pos": [
+          311,
+          309
+        ],
+        "size": 12,
+        "color": "#A7B7CE"
+      },
+      {
+        "type": "text",
+        "data": "gpu.temp",
+        "pos": [
+          311,
+          345
+        ],
+        "size": 30,
+        "color": "#F3F6FF",
+        "format": "{value:.0f}{unit}"
+      },
+      {
+        "type": "plate",
+        "rect": [
+          211,
+          402,
+          58,
+          5
+        ],
+        "radius": 2,
+        "color": "$accent",
+        "alpha": 255
+      }
+    ]
+  }
+}
