@@ -139,7 +139,14 @@ def cmd_service(args):
     import time
     from lumi.service import ServiceClient, control_path
     try:
-        result = ServiceClient().request("status" if args.action == "status" else "shutdown")
+        client = ServiceClient()
+        if args.action == 'stop' and getattr(args, 'keep_display', False):
+            identity = client.request('ping')
+            if 'shutdown_keep_display' not in identity.get('capabilities', []):
+                raise DeviceError('This owner cannot preserve the display on shutdown; upgrade it first.')
+            result = client.request('shutdown', power_off=False)
+        else:
+            result = client.request("status" if args.action == "status" else "shutdown")
     except (FileNotFoundError, ConnectionRefusedError):
         print("Panel service is not running.")
         return 1 if args.action == "status" else 0
@@ -348,6 +355,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     control = sub.add_parser("service", help="Inspect or stop the owner service without starting it")
     control.add_argument("action", choices=("status", "stop"))
+    control.add_argument('--keep-display', action='store_true', help='On stop, leave display/media running for a handoff (supported owners only)')
     control.set_defaults(func=cmd_service)
 
     sub.add_parser("rollback", help="Restore the previous installed version of Lumi").set_defaults(func=cmd_rollback)

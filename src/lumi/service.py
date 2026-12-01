@@ -111,7 +111,7 @@ class _Handler(socketserver.StreamRequestHandler):
             if not isinstance(operation, str) or not isinstance(params, dict):
                 raise ValueError("Invalid request.")
             if operation == "ping":
-                self.wfile.write(_encode({"ok": True, "result": {"lumi_version": __version__, "pid": os.getpid()}}))
+                self.wfile.write(_encode({"ok": True, "result": {"lumi_version": __version__, "pid": os.getpid(), "capabilities": ["shutdown_keep_display"]}}))
                 return
             if operation == "metrics":
                 self.wfile.write(_encode({"ok": True, "result": wire_snapshot(self.server.sensor_hub, params)}))
@@ -122,9 +122,17 @@ class _Handler(socketserver.StreamRequestHandler):
                 self.wfile.write(_encode({"ok": True, "result": self.server.performance()}))
                 return
             if operation == "shutdown":
-                self.wfile.write(_encode({"ok": True, "result": {"stopping": True}}))
+                if set(params) - {'power_off'} or type(params.get('power_off', True)) is not bool:
+                    raise ValueError('Shutdown accepts only a boolean power_off option.')
+                with self.server.accept_lock:
+                    if self.server.shutdown_power_off is None:
+                        self.server.shutdown_power_off = params.get('power_off', True)
+                    # Accepted shutdown remains effective if its client disconnects.
+                    self.server.request_stop.set()
+                    result = {'stopping': True}
+                    if params:result['power_off'] = self.server.shutdown_power_off
+                self.wfile.write(_encode({'ok': True, 'result': result}))
                 self.wfile.flush()
-                self.server.request_stop.set()
                 return
             if operation not in OPERATIONS:
                 raise ValueError("Unknown operation.")
@@ -132,7 +140,7 @@ class _Handler(socketserver.StreamRequestHandler):
             request.pin_upload()
             try:
                 with self.server.accept_lock:
-                    if self.server.stopping.is_set():
+                    if self.server.stopping.is_set() or self.server.request_stop.is_set():
                         raise ValueError("Panel service is stopping.")
                     self.server.requests.put_nowait(request)
                     accepted = True
@@ -167,6 +175,7 @@ class _SocketServer(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
     def __init__(self, path, requests, stopping, request_stop):
         self.accept_lock = threading.Lock()
         self.sensor_hub = None
+        self.shutdown_power_off = None
         self.requests, self.stopping, self.request_stop = requests, stopping, request_stop
         self.connections = threading.BoundedSemaphore(16)
         super().__init__(str(path), _Handler)
@@ -199,16 +208,24 @@ class ControlServer:
 
     def _execute(self, request):
         self.session.emit = lambda event, *args: request.publish({"event": event, "args": args})
+        started = time.perf_counter()
+        queue_ms = max(0., (started - request.enqueued) * 1000)
         try:
             recorder = getattr(self.session, "telemetry", None)
             with recording(recorder):
                 if request.operation != "performance":
                     if recorder is not None:
-                        recorder.duration("service.queue", time.perf_counter() - request.enqueued)
+                        recorder.duration("service.queue", queue_ms / 1000)
                     with measure("operation." + request.operation):
                         result = getattr(self.session, request.operation)(**request.params)
                 else:
                     result = self.session.performance()
+            if request.operation == 'apply_face' and isinstance(result, dict):
+                timing = {'queue_ms': queue_ms, 'operation_ms': max(0., (time.perf_counter()-started)*1000)}
+                profile = getattr(getattr(self.session, 'dev', None), 'last_overlay_profile', None)
+                if result.get('state') == 'ready' and profile in ('responsive', 'conservative'):
+                    timing['transfer_profile'] = profile
+                result = {**result, 'apply_timing': timing}
             request.publish({"ok": True, "result": result})
         except Exception as exc:
             if isinstance(exc, serial.SerialException) or (isinstance(exc, OSError) and (recoverable(exc) or exc.errno == errno.EPROTO)):
@@ -275,7 +292,7 @@ class ControlServer:
                 server.server_close()
                 thread.join()
                 try:
-                    self.session.close(power_off=power_off)
+                    self.session.close(power_off=power_off and server.shutdown_power_off is not False)
                 except OSError as exc:
                     logger.warning("Panel power-off during shutdown failed: %s", exc)
                 finally:

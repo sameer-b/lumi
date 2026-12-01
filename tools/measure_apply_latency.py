@@ -48,7 +48,7 @@ def measure(samples, output, all_builtins=False):
             started = time.perf_counter()
             result = client.request('apply_face', face_id=face_id, options=definition['defaults'])
             row = {'sample': index, 'name': definition['name'], 'elapsed_s': time.perf_counter()-started,
-                   'state': result['state'], 'playing': result.get('playing')}
+                   'state': result['state'], 'playing': result.get('playing'), 'apply_timing': result.get('apply_timing')}
             rows.append(row)
             print(json.dumps(row), flush=True)
             if result['state'] != 'ready':

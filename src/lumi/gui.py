@@ -1050,7 +1050,16 @@ class MainWindow(QMainWindow):
         if 'last_applied' in status:
             self._on_last_application(status['last_applied'], status.get('activity_error', ''))
         name = self._face_catalog.get(face_id, {}).get("name", face_id)
-        self.face_status.setText(f"{name} sent to panel." if status.get("state") == "ready" else
+        timing = status.get('apply_timing', {})
+        suffix = ''
+        if isinstance(timing, dict):
+            values = [timing.get('operation_ms'), timing.get('queue_ms')]
+            import math
+            if all(type(value) in (int, float) and math.isfinite(value) and value >= 0 for value in values):
+                suffix = f" Sent in {values[0]/1000:.1f}s; waited {values[1]/1000:.1f}s in queue."
+                if timing.get('transfer_profile') == 'conservative':
+                    suffix += ' The panel used compatibility timing.'
+        self.face_status.setText(f"{name} sent to panel.{suffix}" if status.get("state") == "ready" else
                                  "Face saved. The service will restore it when a panel connects.")
         self._on_overlay_applied()
 

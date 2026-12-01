@@ -392,3 +392,10 @@ def test_my_faces_filter_and_keyboard_results_focus(gallery, qt_app):
     assert gallery.face_list.hasFocus()
     gallery.worker.client.request.assert_not_called()
     gallery.hide()
+
+
+def test_completion_explains_queue_delay_and_compatibility_timing(gallery,qt_app):
+    gallery.worker.client.request.return_value={'state':'ready','apply_timing':{'queue_ms':4300,'operation_ms':8100,'transfer_profile':'conservative'}}
+    gallery._submit_face();qt_app.processEvents()
+    assert 'Sent in 8.1s; waited 4.3s in queue' in gallery.face_status.text()
+    assert 'compatibility timing' in gallery.face_status.text()

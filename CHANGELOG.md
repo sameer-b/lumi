@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0rc15 — display-preserving upgrades and honest timing
+
+- Negotiate display-preserving shutdown with the identified systemd owner during
+  upgrades; retain default power-off for ordinary stop/shutdown and legacy owners.
+- Finish accepted transfers, reject new work after shutdown, and retain the first
+  shutdown decision even when clients disconnect or send conflicting choices.
+- Report per-Face queue/execution time and successful transfer profile in the
+  API, completion banner and benchmark output. Serial timing remains unchanged.
+
 ## 0.2.0rc14 — Face collections and gallery discovery
 
 - Add Sunrise, Lagoon and Confetti colorful Faces; Command and Festival
