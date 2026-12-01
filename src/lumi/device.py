@@ -197,7 +197,7 @@ class Device:
                       and getattr(self, "size", None) == '2.1"'
                       and (self.width, self.height) == (480, 480)
                       and getattr(self.lcd, "rom_version", None) == 89)
-        responsive = eligible and not getattr(self, "_overlay_fast_disabled", False)
+        responsive = eligible
         # Retain the physical-tested pre-data settle: shorter pre-data gaps can
         # acknowledge success yet leave pixels hidden. Other firmware keeps all
         # original windows; only the known ROM89 ACK permits shorter later waits.
@@ -217,7 +217,6 @@ class Device:
             if responsive:
                 color_reply, recognized = media.read_overlay_ack(self.lcd)
                 if not recognized:
-                    self._overlay_fast_disabled = True
                     responsive = False
                     count("overlay.timing_fallbacks")
             else:
@@ -245,10 +244,6 @@ class Device:
         for reply in (init_reply, color_reply, mask_init_reply, mask_reply):
             if any(word in reply.lower() for word in ("error", "fail", "invalid")):
                 raise DeviceError(f"Panel rejected overlay: {reply}")
-        if eligible and not responsive and getattr(self, "_overlay_fast_disabled", False) and color_reply == "seq_png_init_sucess":
-            # A complete original-timing transfer has re-established the known reply.
-            self._overlay_fast_disabled = False
-            count("overlay.timing_rearms")
 
     def clear_overlay(self) -> None:
         """Hide the overlay using a single corner pixel behind the round bezel.

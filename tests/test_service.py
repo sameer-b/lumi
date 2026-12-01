@@ -605,3 +605,31 @@ def test_performance_snapshot_does_not_wait_for_active_usb_operation(running_ser
         fake.release.set()
         worker.join(3)
     assert result == [{"uploaded": True}] and not errors
+
+
+def test_protocol_failure_reconnects_without_treating_it_as_a_file_error():
+    import errno
+    owner=Mock()
+    owner.apply_face.side_effect=OSError(errno.EPROTO,'Bad panel reply')
+    server=service.ControlServer(session=owner)
+    request=service.Request('apply_face',{'face_id':'builtin:telemetry'})
+    server._execute(request)
+    owner.lost.assert_called_once()
+    assert not request.events.get_nowait()['ok']
+
+
+def test_pending_face_choices_run_before_background_repair(tmp_path):
+    stop=threading.Event();events=[]
+    def apply_face(face_id):
+        events.append(face_id)
+        if face_id=='second':stop.set()
+        return {'state':'ready'}
+    owner=SimpleNamespace(apply_face=apply_face,tick=lambda:events.append('background'),
+                          close=lambda **kwargs:None,performance=lambda:{},sensor_hub=None)
+    server=service.ControlServer(session=owner,path=tmp_path/'private'/'control.sock')
+    server.requests.put(service.Request('apply_face',{'face_id':'first'}))
+    server.requests.put(service.Request('apply_face',{'face_id':'second'}))
+    thread=threading.Thread(target=server.run,args=(stop,),kwargs={'power_off':False})
+    thread.start();thread.join(3)
+    assert not thread.is_alive()
+    assert events==['first','second']

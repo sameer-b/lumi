@@ -66,21 +66,10 @@ def test_unsupported_or_conservative_profiles_keep_original_windows(rom,mode):
     ack.assert_not_called()
 
 
-def test_unrecognized_reply_disables_acceleration_for_connection():
+def test_unknown_reply_falls_back_and_next_frame_must_qualify_again():
     dev=device()
-    with patch.object(media,'read_text',return_value='') as drain,patch.object(media,'read_overlay_ack',return_value=('unknown',False)) as ack:
+    with patch.object(media,'read_text',return_value='') as drain,patch.object(media,'read_overlay_ack',side_effect=[('unknown',False),('seq_png_init_sucess',True)]) as ack:
         dev.push_overlay_frame(Image.new('RGBA',(480,480),'white'))
-        dev.push_overlay_frame(Image.new('RGBA',(480,480),'white'))
-    ack.assert_called_once()
-    assert [c.args[1] for c in drain.call_args_list]==[2.,.3,3.,2.,2.,.3,3.]
-
-
-def test_full_conservative_success_rearms_faster_profile_for_next_frame():
-    dev=device()
-    with patch.object(media,'read_text',return_value='seq_png_init_sucess'),patch.object(media,'read_overlay_ack',side_effect=[('unknown',False),('seq_png_init_sucess',True)]) as ack:
-        dev.push_overlay_frame(Image.new('RGBA',(480,480),'white'))
-        assert dev._overlay_fast_disabled
-        dev.push_overlay_frame(Image.new('RGBA',(480,480),'white'))
-        assert not dev._overlay_fast_disabled
         dev.push_overlay_frame(Image.new('RGBA',(480,480),'white'))
     assert ack.call_count==2
+    assert [c.args[1] for c in drain.call_args_list]==[2.,.3,3.,2.,.3,1.]

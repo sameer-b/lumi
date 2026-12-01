@@ -6,6 +6,7 @@ by a result. Disconnecting a client never cancels a partially sent operation.
 from __future__ import annotations
 
 import fcntl
+import errno
 import json
 import os
 import queue
@@ -209,7 +210,7 @@ class ControlServer:
                     result = self.session.performance()
             request.publish({"ok": True, "result": result})
         except Exception as exc:
-            if isinstance(exc, serial.SerialException) or (isinstance(exc, OSError) and recoverable(exc)):
+            if isinstance(exc, serial.SerialException) or (isinstance(exc, OSError) and (recoverable(exc) or exc.errno == errno.EPROTO)):
                 self.session.lost(exc)
             request.publish({"ok": False, "error": str(exc)})
             logger.warning("Service operation %s failed: %s", request.operation, exc)
@@ -248,7 +249,11 @@ class ControlServer:
                         request = None
                     if request is not None:
                         self._execute(request)
-                    if not stop.is_set() and not self.request_stop.is_set():
+                        # Face application already rendered a fresh frame. Give the
+                        # next foreground choice a queue turn before clock repair.
+                        if request.operation == "apply_face":
+                            continue
+                    if not stop.is_set() and not self.request_stop.is_set() and self.requests.empty():
                         try:
                             with recording(getattr(self.session, "telemetry", None)):
                                 count("service.loop_iterations")
