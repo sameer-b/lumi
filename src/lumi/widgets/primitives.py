@@ -84,12 +84,13 @@ class TextWidget(Widget):
         except Exception:
             return f"{s.value}{s.unit}", True
 
-    def render(self, ctx) -> Image.Image:
+    def render(self, ctx, *, text=None) -> Image.Image:
         panel = ctx.panel
         img, draw = _layer(panel)
         size = self._g("size", int(panel * 0.12))
         color = hex_to_rgb(self._g("color", INK)) or hex_to_rgb(INK)
-        text, _ = self._text_string(ctx)
+        if text is None:
+            text, _ = self._text_string(ctx)
         font_asset = self._g("font_asset")
         font = ctx.fonts.get(size, font_asset) if font_asset else ctx.fonts.get(size)
         if self._g("clock_format") == "12h":

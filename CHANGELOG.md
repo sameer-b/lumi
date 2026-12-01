@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0rc10 — saved resource reliability and text rendering
+
+- Persist original theme artwork when saving duplicates/editor copies or importing
+  JSON, and freeze JSON font references so saved Faces survive catalog changes.
+- Reject malformed asset kinds with normal validation errors.
+- Reuse unchanged text tiles in the existing bounded layout cache, capturing text
+  once per render to avoid sensor-update races. Frame pixels and masks match rc9
+  across 4,320 deterministic cases; USB, refresh and configuration formats stay
+  unchanged. See docs/reviews/2026-12-01.md for measured results and limits.
+
 ## 0.2.0rc9 — AM/PM time format picker
 
 - Choose 12-hour time with AM/PM or 24-hour time in Faces and the editor.

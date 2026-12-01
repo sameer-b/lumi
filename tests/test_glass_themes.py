@@ -83,3 +83,22 @@ def test_package_artwork_symlinks_and_explicit_staging_roots_are_not_fallbacks(l
         face_assets.resolve(asset)
     with pytest.raises(faces.FaceError, match='missing'):
         face_assets.resolve(asset, root=library / 'empty-stage')
+
+
+@pytest.mark.parametrize('how', ['duplicate', 'editor', 'json-import'])
+def test_saved_theme_copies_keep_artwork_without_first_applying(how, library, monkeypatch):
+    from lumi.face_editor_model import FaceEditorModel
+    import json
+    if how == 'duplicate':
+        saved = faces.duplicate('builtin:rgb-spectrum', 'Offline copy')
+    elif how == 'editor':
+        saved = FaceEditorModel(faces.get('builtin:rgb-spectrum')).save_copy('Offline edit')
+    else:
+        doc = faces.get('builtin:rgb-spectrum')
+        doc['id'] = 'offline-json-copy'
+        source = library/'face.json';source.write_text(json.dumps(doc))
+        saved = faces.import_face(source)
+    monkeypatch.setattr(face_assets, 'PACKAGED_IMAGES', library/'removed-package-artwork')
+    with patch.object(font_catalog, '_catalog', return_value={}):
+        faces.check_budget(faces.get(saved))
+        assert faces.preview(faces.get(saved), size=187).getbbox()

@@ -45,7 +45,7 @@ def validate_manifest(value):
             raise FaceError("Unsupported asset manifest fields.")
         kind, path = asset.get("kind"), asset.get("path")
         extensions = {"image": {".png", ".jpg", ".jpeg", ".webp"}, "font": {".ttf", ".otf"}}
-        if kind not in extensions or not isinstance(path, str):
+        if not isinstance(kind, str) or kind not in extensions or not isinstance(path, str):
             raise FaceError("Assets support static images and TTF/OTF fonts.")
         suffix = PurePosixPath(path).suffix
         if suffix not in extensions[kind] or path != f"assets/{name}{suffix}":
