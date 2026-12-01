@@ -399,3 +399,15 @@ def test_completion_explains_queue_delay_and_compatibility_timing(gallery,qt_app
     gallery._submit_face();qt_app.processEvents()
     assert 'Sent in 8.1s; waited 4.3s in queue' in gallery.face_status.text()
     assert 'compatibility timing' in gallery.face_status.text()
+
+
+def test_live_status_uses_selected_bindings_and_releases_the_dialog(gallery):
+    _select(gallery,'builtin:telemetry')
+    gallery._face_options['sources']={'cpu.freq':'cpu.freq.core7'}
+    with patch('lumi.sensor_status_ui.SensorStatusDialog') as dialog:
+        gallery._show_face_sensor_status()
+    keys=dialog.call_args.args[0]
+    assert keys[:2] == ['cpu.freq.core7', 'cpu.freq']  # Selected source, then its explicit fallback.
+    dialog.return_value.exec.assert_called_once()
+    dialog.return_value._dispose.assert_called_once()
+    dialog.return_value.deleteLater.assert_called_once()

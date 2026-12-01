@@ -47,6 +47,8 @@ class Sample:
     rate: float = 0.0
     text: Optional[str] = None
     history: deque = field(default_factory=lambda: deque(maxlen=HISTORY))
+    age_s: Optional[float] = None
+    stale: bool = False
 
 
 # --------------------------------------------------------------------------- backends

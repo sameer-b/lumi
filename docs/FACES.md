@@ -382,3 +382,9 @@ supported by the owner. Compatibility timing is identified after transfers that
 use the full firmware windows. Queue time can include an earlier background or
 foreground operation; accepted serial work is never interrupted. Older owners
 continue to show the existing completion message.
+
+**Live sensor status…** opens read-only diagnostics for the selected Face's actual
+sources. It distinguishes updated, delayed and missing/warming readings. Sample
+Face previews remain synthetic, as labeled; the separate live window reads the
+owner. Its polling stops when hidden or closed and temporarily requests faster
+preview sensor sampling while visible.

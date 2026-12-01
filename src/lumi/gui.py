@@ -724,6 +724,9 @@ class MainWindow(QMainWindow):
         self.face_font = QPushButton("Face default")
         self.face_font.clicked.connect(self._choose_face_font)
         form.addRow("Default font", self.face_font)
+        self.face_sensor_status = QPushButton('Live sensor status…')
+        self.face_sensor_status.clicked.connect(self._show_face_sensor_status)
+        form.addRow('Readings', self.face_sensor_status)
         self.face_background = QPushButton("Customize…")
         self.face_background.clicked.connect(self._choose_face_background)
         form.addRow("Background", self.face_background)
@@ -849,6 +852,21 @@ class MainWindow(QMainWindow):
         if self.face_list.currentItem() is not None:
             self.face_list.setFocus()
             self.face_list.scrollToItem(self.face_list.currentItem())
+
+    def _show_face_sensor_status(self):
+        if not self._face_selected:
+            return
+        from lumi import faces
+        from lumi.sensor_status_ui import SensorStatusDialog
+        try:
+            layout = faces.compile_layout(self._face_catalog[self._face_selected], self._face_options)
+            dialog = SensorStatusDialog(layout.keys, self)
+            try:
+                dialog.exec()
+            finally:
+                dialog._dispose(); dialog.deleteLater()
+        except (OSError, ValueError) as exc:
+            self.face_status.setText(f'Live readings unavailable: {exc}')
 
     def _community_faces(self):
         from lumi.community_ui import CommunityBrowser

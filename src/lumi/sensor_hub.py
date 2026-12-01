@@ -169,6 +169,15 @@ class SensorHub:
                         break
             self._merge(now, fresh)
             snapshot = self._registry.snapshot(keys)
+            # Match merge precedence when several providers expose the same key.
+            for source in self.sources:
+                period = self._period(source)
+                age = max(0., now - self._sampled.get(id(source), float('-inf')))
+                if age <= max(10., 2 * period):
+                    for key in self._data.get(id(source), {}):
+                        if key in snapshot:
+                            snapshot[key].age_s = age
+                            snapshot[key].stale = age > period
         self._start()
         return snapshot
 
@@ -222,8 +231,12 @@ def decode_samples(data):
             value, rate = float(fields["value"]), float(fields["rate"])
             if not math.isfinite(value) or not math.isfinite(rate):
                 continue
+            age = fields.get('age_s')
+            if type(age) not in (int, float) or not math.isfinite(age) or age < 0:
+                age = None
             result[key] = sensors.Sample(key, value=value, rate=rate, unit=fields["unit"], text=fields.get("text"),
-                history=deque((float(value) for value in fields.get("history", [])[-sensors.HISTORY:] if math.isfinite(float(value))), maxlen=sensors.HISTORY))
+                history=deque((float(value) for value in fields.get("history", [])[-sensors.HISTORY:] if math.isfinite(float(value))), maxlen=sensors.HISTORY),
+                age_s=age, stale=fields.get('stale') is True)
         except (KeyError, TypeError, ValueError):
             continue
     return result
@@ -240,7 +253,7 @@ def wire_snapshot(hub, params):
     history = sensors.HISTORY
     while True:
         result = {"available": True, "samples": {key: {"value": sample.value, "unit": sample.unit,
-            "rate": sample.rate, "text": sample.text, "history": list(sample.history)[-history:] if history else []}
+            "rate": sample.rate, "text": sample.text, "age_s": sample.age_s, "stale": sample.stale, "history": list(sample.history)[-history:] if history else []}
             for key, sample in samples.items()}}
         if len(json.dumps(result, allow_nan=False).encode()) < 60000:
             return result
