@@ -139,6 +139,11 @@ def staged(blobs, manifest, inspected):
 
 def resolve(asset, root=None):
     path = (ASSET_DIR if root is None else Path(root)) / asset["sha256"]
+    if root is None and not path.exists() and not path.is_symlink():
+        from lumi.font_catalog import packaged_path
+        packaged = packaged_path(asset)
+        if packaged is not None:
+            return packaged
     if path.is_symlink() or not path.is_file():
         raise FaceError("A bundled asset is missing; import the original .lumiface again.")
     info = path.stat()

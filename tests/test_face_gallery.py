@@ -185,3 +185,23 @@ def test_background_dialog_apply_uses_queue_and_cancel_keeps_options(gallery, qt
     gallery.worker.client.request.assert_not_called()
     gallery._reset_face_options();qt_app.processEvents()
     assert 'backing_enabled' not in gallery.worker.client.request.call_args.kwargs['options']
+
+
+def test_font_picker_apply_queues_once_and_cancel_keeps_selection(gallery,qt_app):
+    from copy import deepcopy
+    from PySide6.QtWidgets import QDialog
+    _select(gallery,'builtin:telemetry')
+    selected=faces.normalize_options(gallery._face_catalog[gallery._face_selected],{'font_family':'builtin:jetbrainsmono'})
+    with patch('lumi.font_picker.FontPicker') as picker:
+        picker.return_value.exec.return_value=QDialog.DialogCode.Accepted
+        picker.return_value.options=selected
+        gallery._choose_face_font()
+    qt_app.processEvents()
+    assert gallery.worker.client.request.call_args.kwargs['options']['font_family']=='builtin:jetbrainsmono'
+    assert gallery.face_font.text()=='JetBrains Mono'
+    gallery.worker.client.request.reset_mock();before=deepcopy(gallery._face_options)
+    with patch('lumi.font_picker.FontPicker') as picker:
+        picker.return_value.exec.return_value=QDialog.DialogCode.Rejected
+        gallery._choose_face_font()
+    qt_app.processEvents()
+    assert gallery._face_options==before;gallery.worker.client.request.assert_not_called()

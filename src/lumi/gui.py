@@ -653,6 +653,9 @@ class MainWindow(QMainWindow):
         self.face_unit = QComboBox(); self.face_unit.addItems(["MHz", "GHz"])
         form.addRow("Accent", self.face_accent)
         form.addRow("CPU frequency", self.face_unit)
+        self.face_font = QPushButton("Face default")
+        self.face_font.clicked.connect(self._choose_face_font)
+        form.addRow("Default font", self.face_font)
         self.face_background = QPushButton("Customize…")
         self.face_background.clicked.connect(self._choose_face_background)
         form.addRow("Background", self.face_background)
@@ -781,6 +784,11 @@ class MainWindow(QMainWindow):
     def _refresh_face_preview(self):
         if not self._face_selected:
             return
+        from lumi import font_catalog
+        try:
+            self.face_font.setText(font_catalog.label(self._face_options.get("font_family", "face"), self._face_catalog[self._face_selected]))
+        except ValueError:
+            self.face_font.setText("Choose font…")
         self.face_accent.setText(self._face_options["accent"])
         self._style_background_button(self.face_accent)
         try:
@@ -802,6 +810,17 @@ class MainWindow(QMainWindow):
         self._saved_face_options[self._face_selected] = deepcopy(self._face_options)
         self.face_status.setText(f"Applying {self.face_name.text()}… You can keep browsing.")
         self.worker.queue_face(self._face_generation, self._face_selected, self._face_options)
+
+    def _choose_face_font(self):
+        if not self._face_selected:
+            return
+        from lumi.font_picker import FontPicker
+        from PySide6.QtWidgets import QDialog
+        picker = FontPicker(self._face_catalog[self._face_selected], self._face_options, self)
+        if picker.exec() == QDialog.DialogCode.Accepted:
+            self._face_options = picker.options
+            self._refresh_face_preview()
+            self._submit_face()
 
     def _choose_face_background(self):
         if not self._face_selected:

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0rc5 — offline font picker
+
+- Searchable, categorized Face and per-layer font picker with real Face previews,
+  Apply/Cancel and twelve bundled open-source families, including license texts.
+- Portable font defaults/styles under schema 5; accepted choices survive catalog
+  updates and exports include actual font bytes and complete attribution.
+- Editor undo/redo and CLI font listing/apply/export; bounded font caches and
+  corrupt-resource failures retain the previous working panel selection.
+
 ## 0.2.0rc4 — text-only backgrounds
 
 - Remove the full-overlay background UI, CLI flags and generated panel tint.
