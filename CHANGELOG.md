@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0rc3 — overlay background styling
+
+- Face background dialog with local previews, readout color/opacity, optional
+  full-panel color/opacity, and explicit Apply/Cancel. Text remains opaque.
+- Editor background styling with undo/redo and CLI apply/export flags; copies,
+  shared bundles and active snapshots preserve styling under Face schema 4.
+- Existing Face defaults preserve their pixel output. The UI documents binary
+  panel-transparency limits; no USB protocol timing or format changes.
+
 ## 0.2.0rc2 — monitoring during physical transfers
 
 - Read-only performance snapshots bypass the USB queue using the existing

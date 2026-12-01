@@ -85,3 +85,9 @@ checkout before editing. Progress is durable in merged commits, audit PRs and
 release evidence. No tool in this session can guarantee resuming this coding
 thread automatically when account usage resets. Do not create an unrelated
 application schedule and represent it as a coding-thread restart timer.
+
+Background styling is being added in 0.2.0rc3 without changing the installed
+0.2.0rc2 during its physical soak. A separate read-only postcheck is scheduled
+for 5:33 p.m. Pacific, after the recorder's expected 5:31 completion, and writes
+private JSON/Markdown results. These jobs do not require an agent/chat session
+to stay open and do not visually inspect or disrupt the panel.

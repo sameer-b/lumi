@@ -327,6 +327,10 @@ class PanelSession:
         saved_options = old.get("face_options", {})
         previous_options = saved_options.get(face_id, {}) if isinstance(saved_options, dict) else {}
         chosen = faces.normalize_options(definition, previous_options if options is None else options)
+        if set(faces.BACKGROUND_DEFAULTS).intersection(chosen):
+            # Older releases must reject a newer active snapshot without
+            # classifying its local styling as corruption and restoring backups.
+            definition["schema_version"] = max(4, definition["schema_version"])
         faces.check_budget(definition, chosen)
         size = self.device_options.get("size", '2.1"')
         dimensions = ((self.dev.width, self.dev.height) if self.dev else
