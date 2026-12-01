@@ -22,6 +22,7 @@ def test_soak_report_requires_complete_duration_and_no_failures():
     assert report['verdict']=='completed_without_recorded_application_failures'
     assert abs(report['cpu_percent_one_core']-1)<.0001
     assert report['counter_deltas']['overlay.frames_sent']==2
+    assert tool.summarize(rows[1:])['verdict']=='in_progress_or_incomplete'
     rows[-1]['elapsed_s']=9
     assert tool.summarize(rows)['verdict']=='in_progress_or_incomplete'
 

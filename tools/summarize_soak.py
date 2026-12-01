@@ -30,7 +30,8 @@ def summarize(records, partial=False):
     result['reliability_events']={key:value for key,value in result['counter_deltas'].items() if value>0 and key in {'overlay.render_failures','overlay.send_failures','overlay.budget_skips'}}
     headers=[row for row in records if row.get('type')=='header']
     required=headers[0].get('duration_s',0) if headers else 0
-    completed=bool(endings and endings[-1].get('completed') and not partial
+    completed=bool(headers and type(required) in (int,float) and 1<=required<=86400
+                   and endings and endings[-1].get('completed') and not partial
                    and endings[-1].get('elapsed_s',0)>=required and len(samples)>1)
     review=bool(errors or failures or result['reliability_events'] or reset or result['states']!=['ready'] or not result['all_media_playing'])
     result['verdict']='in_progress_or_incomplete' if not completed else ('needs_review' if review else 'completed_without_recorded_application_failures')
