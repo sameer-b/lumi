@@ -17,9 +17,9 @@ recorded separately; authorized merge exceptions restore branch protection.
 - [x] Run static analysis, review findings, fix confirmed bugs and add repeatable checks.
 - [x] Find and measure further performance improvements; retain exact output comparisons.
 - [x] Add more colorful, maximalist and minimalist themes with offline previews/sharing.
-- [ ] Re-run regression testing against final built artifacts, not only source checkouts.
-- [ ] Install verified builds while preserving current settings and rollback.
-- [ ] Merge all completed audit PRs and verify protection restoration.
+- [x] Re-run regression testing against final built artifacts, not only source checkouts.
+- [x] Install verified builds while preserving current settings and rollback.
+- [x] Merge all completed audit PRs and verify protection restoration.
 
 ## Missing features selected for implementation
 
@@ -40,6 +40,6 @@ These are documented limitations, not completion claims or requests for approval
 - Hosted release publication and full CI matrix while GitHub Actions remains disabled (#27).
 - Hardware RGB-controller integration/color-cycling animation is outside static Face themes.
 
-Current feature batch: rc13 controls (#38) and rc14 collections/search. Final
+Current feature batch: rc13 controls (#38) and rc14 collections/search (#39). Final
 artifact/install/merge evidence is recorded in their audit PRs. Remaining native
 and external issues are summarized in [MAINTAINER_ISSUES.md](MAINTAINER_ISSUES.md).

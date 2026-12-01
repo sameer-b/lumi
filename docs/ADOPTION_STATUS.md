@@ -17,12 +17,13 @@ audit PRs, automatic merges and staged native installs with rollback.
 | #36 | Queued/applying/error/retry feedback, Save / Save and apply / overwrite with stale-draft conflict protection |
 | #37 | Measured ROM89 reply-aware application below five seconds, with per-frame conservative fallback |
 | #38 | Independent widget backgrounds/borders/spacing, durable application timestamps, refresh delay, hidden-preview savings and static checks |
-| Current collection PR | Seven colorful/maximalist/minimalist Faces, gallery search/filters and keyboard discovery |
+| #39 | Seven colorful/maximalist/minimalist Faces, gallery search/filters and keyboard discovery |
 
-The current preview is **0.2.0rc14**; exact artifact/native evidence is attached
-to its audit PR. The preceding rc13 package passed **498 installed-artifact tests**
-and all **4,320 legacy frame/mask cases** matched exactly. The collection batch
-extends coverage to sixteen built-ins. Tests execute against installed wheels
+The installed local preview is **0.2.0rc14**. Its final wheel/source archive passed
+**511 tests**, including staged installation/rollback; all **109 runtime resources**
+match the native-tested build. Captured **7,680 frame/mask cases** across sixteen
+built-ins; all **4,320 legacy cases** matched exactly. Rc13 passed 498 artifact tests.
+See [final batch evidence](reviews/COMPLETION_2026-12-01.md). Tests execute against installed wheels
 outside the checkout, including real isolated staged upgrade/rollback checks.
 Python 3.9 AST, pinned Ruff correctness and Bandit medium/high checks are repeatable
 through `tools/static_audit.py`. Offscreen captures are distinct from physical
@@ -46,8 +47,15 @@ reenumeration error; the owner recovers and restores playback automatically.
 [PR #37 latency evidence](reviews/APPLY_LATENCY_2026-12-01.md): 18/18 requests below
 five seconds, median 4.501 s, maximum 4.578 s. Rc13 follow-up: three requests
 4.42–4.52 s, playback active and original frozen settings restored. Fallback
-frames, queues and reconnects can take longer. No protocol packet/chunk change
-or overlay-delta claim was made.
+frames, queues and reconnects can take longer. The final rc14 five-minute observation recorded 31 samples, one ready owner with
+media playing throughout, 39 sent frames and no new failure deltas. RSS stayed
+100.42–100.49 MiB; this mixed workload is not an idle-power comparison.
+No protocol packet/chunk change
+or overlay-delta claim was made. The rc14 pass across sixteen built-ins completed
+with playback active: median 4.539 s, 14/16 complete requests below five seconds,
+maximum 9.147 s including concurrent foreground queue work. A later snapshot
+recorded an 8.050 s operation with conservative fallbacks present; the target is
+conditional, not a hard deadline.
 
 ## Open evidence and external issues
 
