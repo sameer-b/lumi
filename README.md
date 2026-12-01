@@ -403,3 +403,6 @@ round-preview, and device-storage support are original to Lumi.
 
 Try three bundled [glass-inspired themes](docs/GLASS_THEMES.md): Glacier, Midnight
 and Orchid. Pick one in **Faces** and apply it over your current media.
+
+For neon styling, try the [RGB Faces](docs/RGB_THEMES.md): Spectrum, Pulse and
+Arcade, with rainbow edging, bundled typography and performance readouts.

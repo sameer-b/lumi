@@ -7,7 +7,8 @@ import pytest
 from lumi import face_assets, faces, font_catalog, overlay, sensors
 from lumi.session import PanelSession
 
-THEMES = ('glass-glacier', 'glass-midnight', 'glass-orchid')
+THEMES = ('glass-glacier', 'glass-midnight', 'glass-orchid',
+          'rgb-spectrum', 'rgb-pulse', 'rgb-arcade')
 
 
 @pytest.fixture
@@ -21,7 +22,7 @@ def library(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize('slug', THEMES)
-def test_glass_themes_preview_without_writes_and_share_without_package_artwork(slug, library, monkeypatch):
+def test_themes_preview_without_writes_and_share_without_package_artwork(slug, library, monkeypatch):
     doc = faces.get('builtin:' + slug)
     for entry in font_catalog.entries():
         for unit in ('MHz', 'GHz'):
@@ -31,7 +32,7 @@ def test_glass_themes_preview_without_writes_and_share_without_package_artwork(s
     output = library / (slug + '.lumiface')
     faces.export_face('builtin:' + slug, output)
     exported, blobs = face_assets.read_bundle(output, faces.validate)
-    assert len(blobs) == len(doc['assets']) + 1  # Complete Inter license and bytes.
+    assert len(blobs) == len(doc['assets']) + 1  # Complete default font license and bytes.
     face_id = faces.import_face(output)
     monkeypatch.setattr(face_assets, 'PACKAGED_IMAGES', library / 'no-package-artwork')
     with patch.object(font_catalog, '_catalog', return_value={}):

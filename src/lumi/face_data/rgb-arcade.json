@@ -1,0 +1,183 @@
+{
+  "schema_version": 5,
+  "id": "rgb-arcade",
+  "name": "RGB \u00b7 Arcade",
+  "description": "An Orbitron clock with electric violet numerals and bright RGB edging. Separate red and green CPU/memory strips create a retro gaming HUD over your current media. Static artwork with editable text and meters.",
+  "author": "Lumi contributors",
+  "license": "GPL-3.0-or-later",
+  "version": "1.0",
+  "panel": {
+    "width": 480,
+    "height": 480,
+    "shape": "round"
+  },
+  "defaults": {
+    "accent": "#D09BFF",
+    "frequency_unit": "GHz",
+    "font_family": "builtin:orbitron",
+    "font_style": "Regular"
+  },
+  "assets": {
+    "rgb-43ef9d65c2f7": {
+      "path": "assets/rgb-43ef9d65c2f7.png",
+      "kind": "image",
+      "sha256": "43ef9d65c2f7d89144698c7dc2f41e9002913f131055e88807aa2920c626d35f",
+      "bytes": 5977,
+      "author": "Lumi contributors",
+      "license": "GPL-3.0-or-later",
+      "notice": "Original procedural RGB card artwork by Lumi contributors. Generated with tools/build_rgb_themes.py. Licensed under GPL-3.0-or-later; see LICENSE."
+    },
+    "rgb-df89633b2994": {
+      "path": "assets/rgb-df89633b2994.png",
+      "kind": "image",
+      "sha256": "df89633b2994398dfdb78c02eec87d285c07d90a00337ef268ac720573c5f8ba",
+      "bytes": 3417,
+      "author": "Lumi contributors",
+      "license": "GPL-3.0-or-later",
+      "notice": "Original procedural RGB card artwork by Lumi contributors. Generated with tools/build_rgb_themes.py. Licensed under GPL-3.0-or-later; see LICENSE."
+    },
+    "rgb-77eae9331924": {
+      "path": "assets/rgb-77eae9331924.png",
+      "kind": "image",
+      "sha256": "77eae933192465f29404f745920469dae8cfca475031ab25e05fe8ad287464b2",
+      "bytes": 3413,
+      "author": "Lumi contributors",
+      "license": "GPL-3.0-or-later",
+      "notice": "Original procedural RGB card artwork by Lumi contributors. Generated with tools/build_rgb_themes.py. Licensed under GPL-3.0-or-later; see LICENSE."
+    }
+  },
+  "layout": {
+    "interval": 2,
+    "widgets": [
+      {
+        "type": "text",
+        "data": "clock.date",
+        "pos": [
+          240,
+          102
+        ],
+        "size": 18,
+        "color": "#C9BDDE",
+        "plate": {
+          "color": "#121522",
+          "alpha": 255,
+          "pad": 8,
+          "radius": 16
+        }
+      },
+      {
+        "type": "image",
+        "asset": "rgb-43ef9d65c2f7",
+        "pos": [
+          88,
+          144
+        ],
+        "size": [
+          304,
+          108
+        ],
+        "anchor": "nw"
+      },
+      {
+        "type": "text",
+        "data": "clock.time",
+        "pos": [
+          240,
+          198
+        ],
+        "size": 62,
+        "color": "$accent"
+      },
+      {
+        "type": "image",
+        "asset": "rgb-df89633b2994",
+        "pos": [
+          108,
+          283
+        ],
+        "size": [
+          264,
+          46
+        ],
+        "anchor": "nw"
+      },
+      {
+        "type": "text",
+        "data": "cpu.load",
+        "pos": [
+          184,
+          306
+        ],
+        "size": 17,
+        "color": "#FF859D",
+        "format": "CPU {value:.0f}{unit}"
+      },
+      {
+        "type": "bar",
+        "data": "cpu.load",
+        "rect": [
+          261,
+          304,
+          82,
+          5
+        ],
+        "radius": 2,
+        "fg": "#FF4E74",
+        "bg": "#303044"
+      },
+      {
+        "type": "image",
+        "asset": "rgb-77eae9331924",
+        "pos": [
+          108,
+          344
+        ],
+        "size": [
+          264,
+          46
+        ],
+        "anchor": "nw"
+      },
+      {
+        "type": "text",
+        "data": "mem.load",
+        "pos": [
+          184,
+          367
+        ],
+        "size": 17,
+        "color": "#8FFFC6",
+        "format": "RAM {value:.0f}{unit}"
+      },
+      {
+        "type": "bar",
+        "data": "mem.load",
+        "rect": [
+          261,
+          365,
+          82,
+          5
+        ],
+        "radius": 2,
+        "fg": "#45F5AD",
+        "bg": "#303044"
+      },
+      {
+        "type": "text",
+        "text": "A R C A D E",
+        "pos": [
+          240,
+          419
+        ],
+        "size": 10,
+        "color": "#BFB6DA",
+        "plate": {
+          "color": "#121522",
+          "alpha": 255,
+          "pad": 8,
+          "radius": 16
+        }
+      }
+    ]
+  }
+}

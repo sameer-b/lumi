@@ -1,0 +1,172 @@
+{
+  "schema_version": 5,
+  "id": "rgb-pulse",
+  "name": "RGB \u00b7 Pulse",
+  "description": "A JetBrains Mono performance console in neon green, magenta and cyan. Fastest-core frequency, CPU/GPU temperatures and CPU/memory load share a rainbow-edged dark card. Static styling; no animated polling loop.",
+  "author": "Lumi contributors",
+  "license": "GPL-3.0-or-later",
+  "version": "1.0",
+  "panel": {
+    "width": 480,
+    "height": 480,
+    "shape": "round"
+  },
+  "defaults": {
+    "accent": "#8DFF5C",
+    "frequency_unit": "GHz",
+    "font_family": "builtin:jetbrainsmono",
+    "font_style": "Regular"
+  },
+  "assets": {
+    "rgb-457ec1ba2171": {
+      "path": "assets/rgb-457ec1ba2171.png",
+      "kind": "image",
+      "sha256": "457ec1ba2171a794bb1c1bdd686a79c1f94542e3bacc4d1ef9db88f40297ff4e",
+      "bytes": 8204,
+      "author": "Lumi contributors",
+      "license": "GPL-3.0-or-later",
+      "notice": "Original procedural RGB card artwork by Lumi contributors. Generated with tools/build_rgb_themes.py. Licensed under GPL-3.0-or-later; see LICENSE."
+    }
+  },
+  "layout": {
+    "interval": 2,
+    "widgets": [
+      {
+        "type": "text",
+        "data": "clock.time",
+        "pos": [
+          240,
+          102
+        ],
+        "size": 26,
+        "color": "#DCE6FF",
+        "plate": {
+          "color": "#121522",
+          "alpha": 255,
+          "pad": 8,
+          "radius": 16
+        }
+      },
+      {
+        "type": "image",
+        "asset": "rgb-457ec1ba2171",
+        "pos": [
+          94,
+          151
+        ],
+        "size": [
+          292,
+          208
+        ],
+        "anchor": "nw"
+      },
+      {
+        "type": "text",
+        "text": "FASTEST CORE",
+        "pos": [
+          240,
+          176
+        ],
+        "size": 12,
+        "color": "#B4BAD2"
+      },
+      {
+        "type": "text",
+        "data": "cpu.freq",
+        "pos": [
+          240,
+          216
+        ],
+        "size": 43,
+        "color": "$accent",
+        "format": "{frequency}"
+      },
+      {
+        "type": "text",
+        "data": "cpu.temp",
+        "pos": [
+          177,
+          261
+        ],
+        "size": 19,
+        "color": "#FF78AE",
+        "format": "CPU {value:.0f}{unit}"
+      },
+      {
+        "type": "text",
+        "data": "gpu.temp",
+        "pos": [
+          304,
+          261
+        ],
+        "size": 19,
+        "color": "#6AE3FF",
+        "format": "GPU {value:.0f}{unit}"
+      },
+      {
+        "type": "text",
+        "data": "cpu.load",
+        "pos": [
+          160,
+          297
+        ],
+        "size": 15,
+        "color": "#FF78AE",
+        "format": "CPU {value:.0f}{unit}"
+      },
+      {
+        "type": "bar",
+        "data": "cpu.load",
+        "rect": [
+          222,
+          295,
+          126,
+          5
+        ],
+        "radius": 2,
+        "fg": "#FF55A8",
+        "bg": "#303044"
+      },
+      {
+        "type": "text",
+        "data": "mem.load",
+        "pos": [
+          160,
+          329
+        ],
+        "size": 15,
+        "color": "#6AE3FF",
+        "format": "RAM {value:.0f}{unit}"
+      },
+      {
+        "type": "bar",
+        "data": "mem.load",
+        "rect": [
+          222,
+          327,
+          126,
+          5
+        ],
+        "radius": 2,
+        "fg": "#42DFFF",
+        "bg": "#303044"
+      },
+      {
+        "type": "text",
+        "text": "P U L S E",
+        "pos": [
+          240,
+          402
+        ],
+        "size": 12,
+        "color": "#BBC3D9",
+        "plate": {
+          "color": "#121522",
+          "alpha": 255,
+          "pad": 8,
+          "radius": 16
+        }
+      }
+    ]
+  }
+}

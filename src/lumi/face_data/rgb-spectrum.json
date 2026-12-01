@@ -1,0 +1,146 @@
+{
+  "schema_version": 5,
+  "id": "rgb-spectrum",
+  "name": "RGB \u00b7 Spectrum",
+  "description": "A crisp Inter clock framed by a continuous rainbow rim, with fastest-core frequency and pink/cyan temperature accents. Static neon artwork keeps surrounding media visible.",
+  "author": "Lumi contributors",
+  "license": "GPL-3.0-or-later",
+  "version": "1.0",
+  "panel": {
+    "width": 480,
+    "height": 480,
+    "shape": "round"
+  },
+  "defaults": {
+    "accent": "#95FF92",
+    "frequency_unit": "GHz",
+    "font_family": "builtin:inter",
+    "font_style": "Regular"
+  },
+  "assets": {
+    "rgb-0e028d53d7f5": {
+      "path": "assets/rgb-0e028d53d7f5.png",
+      "kind": "image",
+      "sha256": "0e028d53d7f5614aa62edc8d9bd4504245fb7f21b3e3dcb3a4f596e5aed57d73",
+      "bytes": 6700,
+      "author": "Lumi contributors",
+      "license": "GPL-3.0-or-later",
+      "notice": "Original procedural RGB card artwork by Lumi contributors. Generated with tools/build_rgb_themes.py. Licensed under GPL-3.0-or-later; see LICENSE."
+    },
+    "rgb-87be651214ae": {
+      "path": "assets/rgb-87be651214ae.png",
+      "kind": "image",
+      "sha256": "87be651214ae9d92f63e0edd7bfc3e84cae2b6a62faa23d23b96454cdd00acba",
+      "bytes": 5320,
+      "author": "Lumi contributors",
+      "license": "GPL-3.0-or-later",
+      "notice": "Original procedural RGB card artwork by Lumi contributors. Generated with tools/build_rgb_themes.py. Licensed under GPL-3.0-or-later; see LICENSE."
+    }
+  },
+  "layout": {
+    "interval": 2,
+    "widgets": [
+      {
+        "type": "text",
+        "data": "clock.date",
+        "pos": [
+          240,
+          102
+        ],
+        "size": 21,
+        "color": "#C0C6DD",
+        "plate": {
+          "color": "#121522",
+          "alpha": 255,
+          "pad": 8,
+          "radius": 16
+        }
+      },
+      {
+        "type": "image",
+        "asset": "rgb-0e028d53d7f5",
+        "pos": [
+          76,
+          142
+        ],
+        "size": [
+          328,
+          118
+        ],
+        "anchor": "nw"
+      },
+      {
+        "type": "text",
+        "data": "clock.time",
+        "pos": [
+          240,
+          201
+        ],
+        "size": 74,
+        "color": "#F4F6FF"
+      },
+      {
+        "type": "image",
+        "asset": "rgb-87be651214ae",
+        "pos": [
+          108,
+          291
+        ],
+        "size": [
+          264,
+          82
+        ],
+        "anchor": "nw"
+      },
+      {
+        "type": "text",
+        "data": "cpu.freq",
+        "pos": [
+          240,
+          316
+        ],
+        "size": 31,
+        "color": "$accent",
+        "format": "{frequency}"
+      },
+      {
+        "type": "text",
+        "data": "cpu.temp",
+        "pos": [
+          181,
+          349
+        ],
+        "size": 17,
+        "color": "#FF8CAC",
+        "format": "CPU {value:.0f}{unit}"
+      },
+      {
+        "type": "text",
+        "data": "gpu.temp",
+        "pos": [
+          300,
+          349
+        ],
+        "size": 17,
+        "color": "#65E5FF",
+        "format": "GPU {value:.0f}{unit}"
+      },
+      {
+        "type": "text",
+        "text": "S P E C T R U M",
+        "pos": [
+          240,
+          407
+        ],
+        "size": 11,
+        "color": "#C6CBE0",
+        "plate": {
+          "color": "#121522",
+          "alpha": 255,
+          "pad": 8,
+          "radius": 16
+        }
+      }
+    ]
+  }
+}

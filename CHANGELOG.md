@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0rc8 — RGB Face collection
+
+- Add Spectrum, Pulse and Arcade to the offline gallery, with original rainbow
+  rims, neon colors and Inter, JetBrains Mono or Orbitron typography.
+- Clock, fastest-core telemetry and CPU/memory meters use existing bounded image
+  caches and normal two-second refreshes. Themes share complete artwork/fonts.
+- Retain one-decimal GHz formatting from rc7.
+
 ## 0.2.0rc7 — one decimal for GHz
 
 - Show CPU frequency in GHz to one decimal place (4.2GHz), including Faces,

@@ -10,3 +10,5 @@ include tools/build_glass_themes.py docs/glass-themes.png
 recursive-include src/lumi/face_data/artwork *.png
 
 recursive-include src/lumi/font_data *.ttf *.txt *.json
+
+include tools/build_rgb_themes.py docs/rgb-themes.png
