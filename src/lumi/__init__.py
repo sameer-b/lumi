@@ -7,4 +7,4 @@ Copyright (C) 2021 Matthieu Houdebine et al.) and adds a media pipeline
 from lumi.device import Device, DeviceError, find_panel
 
 __all__ = ["Device", "DeviceError", "find_panel"]
-__version__ = "0.2.0rc11"
+__version__ = "0.2.0rc12"

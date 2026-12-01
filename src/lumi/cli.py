@@ -182,6 +182,8 @@ def cmd_overlay(args):
         print(json.dumps(overlay.load_config(), indent=2))
         return
     layout = args.layout or args.preset
+    if getattr(args, "transfer_mode", None):
+        overlay.set_transfer_mode(args.transfer_mode)
     if layout:
         overlay.set_layout(layout)
     if args.bg:
@@ -425,6 +427,7 @@ def build_parser() -> argparse.ArgumentParser:
                     help="Select an overlay layout (then run for preview)")
     ov.add_argument("--preset", default=None, metavar="ID",
                     help="Alias of --layout (back-compat)")
+    ov.add_argument("--transfer-mode", choices=("auto", "conservative"), help="ROM89 reply-aware overlay timing or original conservative waits")
     ov.add_argument("--metrics", action="store_true",
                     help="List available sensor metrics and exit (no device needed)")
     ov.add_argument("--sample", default=None, metavar="KEY",

@@ -193,8 +193,14 @@ class Device:
         if (frame.width, frame.height) != (self.width, self.height):
             raise ValueError("Encoded overlay dimensions must match the panel.")
         bgra, mask = frame.bgra, frame.mask
-        # These settle times match the successful physical-panel diagnostic.
-        # Short gaps can yield seq_png_init_sucess but leave the overlay hidden.
+        eligible = (getattr(self, "overlay_timing", "auto") == "auto"
+                      and getattr(self, "size", None) == '2.1"'
+                      and (self.width, self.height) == (480, 480)
+                      and getattr(self.lcd, "rom_version", None) == 89)
+        responsive = eligible and not getattr(self, "_overlay_fast_disabled", False)
+        # Retain the physical-tested pre-data settle: shorter pre-data gaps can
+        # acknowledge success yet leave pixels hidden. Other firmware keeps all
+        # original windows; only the known ROM89 ACK permits shorter later waits.
         # Drain queued replies without discarding them between protocol stages.
         with measure("usb.overlay.commands"):
             self.lcd.serial_flush_input()
@@ -208,7 +214,14 @@ class Device:
             self.lcd.serial_flush_output()
         with measure("usb.overlay.color_reply_wait"):
             count("usb.overlay.wait_budget_ms", 2000)
-            color_reply = media.read_text(self.lcd, 2.0, flush_input=False)
+            if responsive:
+                color_reply, recognized = media.read_overlay_ack(self.lcd)
+                if not recognized:
+                    self._overlay_fast_disabled = True
+                    responsive = False
+                    count("overlay.timing_fallbacks")
+            else:
+                color_reply = media.read_text(self.lcd, 2.0, flush_input=False)
         # cmd 208: visibility mask (+ EF69 terminator)
         pkt = bytearray(mask) + b"\xef\x69"
         with measure("usb.overlay.commands"):
@@ -222,13 +235,20 @@ class Device:
             count("overlay.mask_runs", len(mask) // 5)
             self.lcd.serial_flush_output()
         with measure("usb.overlay.mask_reply_wait"):
-            count("usb.overlay.wait_budget_ms", 3000)
-            mask_reply = media.read_text(self.lcd, 3.0, flush_input=False)
+            mask_settle = 1.0 if responsive else 3.0
+            count("usb.overlay.wait_budget_ms", round(mask_settle * 1000))
+            mask_reply = media.read_text(self.lcd, mask_settle, flush_input=False)
+        count("overlay.responsive_transfers" if responsive else "overlay.conservative_transfers")
         logger.info(f"overlay sent: {len(bgra)} color bytes, {len(mask) // 5} mask runs; "
-                    f"panel replies: colors={color_reply!r}, mask={mask_reply!r}")
+                    f"panel replies: init={init_reply[:128]!r}, colors={color_reply[:128]!r}, "
+                    f"mask_init={mask_init_reply[:128]!r}, mask={mask_reply[:128]!r}")
         for reply in (init_reply, color_reply, mask_init_reply, mask_reply):
             if any(word in reply.lower() for word in ("error", "fail", "invalid")):
                 raise DeviceError(f"Panel rejected overlay: {reply}")
+        if eligible and not responsive and getattr(self, "_overlay_fast_disabled", False) and color_reply == "seq_png_init_sucess":
+            # A complete original-timing transfer has re-established the known reply.
+            self._overlay_fast_disabled = False
+            count("overlay.timing_rearms")
 
     def clear_overlay(self) -> None:
         """Hide the overlay using a single corner pixel behind the round bezel.

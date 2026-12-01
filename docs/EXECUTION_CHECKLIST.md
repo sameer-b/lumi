@@ -1,0 +1,41 @@
+# Maintenance execution checklist — December 2026
+
+This tracks the user's current AFK instructions. Changes receive audit PRs,
+regression-tested artifacts, staged installation/rollback, and automatic merge.
+Hosted Actions being disabled is an external blocker (#27), so local evidence is
+recorded separately; authorized merge exceptions restore branch protection.
+
+## Requested work
+
+- [ ] Prioritize measured sub-five-second Face application on this ROM89 panel, with conservative fallback.
+
+- [x] Ship Save / Save and apply / overwrite for user Faces, with conflict checks (#36).
+- [x] Ship visible queued/applying/error/retry feedback with elapsed time (#36).
+- [ ] Persist and display what/when was last successfully applied.
+- [ ] Per-text-layer background color/opacity, padding/corner radius in pixels, border color/thickness, with explicit overrides of global styling.
+- [ ] Make per-Face refresh delay configurable without changing conservative USB waits.
+- [ ] Run static analysis, review findings, fix confirmed bugs and add repeatable checks.
+- [ ] Find and measure further performance improvements; retain exact output comparisons.
+- [ ] Add more colorful, maximalist and minimalist themes with offline previews/sharing.
+- [ ] Re-run regression testing against final built artifacts, not only source checkouts.
+- [ ] Install verified builds while preserving current settings and rollback.
+- [ ] Merge all completed audit PRs and verify protection restoration.
+
+## Missing features selected for implementation
+
+- [ ] Gallery search/category filtering for the growing theme collection.
+- [ ] Explicit last-applied time after reopening the GUI, including other clients.
+- [ ] User-controlled refresh delay in gallery, editor, CLI and shared Face defaults.
+- [ ] Keyboard-friendly apply/retry status and durable editing controls.
+- [ ] Built-in colorful/maximalist/minimalist collections with clear category metadata.
+
+## Deferred items requiring separate evidence or product scope
+
+These are documented limitations, not completion claims or requests for approval.
+
+- Cold boot, suspend/resume, unplug/replug and shutdown visual validation (#10).
+- Independent kernel-wakeup/idle-power measurements and cross-distribution clean installs.
+- Firmware-dependent USB settle-time experiments/delta updates; retain conservative transport.
+- Real-time blur/refraction of playing video is unavailable through this panel's compositor.
+- Hosted release publication and full CI matrix while GitHub Actions remains disabled (#27).
+- Hardware RGB-controller integration/color-cycling animation is outside static Face themes.

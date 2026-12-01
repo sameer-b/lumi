@@ -112,6 +112,7 @@ class PanelSession:
         self.next_frame = time.monotonic() + 2 if self.renderer else float("inf")
 
     def _renderer(self, cfg):
+        self.dev.overlay_timing = cfg.get("transfer_mode", "auto")
         keys = overlay.get_layout(cfg).keys
         return overlay.OverlayRenderer(cfg, panel=self.dev.width, metrics=self.sensor_hub.view(keys))
 

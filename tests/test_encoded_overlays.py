@@ -148,3 +148,17 @@ def test_wrong_sized_overlay_is_rejected_before_commands(prepared):
 def test_truncated_prepared_payloads_are_rejected(bgra, mask):
     with pytest.raises(ValueError):
         overlay.EncodedOverlay(1, 1, bgra, mask)
+
+
+@pytest.mark.parametrize('kind',['rgb','transparent','alpha-edges'])
+def test_responsive_profile_has_identical_packet_bytes(kind):
+    image=Image.new('RGBA',(480,480))
+    if kind=='rgb':image.paste('red',(0,0,480,480))
+    if kind=='alpha-edges':
+        draw=ImageDraw.Draw(image)
+        for n,alpha in enumerate((0,1,15,16,127,255)):
+            draw.rectangle((n*70,100,n*70+40,300),fill=(12,34,56,alpha))
+    device,writes=_device();device.size='2.1"';device.lcd.rom_version=89
+    with patch.object(media,'read_text',return_value=''),patch.object(media,'read_overlay_ack',return_value=('seq_png_init_sucess',True)):
+        device.push_overlay_frame(overlay.encode_frame(image,480,480))
+    assert writes==_old_packets(image)

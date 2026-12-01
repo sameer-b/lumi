@@ -137,6 +137,8 @@ def _normalize_config(user):
         raise ConfigError("Overlay settings must be an object.")
     cfg = {**DEFAULT_CONFIG, **user, "schema_version": SCHEMA_VERSION}
     cfg["enabled"] = bool(cfg["enabled"])
+    if cfg.get("transfer_mode", "auto") not in ("auto", "conservative"):
+        raise ConfigError("Transfer mode must be auto or conservative.")
     layout = user.get("layout") or user.get("preset") or "clock"
     cfg["layout"] = layout if isinstance(layout, str) and layout else "clock"
     # Keep temporarily unavailable custom layouts and extension fields intact.
@@ -188,6 +190,12 @@ def save_face_selection(selection: dict, face_id: str) -> None:
         cfg["face_options"] = options
         return cfg
     _config_store().update(update)
+
+
+def set_transfer_mode(mode):
+    if mode not in ("auto", "conservative"):
+        raise ValueError("Transfer mode must be auto or conservative.")
+    _config_store().update(lambda cfg: {**cfg, "transfer_mode": mode})
 
 
 def forget_face_options(face_id: str) -> None:
