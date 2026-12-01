@@ -76,7 +76,10 @@ application. Imported faces must not execute arbitrary code.
   measure the improvement and verify unchanged wire packets.
 - [x] Vectorize mask run detection and compare against the reference encoder
   across exhaustive, randomized, capped, and full-panel inputs.
-- [ ] Establish physical-session CPU, memory, kernel wakeups, and subprocess baselines.
+- [x] Record an [eight-hour physical-session baseline](releases/SOAK_2026-11-30.md)
+  for CPU/RSS/subprocesses and owner/transfer failures; mixed-workload observations,
+  not a controlled before/after comparison.
+- [ ] Measure actual kernel wakeups and run controlled physical comparisons.
 - [x] Share owner/preview metric snapshots; poll needed native providers in one
   background sampler at independent intervals with expiring preview demand.
 - [x] Filter overlay polling to providers needed by the active layout.

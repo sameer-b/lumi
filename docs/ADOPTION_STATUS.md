@@ -44,7 +44,8 @@ The unchecked roadmap items require native desktop or physical observations:
 
 - Clean supported native-desktop installation, menus/taskbar and source-free use.
 - Media continuity, cold boot, suspend/resume, unplug/replug, recovery and shutdown.
-- Physical-session CPU/RSS/kernel wakeups/subprocess baseline and overnight soak.
+- Actual kernel wakeups and controlled physical performance comparisons; the
+  eight-hour mixed-workload CPU/RSS/subprocess recording is complete.
 - Required settle times versus reply deadlines, parsed replies/write batching,
   firmware-supported overlay deltas, and physical soak proof for any changes.
 
@@ -70,12 +71,14 @@ uninterrupted-upgrade claim. See [native evidence](releases/NATIVE_VALIDATION.md
 PR #24 fixed monitoring requests queuing behind normal USB transfers. The
 published 0.2.0rc2 uses thread-safe read-only snapshots; its downloaded artifacts
 passed checksums, dependency checks and all 372 source-archive tests including
-real staged installs/rollback. Version 0.2.0rc1 remains the live rollback target.
+real staged installs/rollback. Version 0.2.0rc1 was retained as rollback at that stage.
 The maintainer explicitly authorized original-version removal; the unused legacy
 environment was removed after launcher/process checks, preserving current and
 rollback environments, settings and media. Live monitoring during a pending
 transfer returned ten snapshots within 3.10 ms each. An eight-hour background
-recording started at 17:31 UTC on 2026-11-30; completion/results remain pending.
+recording started at 17:31 UTC on 2026-11-30 and completed eight hours later:
+481 samples, no recorded failure deltas, one owner, 0.898% average CPU, and
+74.18–97.14 MiB RSS (85.70 MiB at the end). See [completed evidence](releases/SOAK_2026-11-30.md).
 No reboot, suspend or unplug test has been performed.
 
 ## Resuming work
@@ -86,8 +89,12 @@ release evidence. No tool in this session can guarantee resuming this coding
 thread automatically when account usage resets. Do not create an unrelated
 application schedule and represent it as a coding-thread restart timer.
 
-Background styling is being added in 0.2.0rc3 without changing the installed
-0.2.0rc2 during its physical soak. A separate read-only postcheck is scheduled
-for 5:33 p.m. Pacific, after the recorder's expected 5:31 completion, and writes
-private JSON/Markdown results. These jobs do not require an agent/chat session
-to stay open and do not visually inspect or disrupt the panel.
+Background styling in PR #26 passed 389 installed-artifact tests. GitHub Actions
+became unavailable (issue #27); the owner explicitly requested a one-time admin
+merge, after which administrator enforcement and all required checks were
+restored. No hosted check results were fabricated or official rc3 release
+published. The live rc2 remained unchanged throughout sampling. The automatic
+5:33 postcheck passed; the gated 5:35 update installed the host-tested rc3 build,
+returned the panel ready and retained rc2 as rollback. Existing GUI drafts were
+preserved: reopen the window to load the new controls. Scheduled jobs performed
+the recording, analysis and gated update independently of the chat session.

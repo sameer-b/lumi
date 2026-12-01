@@ -122,3 +122,11 @@ it, the obsolete legacy environment was removed (about 777 MB). Current 0.2.0rc2
 maintained 0.2.0rc1 rollback, settings and stored media remain. The owner PID did
 not change during removal, both owner/recorder services remained active, and
 desktop diagnostics passed. No root changes or privilege prompt were needed.
+
+## Completed follow-up
+
+The recorder finished at 17:31 Pacific, the 17:33 postcheck passed with 481
+samples and no recorded failures, and the gated 17:35 background-feature update
+installed the tested rc3 build. The new service is ready with media playing and
+rc2 retained as rollback. See [the complete measurements and limits](SOAK_2026-11-30.md).
+Earlier pending/current-version statements above describe their original stages.
