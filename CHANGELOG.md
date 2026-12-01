@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0rc7 — one decimal for GHz
+
+- Show CPU frequency in GHz to one decimal place (4.2GHz), including Faces,
+  glass themes and the sensor layout. MHz stays whole-number precision.
+
 ## 0.2.0rc6 — glass-inspired theme collection
 
 - Three offline gallery Faces: Glass · Glacier, Glass · Midnight and Glass · Orchid,

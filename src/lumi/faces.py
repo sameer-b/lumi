@@ -303,7 +303,7 @@ def compile_layout(definition, options=None, asset_root=None):
             widget["fallback"] = role
         if role == "cpu.freq":
             widget["unit"] = options["frequency_unit"]
-            expansion = "{value:.2f}{unit}" if options["frequency_unit"] == "GHz" else "{value:.0f}{unit}"
+            expansion = "{value:.1f}{unit}" if options["frequency_unit"] == "GHz" else "{value:.0f}{unit}"
             parts = []
             for literal, field, spec, _ in Formatter().parse(widget.get("format", "{frequency}")):
                 parts.append(literal.replace("{", "{{").replace("}", "}}"))

@@ -47,7 +47,7 @@ def test_invalid_settings_are_bounded():
     assert overlay.stat_settings({"stats": {"cpu.freq": {"unit": "Hz"}}})["cpu.freq"]["unit"] == "MHz"
 
 
-@pytest.mark.parametrize("unit, expected", [("MHz", "CPU 4250MHz"), ("GHz", "CPU 4.25GHz")])
+@pytest.mark.parametrize("unit, expected", [("MHz", "CPU 4250MHz"), ("GHz", "CPU 4.2GHz")])
 @pytest.mark.parametrize("source_key", ["cpu.freq", "cpu.freq.core0"])
 def test_frequency_display_units(unit, expected, source_key, tmp_path, monkeypatch):
     monkeypatch.setattr(overlay, "STATE_DIR", tmp_path)

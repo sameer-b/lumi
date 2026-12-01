@@ -90,7 +90,7 @@ and remote assets are not accepted in Face definitions. Use the Media tab for th
 Colors are `#RRGGBB` or `$accent`. Text `plate` is a boolean or an object with
 `color`, `alpha`, `pad` (0–20), and `radius` (0–30). Numeric text formats accept
 `{value}`, `{unit}`, `{rate}`, and CPU-specific `{frequency}`; precision can be
-`.0f` through `.3f`. For example, `CPU {frequency}` follows the MHz/GHz choice,
+`.0f` through `.3f`. For example, `CPU {frequency}` follows the MHz/GHz choice (one decimal in GHz, whole MHz),
 while `CPU {value:.0f}{unit}` shows a temperature. Clocks arrive preformatted.
 Static text uses `text`, without `data` or `format`.
 
