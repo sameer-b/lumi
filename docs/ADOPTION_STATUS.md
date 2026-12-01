@@ -18,12 +18,15 @@ audit PRs, automatic merges and staged native installs with rollback.
 | #37 | Measured ROM89 reply-aware application below five seconds, with per-frame conservative fallback |
 | #38 | Independent widget backgrounds/borders/spacing, durable application timestamps, refresh delay, hidden-preview savings and static checks |
 | #39 | Seven colorful/maximalist/minimalist Faces, gallery search/filters and keyboard discovery |
+| #41 | Negotiated display-preserving installer handoff and separate Face queue/execution timing |
+| #42 | Opt-in live sensor ages, delayed/missing indicators and bounded diagnostic polling |
 
-The installed local preview is **0.2.0rc14**. Its final wheel/source archive passed
-**511 tests**, including staged installation/rollback; all **109 runtime resources**
-match the native-tested build. Captured **7,680 frame/mask cases** across sixteen
-built-ins; all **4,320 legacy cases** matched exactly. Rc13 passed 498 artifact tests.
-See [final batch evidence](reviews/COMPLETION_2026-12-01.md). Tests execute against installed wheels
+The installed local preview is **0.2.0rc16**. Its final wheel/source archive passed
+**536 desktop tests**; a core-only environment passed **482 tests with 54 optional
+skips**. All **110 runtime resources** match the native-tested build, and all
+**7,680 prior render/wire hashes** remain unchanged. Native handoffs, sensor
+metadata, panel power cycles and the controlled interval comparison are recorded
+in [reliability evidence](reviews/RELIABILITY_2026-12-01.md). Tests execute against installed wheels
 outside the checkout, including real isolated staged upgrade/rollback checks.
 Python 3.9 AST, pinned Ruff correctness and Bandit medium/high checks are repeatable
 through `tools/static_audit.py`. Offscreen captures are distinct from physical
@@ -41,8 +44,11 @@ GUI drafts are kept; reopen the app to load new controls.
 The [eight-hour observation](releases/SOAK_2026-11-30.md) completed with 481 samples,
 no recorded failure deltas, one owner, 0.898% average CPU and 74.18–97.14 MiB RSS
 (final 85.70 MiB). This mixed workload is not a controlled power comparison or
-continuous visual inspection. Native installation sometimes triggers a serial
-reenumeration error; the owner recovers and restores playback automatically.
+continuous visual inspection. Earlier upgrades powered off the panel before reopening its stale USB port.
+The negotiated handoff passed three native trials without that error; the actual
+rc15→rc16 installer handoff also passed. Two explicit panel power cycles restored
+playback and settings without initial wake errors. Cold boot and physical
+unplug/suspend remain separate checks.
 
 [PR #37 latency evidence](reviews/APPLY_LATENCY_2026-12-01.md): 18/18 requests below
 five seconds, median 4.501 s, maximum 4.578 s. Rc13 follow-up: three requests
@@ -63,8 +69,10 @@ conditional, not a hard deadline.
   suspend/resume, unplug/replug, shutdown, clean cross-distribution installation,
   and physical visual validation of new timing/styling. See
   [hardware procedure](HARDWARE_VALIDATION.md).
-- Controlled native performance comparisons and actual kernel wakeups remain;
-  context switches and scheduled-provider reductions are not power measurements.
+- The controlled ABBA interval comparison is complete: two equal windows per
+  setting observed 0.982% vs 0.378% owner CPU and 32 vs 16 sensor subprocesses at
+  2 vs 30 seconds. RSS overlapped. Actual kernel wakeups and idle/wall-power trials
+  remain; these process measurements are not power measurements.
 - [#27 hosted Actions](https://github.com/sameer-b/lumi/issues/27): GitHub returns
   HTTP 422, “Actions has been disabled for this repository.” Required Python
   3.9 core / 3.11 and 3.14 desktop checks remain configured. Under explicit

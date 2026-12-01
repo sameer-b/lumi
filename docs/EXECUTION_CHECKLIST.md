@@ -43,3 +43,18 @@ These are documented limitations, not completion claims or requests for approval
 Current feature batch: rc13 controls (#38) and rc14 collections/search (#39). Final
 artifact/install/merge evidence is recorded in their audit PRs. Remaining native
 and external issues are summarized in [MAINTAINER_ISSUES.md](MAINTAINER_ISSUES.md).
+
+## Follow-up reliability pass
+
+- [x] Investigate common startup EIO and ship negotiated display-preserving handoffs (#41).
+- [x] Report request-specific Face queue/execution time and compatibility profile (#41).
+- [x] Run paired 2/30/30/2-second native CPU/RSS/provider/frame comparisons.
+- [x] Ship live sensor age/delayed/missing diagnostics with bounded visible-only reads (#42).
+- [x] Exercise two explicit panel power-off/wake cycles and preserve settings/media.
+- [x] Recheck repository Actions settings and dispatch; external HTTP 422 remains (#27).
+- [ ] Complete independent PC cold-boot/suspend and physical unplug/visual qualification (#10).
+- [ ] Restore hosted execution before publishing another official preview.
+
+See [reliability evidence](reviews/RELIABILITY_2026-12-01.md) for exact methods,
+counts, timing scope and limitations. The remaining two items are not software
+completion claims.
