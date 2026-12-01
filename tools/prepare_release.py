@@ -34,9 +34,19 @@ def audit(directory, tag, commit, checks_url):
         metadata = BytesParser().parsebytes(wheel.read(next(n for n in names if n.endswith('.dist-info/METADATA'))))
         if metadata['Name'] != 'lumi' or metadata['Version'] != version or runtime_version(wheel.read('lumi/__init__.py')) != version:
             raise ValueError('Tag, wheel metadata and runtime versions must match.')
-        required = {'lumi/face_data/minimal-clock.json', 'lumi/community.py', 'lumi/face_editor_ui.py', 'lumi/asset_check.py'}
+        required = {'lumi/face_data/minimal-clock.json', 'lumi/community.py', 'lumi/face_editor_ui.py', 'lumi/asset_check.py', 'lumi/font_catalog.py', 'lumi/font_picker.py', 'lumi/font_data/catalog.json'}
         if not required <= set(names) or not any(n.endswith('/licenses/LICENSE') for n in names):
             raise ValueError('Wheel is missing required assets or license.')
+        catalog = json.loads(wheel.read('lumi/font_data/catalog.json'))['fonts']
+        if len(catalog) != 12:
+            raise ValueError('Expected the twelve curated font families.')
+        for entry in catalog:
+            data = wheel.read('lumi/font_data/' + entry['file'])
+            notice = wheel.read('lumi/font_data/' + entry['license_file'])
+            if len(data) != entry['bytes'] or hashlib.sha256(data).hexdigest() != entry['sha256']:
+                raise ValueError('Bundled font checksum mismatch: ' + entry['name'])
+            if b'SIL OPEN FONT LICENSE' not in notice or not any('.dist-info/licenses/' in n and n.endswith('/' + entry['license_file']) for n in names):
+                raise ValueError('Missing complete font license: ' + entry['name'])
         with tarfile.open(sources[0], 'r:gz') as source:
             members = source.getnames()
             root = members[0].split('/')[0] + '/'
@@ -46,7 +56,7 @@ def audit(directory, tag, commit, checks_url):
             if not {root + name for name in required_source} <= set(members):
                 raise ValueError('Source archive lacks release/install/audit files.')
             for name in names:
-                if name.startswith('lumi/') and name.endswith(('.py', '.json')):
+                if name.startswith('lumi/') and name.endswith(('.py', '.json', '.ttf', '.txt')):
                     handle = source.extractfile(root + 'src/' + name)
                     if handle is None or handle.read() != wheel.read(name):
                         raise ValueError('Wheel/source package contents differ: ' + name)

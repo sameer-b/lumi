@@ -24,7 +24,7 @@ from lumi.storage import ConfigError, UnsupportedSchema, atomic_bytes
 from lumi.widgets import DrawContext
 from lumi.widgets.fonts import FontResolver
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 MAX_BYTES = face_assets.MAX_MANIFEST
 MASK_BUDGET = 350
 BUILTIN_DIR = Path(__file__).with_name("face_data")
@@ -34,6 +34,7 @@ SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,47}\Z")
 BACKGROUND_DEFAULTS = {"backing_enabled": False, "backing_color": "#0C0E16", "backing_opacity": 100}
 # Accepted only to migrate rc3 settings/bundles; never exported or rendered full-panel.
 _RETIRED_BACKGROUNDS = {"background_color", "background_opacity"}
+FONT_OPTIONS = {"font_family", "font_style"}
 COLOR = re.compile(r"#[0-9a-fA-F]{6}\Z")
 ROLES = {"clock.time", "clock.date", "cpu.freq", "cpu.temp", "gpu.temp", "cpu.load", "mem.load", "mem.used"}
 _FONTS = FontResolver()
@@ -75,9 +76,12 @@ def normalize_options(definition, supplied=None):
     defaults = definition.get("defaults", {})
     basic = {"accent", "frequency_unit", "sources"}
     advanced = set(BACKGROUND_DEFAULTS)
-    _fields(defaults, basic | (advanced | _RETIRED_BACKGROUNDS if definition.get("schema_version", 1) >= 4 else set()), "face defaults")
+    allowed_defaults = basic | (advanced | _RETIRED_BACKGROUNDS if definition.get("schema_version", 1) >= 4 else set())
+    if definition.get("schema_version", 1) >= 5:
+        allowed_defaults |= FONT_OPTIONS
+    _fields(defaults, allowed_defaults, "face defaults")
     supplied = {} if supplied is None else supplied
-    _fields(supplied, basic | advanced | _RETIRED_BACKGROUNDS, "face options")
+    _fields(supplied, basic | advanced | _RETIRED_BACKGROUNDS | FONT_OPTIONS, "face options")
     result = {"accent": "#6FD8FF", "frequency_unit": "MHz", "sources": {}, **deepcopy(defaults), **deepcopy(supplied)}
     if advanced.intersection(result):
         result = {**BACKGROUND_DEFAULTS, **result}
@@ -97,6 +101,26 @@ def normalize_options(definition, supplied=None):
         if opacity and not result.get("backing_enabled", False):
             # Preserve a previously visible color, now behind text only.
             result.update(backing_enabled=True, backing_color=color, backing_opacity=opacity)
+    if FONT_OPTIONS.intersection(result):
+        from lumi import font_catalog
+        selector = result.get("font_family", "face")
+        if not isinstance(selector, str) or len(selector) > 80:
+            raise FaceError("Choose a font from the font picker.")
+        default_style = "file-default"
+        if selector.startswith("builtin:"):
+            try:
+                default_style = font_catalog.get(selector[8:])["render_style"]
+            except ConfigError as exc:
+                raise FaceError(str(exc)) from exc
+        elif selector.startswith("asset:"):
+            if definition.get("assets", {}).get(selector[6:], {}).get("kind") != "font":
+                raise FaceError("The selected font is not bundled with this Face.")
+        elif selector != "face":
+            raise FaceError("Choose a bundled or Face font from the picker.")
+        style = result.get("font_style", default_style)
+        if style not in ("file-default", "Regular"):
+            raise FaceError("Unsupported font style.")
+        result.update(font_family=selector, font_style=style)
     if not isinstance(result["accent"], str) or not COLOR.fullmatch(result["accent"]):
         raise FaceError("Accent must be a #RRGGBB color.")
     if result["frequency_unit"] not in ("MHz", "GHz"):
@@ -130,8 +154,8 @@ def validate(document):
     version = document.get("schema_version")
     if type(version) is int and version > SCHEMA_VERSION:
         raise UnsupportedSchema(f"Face schema {version} requires a newer Lumi.")
-    if type(version) is not int or version not in (1, 2, 3, 4):
-        raise FaceError("Face schema_version must be 1, 2, 3, or 4.")
+    if type(version) is not int or version not in (1, 2, 3, 4, 5):
+        raise FaceError("Face schema_version must be 1, 2, 3, 4, or 5.")
     allowed = {"schema_version", "id", "name", "description", "author", "license", "version", "panel", "defaults", "layout"}
     if version >= 2:
         allowed.add("assets")
@@ -158,7 +182,7 @@ def validate(document):
             sample = deepcopy(document)
             sample["layout"]["widgets"] = members
             concrete = {key: value for key, value in sample.items() if key not in {"palette", "variables", "groups"}}
-            concrete["schema_version"] = 4 if version >= 4 else 2
+            concrete["schema_version"] = version if version >= 4 else 2
             concrete["layout"]["widgets"] = expand(sample)
             validate(concrete)
     if not isinstance(widgets, list) or not 1 <= len(widgets) <= 32:
@@ -171,9 +195,13 @@ def validate(document):
             allowed = {"type", "text", "data", "format", "placeholder", "pos", "anchor", "size", "color", "plate"}
             if version >= 2:
                 allowed.add("font")
+            if version >= 5:
+                allowed.add("font_style")
             _fields(widget, allowed, "text widget")
             if "font" in widget and (not isinstance(widget["font"], str) or assets.get(widget["font"], {}).get("kind") != "font"):
                 raise FaceError("Text fonts must reference bundled font assets.")
+            if "font_style" in widget and ("font" not in widget or widget["font_style"] not in ("file-default", "Regular")):
+                raise FaceError("Font styles require a bundled font reference.")
             if ("text" in widget) == ("data" in widget):
                 raise FaceError("Text needs either static text or a sensor role.")
             if "text" in widget:
@@ -246,7 +274,19 @@ def compile_layout(definition, options=None, asset_root=None):
                           sha256=asset["sha256"], required=True, alpha_composite=True)
         if "font" in widget:
             name = widget.pop("font")
-            widget["font_asset"] = {"path": str(paths[name]), "sha256": assets[name]["sha256"], "bytes": assets[name]["bytes"]}
+            widget["font_asset"] = {"path": str(paths[name]), "sha256": assets[name]["sha256"], "bytes": assets[name]["bytes"],
+                                   "style": widget.pop("font_style", "file-default")}
+        elif widget["type"] == "text" and options.get("font_family", "face") != "face":
+            from lumi import font_catalog
+            selector = options["font_family"]
+            if selector.startswith("builtin:"):
+                description = font_catalog.asset(selector[8:])
+                path = font_catalog.path(selector[8:])
+            else:
+                name = selector[6:]
+                description, path = assets[name], paths[name]
+            widget["font_asset"] = {"path": str(path), "sha256": description["sha256"], "bytes": description["bytes"],
+                                   "style": options["font_style"]}
         for field in ("color", "fg", "bg"):
             if widget.get(field) == "$accent":
                 widget[field] = options["accent"]
@@ -374,7 +414,9 @@ def _import_destination(definition):
 
 
 def _save_import(definition):
+    from lumi import font_catalog
     destination = _import_destination(definition)
+    font_catalog.materialize(definition)
     atomic_bytes(destination, (json.dumps(definition, indent=2, sort_keys=True) + "\n").encode())
     return "user:" + definition["id"]
 
@@ -404,6 +446,12 @@ def with_options(definition, options=None):
     selected = normalize_options(definition, options)
     if set(BACKGROUND_DEFAULTS).intersection(selected):
         definition["schema_version"] = max(4, definition["schema_version"])
+    if FONT_OPTIONS.intersection(selected):
+        definition["schema_version"] = max(5, definition["schema_version"])
+        if selected["font_family"].startswith("builtin:"):
+            from lumi import font_catalog
+            name = font_catalog.attach(definition, selected["font_family"][8:])
+            selected["font_family"] = "asset:" + name
     definition["defaults"] = selected
     return validate(definition)
 

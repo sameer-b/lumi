@@ -154,6 +154,8 @@ class FaceEditor(QDialog):
         maps = QHBoxLayout()
         for field, title in [('palette', 'Edit palette…'), ('variables', 'Edit variables…')]:
             button = QPushButton(title); button.clicked.connect(lambda checked=False, f=field: self._named(f)); maps.addWidget(button)
+        font_button = QPushButton('Default font…'); font_button.clicked.connect(self._default_font)
+        maps.addWidget(font_button)
         backgrounds = QPushButton('Background…'); backgrounds.clicked.connect(self._background)
         maps.addWidget(backgrounds)
         maps.addStretch(1); root.addLayout(maps)
@@ -244,8 +246,11 @@ class FaceEditor(QDialog):
             line('text', widget.get('text', ''), 'Text / ${variable}')
             line('size', widget.get('size', 30), 'Font pixels')
             line('color', widget.get('color', '#FFFFFF'))
-            fonts = QComboBox(); fonts.addItems(['System font'] + [name for name, a in self.model.document.get('assets', {}).items() if a['kind'] == 'font'])
-            fonts.setCurrentText(widget.get('font', 'System font')); self.fields['font'] = fonts; self.form.addRow('Font', fonts)
+            from lumi import font_catalog
+            selector = 'asset:' + widget['font'] if widget.get('font') else 'face'
+            font_button = QPushButton(font_catalog.label(selector, self.model.document))
+            font_button.clicked.connect(lambda checked=False, i=index: self._layer_font(i))
+            self.form.addRow('Font', font_button)
             plate = QCheckBox(); plate.setChecked(bool(widget.get('plate', False))); self.fields['plate'] = plate; self.form.addRow('Text backing', plate)
         elif kind in ('bar', 'plate'):
             for field, default in ([('fg', '$accent'), ('bg', '#202030')] if kind == 'bar' else [('color', '#101020'), ('alpha', 255)]):
@@ -279,11 +284,6 @@ class FaceEditor(QDialog):
                     changes['data'] = source; remove += ['text']
                     if source != widget.get('data'):
                         remove += ['format']
-                font = self.fields['font'].currentText()
-                if font == 'System font':
-                    remove += ['font']
-                else:
-                    changes['font'] = font
                 changes['plate'] = widget.get('plate') or True if self.fields['plate'].isChecked() else False
             elif kind == 'bar':
                 changes.update(fg=values['fg'], bg=values['bg'], data=self.fields['source'].currentText())
@@ -323,6 +323,18 @@ class FaceEditor(QDialog):
         dialog = NamedValuesDialog(field, self.model.document.get(field, {}), self)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             self._action(lambda: self.model.set_named(field, dialog.values))
+
+    def _layer_font(self, index):
+        from lumi.font_picker import FontPicker
+        picker = FontPicker(self.model.document, parent=self, layer_index=index)
+        if picker.exec() == QDialog.DialogCode.Accepted:
+            self._action(lambda: self.model.set_layer_font(index, picker.selected, picker.selected_style), index)
+
+    def _default_font(self):
+        from lumi.font_picker import FontPicker
+        picker = FontPicker(self.model.document, parent=self)
+        if picker.exec() == QDialog.DialogCode.Accepted:
+            self._action(lambda: self.model.set_font(picker.options))
 
     def _background(self):
         from lumi.background_ui import BackgroundDialog

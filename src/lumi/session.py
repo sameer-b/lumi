@@ -331,16 +331,22 @@ class PanelSession:
             # Older releases must reject a newer active snapshot without
             # classifying its local styling as corruption and restoring backups.
             definition["schema_version"] = max(4, definition["schema_version"])
+        requested = dict(chosen)
+        if faces.FONT_OPTIONS.intersection(chosen):
+            definition = faces.with_options(definition, chosen)
+            chosen = dict(definition["defaults"])
         faces.check_budget(definition, chosen)
         size = self.device_options.get("size", '2.1"')
         dimensions = ((self.dev.width, self.dev.height) if self.dev else
                       (self.device_options.get("width") or 480, self.device_options.get("height") or 480))
         if size != '2.1"' or dimensions != (480, 480):
             raise faces.FaceError("Faces currently support the 2.1-inch round 480×480 panel only.")
+        from lumi import font_catalog
+        font_catalog.materialize(definition)
         candidate = deepcopy(old)
         candidate.update(enabled=True, layout="face", face={"id": face_id, "definition": definition, "options": chosen})
         candidate["face_options"] = dict(saved_options) if isinstance(saved_options, dict) else {}
-        candidate["face_options"][face_id] = chosen
+        candidate["face_options"][face_id] = requested
         if self.dev is None:
             overlay.save_face_selection(candidate, face_id)
             return self.status()

@@ -265,3 +265,36 @@ Active styled snapshots use schema 4 to guard older releases from overwriting
 newer data. Before downgrading to a release without schema 4, select
 `lumi face defaults` in the newer version or restore a compatible config backup.
 The Overlay tab's earlier sensor editor retains its per-readout background fields.
+
+## Pick a font
+
+Choose **Default font** on the Faces tab. Search by family name or filter
+Monospace, Sans, Display, or fonts already bundled with the Face. Every list
+entry shows sample digits, and the large preview renders your actual Face at
+its authored text sizes. **Apply** queues one change; **Cancel** leaves it alone.
+Choose **Face default** to restore the Face's own font choices.
+
+Twelve open-source families are bundled offline: Inter, Roboto, Open Sans,
+Atkinson Hyperlegible, JetBrains Mono, Roboto Mono, Fira Code, IBM Plex Mono,
+Source Code Pro, Space Grotesk, Orbitron, and Oxanium. Monospaced families are
+useful for stable-width sensor digits. See [font credits and licenses](FONT_CREDITS.md).
+
+In the visual editor, **Default font…** changes the Face-wide fallback. Select
+a text layer and use its **Font** button for a different family on that layer.
+Individual layer fonts take priority over the default. Font size remains in
+the layer's Font pixels field. Choices participate in undo/redo and save-copy.
+
+Accepted packaged-font choices are copied into the content-addressed asset store
+so active snapshots survive catalog upgrades. Exports include the actual font
+bytes and complete OFL notice, preserving the Regular variable-font instance.
+Schema 5 adds `defaults.font_family` (`face`, `builtin:ID`, or `asset:ID`) and
+`font_style` (`file-default` or `Regular`). A text layer may set `font_style`
+alongside its `font` asset reference. Portable exports replace builtin selectors
+with bundled asset references; older releases reject newer snapshots without
+overwriting them. Select a compatible default Face before downgrading.
+
+```bash
+lumi fonts
+lumi face apply builtin:telemetry --font builtin:jetbrainsmono
+lumi face export builtin:telemetry readable.lumiface --font builtin:inter
+```

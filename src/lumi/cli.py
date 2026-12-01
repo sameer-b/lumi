@@ -193,6 +193,13 @@ def cmd_overlay(args):
         print("Settings saved; they will apply when the panel is available.")
 
 
+def cmd_fonts(args):
+    from lumi import font_catalog
+    print("Face default: face")
+    for entry in font_catalog.entries():
+        print(f"builtin:{entry['id']:<23} {entry['category']:<10} {entry['name']}")
+
+
 def cmd_face(args):
     from lumi import faces, overlay
     if args.action == "list":
@@ -216,6 +223,9 @@ def cmd_face(args):
         options["accent"] = args.accent
     if getattr(args, "unit", None):
         options["frequency_unit"] = args.unit
+    if getattr(args, "font", None):
+        options["font_family"] = args.font
+        options.pop("font_style", None)
     for argument in ("backing_color", "backing_opacity"):
         value = getattr(args, argument, None)
         if value is not None:
@@ -300,6 +310,7 @@ def build_parser() -> argparse.ArgumentParser:
     benchmark.add_argument("--json", action="store_true")
     benchmark.set_defaults(func=cmd_benchmark)
 
+    sub.add_parser("fonts", help="List bundled offline fonts").set_defaults(func=cmd_fonts)
     face = sub.add_parser("face", help="Browse, apply, import, or export portable overlay faces")
     actions = face.add_subparsers(dest="action", required=True)
     actions.add_parser("list").set_defaults(func=cmd_face)
@@ -321,6 +332,7 @@ def build_parser() -> argparse.ArgumentParser:
             command.add_argument("path")
         command.add_argument("--accent")
         command.add_argument("--unit", choices=("MHz", "GHz"))
+        command.add_argument("--font", help="Text font: face, builtin:ID, or asset:ID")
         command.add_argument("--backing-color", help="Custom readout backing #RRGGBB color")
         command.add_argument("--backing-opacity", type=int, help="Readout backing opacity, 0–100 percent")
         command.add_argument("--face-backings", action="store_true", help="Use the Face's original readout styling")

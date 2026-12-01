@@ -24,6 +24,9 @@ rotate), then push them to the panel. Open-source and built natively for Linux.
 
 - **Faces gallery** — choose a built-in or imported face over your current media;
   preview accent and MHz/GHz changes immediately, then send them through the service.
+- **Offline font picker** — search twelve bundled open-source font families,
+  preview them on your Face, and choose defaults or per-layer fonts. Shared Faces
+  include their selected font files and licenses.
 - **Visual Face editor and sharing** — snapped layers, reusable groups, palettes,
   literal variables and attributed image/font bundles. Browse verified community
   Faces on demand, import a local copy and apply it through the same owner.

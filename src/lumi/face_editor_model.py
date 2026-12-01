@@ -124,6 +124,33 @@ class FaceEditorModel:
         candidate[field] = deepcopy(values)
         self._commit(candidate)
 
+    def set_layer_font(self, index, selector, style=None):
+        from lumi import font_catalog
+        candidate = deepcopy(self.document)
+        widget = candidate['layout']['widgets'][index]
+        if widget['type'] != 'text':
+            raise FaceError('Choose a text layer to set its font.')
+        if selector == 'face':
+            widget.pop('font', None); widget.pop('font_style', None)
+        else:
+            if selector.startswith('builtin:'):
+                name = font_catalog.attach(candidate, selector[8:])
+            elif selector.startswith('asset:') and candidate.get('assets', {}).get(selector[6:], {}).get('kind') == 'font':
+                name = selector[6:]
+            else:
+                raise FaceError('Choose a bundled or Face font.')
+            widget['font'] = name
+            chosen = font_catalog.style(selector, candidate) if style is None else style
+            if chosen == 'file-default':
+                widget.pop('font_style', None)
+            else:
+                widget['font_style'] = chosen
+                candidate['schema_version'] = max(5, candidate['schema_version'])
+        self._commit(candidate)
+
+    def set_font(self, options):
+        self._commit(faces.with_options(self.document, options))
+
     def set_backgrounds(self, options):
         self._commit(faces.with_options(self.document, options))
 

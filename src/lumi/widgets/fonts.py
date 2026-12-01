@@ -44,7 +44,7 @@ class FontResolver:
     def get(self, size: int, asset=None):
         size = max(1, min(512, int(size)))
         if asset is not None:
-            key = ("asset", asset["sha256"], size)
+            key = ("asset", asset["sha256"], size, asset.get("style", "file-default"))
             cached = self._cache.get(key)
             if cached is not None:
                 return cached
@@ -55,6 +55,15 @@ class FontResolver:
             if hashlib.sha256(data).hexdigest() != asset["sha256"]:
                 raise ValueError("Bundled font checksum changed.")
             font = ImageFont.truetype(BytesIO(data), size)
+            if asset.get("style") == "Regular":
+                try:
+                    variations = font.get_variation_names()
+                except OSError:
+                    variations = []  # A static file already supplies its face.
+                if variations:
+                    if b"Regular" not in variations:
+                        raise ValueError("Selected variable font has no Regular instance.")
+                    font.set_variation_by_name(b"Regular")
             self._cache.put(key, font, 2 * len(data) + size * size * 4)
             return font
         key = ("default", size)
