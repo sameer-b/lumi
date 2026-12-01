@@ -168,7 +168,7 @@ def test_background_dialog_apply_uses_queue_and_cancel_keeps_options(gallery, qt
     from PySide6.QtWidgets import QDialog
     _select(gallery, 'builtin:telemetry')
     chosen=faces.normalize_options(gallery._face_catalog[gallery._face_selected],
-        {'backing_enabled':True,'backing_color':'#123456','backing_opacity':40,'background_opacity':10})
+        {'backing_enabled':True,'backing_color':'#123456','backing_opacity':40})
     with patch('lumi.background_ui.BackgroundDialog') as dialog:
         dialog.return_value.exec.return_value=QDialog.DialogCode.Accepted
         dialog.return_value.options=chosen

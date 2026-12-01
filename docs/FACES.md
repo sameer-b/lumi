@@ -232,35 +232,36 @@ downloads do not affect the active Face. The last validated index and up to
 remain available independently. See [community contribution instructions](../community/README.md)
 for adding your own Faces, licensing, immutable revision checks and cache limits.
 
-## Background color and opacity
+## Text background color and opacity
 
 On the Faces tab, choose **Background → Customize…**. Enable **Customize readout
-backings** to choose their color and opacity (0–100%). Text stays opaque and the
-author's padding/radius are retained. Disable custom backings to restore the
-widgets' own styling. **Full overlay color/opacity** adds an optional full-panel
-layer beneath all widgets; its default opacity is zero. Preview changes locally;
-**Apply** queues one validated change, while **Cancel** keeps your current choice.
-The visual editor's **Background…** button uses the same dialog and undo history.
+backings** to choose background color and opacity (0–100%). These settings apply
+**behind text only**. Text stays opaque, the author's padding/radius are retained,
+and the area outside text backings stays transparent. Disable custom backings
+to restore the widgets' own styling. There is no full-panel tint control.
 
-The panel uses a binary visibility mask, so partial opacity over stored video
-may appear solid and differ from the local sample. Nonzero full-panel opacity
-can cover the playing video. Zero opacity leaves the background transparent;
-100% makes it solid. These controls do not add true video alpha blending.
+Preview changes locally; **Apply** queues one validated change, while **Cancel**
+keeps your current choice. The editor's **Background…** button uses the same
+dialog and undo history. The panel uses a binary visibility mask, so partial
+opacity behind text may appear solid over video and differ from the sample.
 
 ```bash
 lumi face apply builtin:telemetry --backing-color '#613583' --backing-opacity 70
-lumi face apply builtin:telemetry --face-backings --background-opacity 0
-lumi face export builtin:telemetry styled.lumiface --background-color '#142030' --background-opacity 100
+lumi face apply builtin:telemetry --face-backings
+lumi face export builtin:telemetry styled.lumiface --backing-color '#142030' --backing-opacity 100
 ```
 
 Styling is saved per Face, survives restart, and is included in duplicates and
-exports. **Reset selected styling** restores its defaults. Exports with background
-settings use schema 4; schema 4 `defaults` may contain `backing_enabled` (boolean),
-`backing_color`, `backing_opacity`, `background_color`, and `background_opacity`.
-Colors are `#RRGGBB`; opacity values are integers from 0 to 100. Schemas 1–3
-remain supported, with no added background when new options are absent.
+exports. **Reset selected styling** restores its defaults. Schema 4 supports
+`backing_enabled` (boolean), `backing_color` (`#RRGGBB`), and `backing_opacity`
+(integer 0–100). Old rc3 full-panel color/opacity fields are accepted only for
+migration: a previously enabled full tint becomes a text backing if explicit
+custom text styling was not already enabled. The retired fields are dropped
+from normalized options and exports; they never generate a full-panel layer.
+Old full-panel CLI flags have been removed. Authored Face artwork/plate widgets
+are independent of this text styling control.
 
-Active background-styled snapshots also use schema 4 to guard older releases
-from overwriting newer data. Before downgrading, select `lumi face defaults` in
-the newer version or restore a compatible config backup. The Overlay tab's
-earlier sensor editor still has its per-readout background color/opacity fields.
+Active styled snapshots use schema 4 to guard older releases from overwriting
+newer data. Before downgrading to a release without schema 4, select
+`lumi face defaults` in the newer version or restore a compatible config backup.
+The Overlay tab's earlier sensor editor retains its per-readout background fields.

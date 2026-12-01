@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0rc4 — text-only backgrounds
+
+- Remove the full-overlay background UI, CLI flags and generated panel tint.
+  Background color/opacity now apply only behind text; text remains opaque.
+- Migrate earlier full-panel settings to text backings, preserving explicit
+  existing text backing choices. Shared definitions/export omit retired fields.
+
 ## 0.2.0rc3 — overlay background styling
 
 - Face background dialog with local previews, readout color/opacity, optional

@@ -47,21 +47,34 @@ def test_backing_color_opacity_preserves_geometry_text_and_source():
     assert len([p for p in np.asarray(clear).reshape(-1,4) if p[3]]) < len([p for p in pixels if p[3]])
 
 
-def test_full_tint_draws_under_text_and_zero_preserves_existing_pixels():
+def test_retired_full_tint_migrates_to_text_without_covering_panel():
     doc=plain()
     assert render(doc).tobytes()==render(doc,{'background_opacity':0}).tobytes()
-    frame=render(doc,{'background_color':'#204060','background_opacity':50})
-    assert frame.getpixel((0,0))==(32,64,96,128)
-    assert (255,255,255,255) in list(map(tuple,np.asarray(frame).reshape(-1,4)))
-    faces.check_budget(doc,{'background_opacity':100})
+    options=faces.normalize_options(doc,{'background_color':'#204060','background_opacity':50})
+    assert options['backing_enabled'] and options['backing_color']=='#204060' and options['backing_opacity']==50
+    assert 'background_color' not in options and 'background_opacity' not in options
+    frame=render(doc,options)
+    assert frame.getpixel((0,0))==(0,0,0,0)
+    assert len(faces.compile_layout(doc,options).widgets)==1
+    assert (32,64,96,128) in list(map(tuple,np.asarray(frame).reshape(-1,4)))
+    faces.check_budget(doc,options)
     unchanged=render(doc,{'backing_enabled':False,'backing_color':'#FF0000','backing_opacity':0})
     assert unchanged.tobytes()==render(doc).tobytes()
+
+
+def test_retired_full_color_never_overrides_an_explicit_text_backing():
+    doc=plain()
+    options=faces.normalize_options(doc,{'backing_enabled':True,'backing_color':'#00FF00','backing_opacity':75,
+                                        'background_color':'#FF0000','background_opacity':100})
+    assert options['backing_color']=='#00FF00' and options['backing_opacity']==75
+    assert render(doc,options).getpixel((0,0))==(0,0,0,0)
 
 
 @pytest.mark.parametrize('option',[
     {'backing_enabled':1},{'backing_color':'red'},{'background_color':'$accent'},
     {'background_opacity':101},{'backing_opacity':-1},{'backing_opacity':True},
     {'background_opacity':50.5},{'background_opacity':float('nan')},
+    {'backing_enabled':0,'background_opacity':50},
 ])
 def test_invalid_background_options_rejected(option):
     with pytest.raises(faces.FaceError):faces.normalize_options(plain(),option)
@@ -74,6 +87,7 @@ def test_old_defaults_unchanged_and_new_exports_use_guarded_schema(library):
     faces.export_face('builtin:telemetry',library/'shared.json',options)
     saved=json.loads((library/'shared.json').read_text())
     assert saved['schema_version']==4
+    assert 'background_opacity' not in saved['defaults'] and 'background_color' not in saved['defaults']
     imported=faces.import_face(library/'shared.json')
     assert render(faces.get(imported)).tobytes()==render(doc,options).tobytes()
     duplicate=faces.duplicate('builtin:telemetry',options=options)
@@ -83,13 +97,13 @@ def test_old_defaults_unchanged_and_new_exports_use_guarded_schema(library):
 
 
 def test_editor_retains_backgrounds_and_undo(library):
-    model=FaceEditorModel(plain(),{'background_opacity':30})
+    model=FaceEditorModel(plain(),{'backing_enabled':True,'backing_opacity':30})
     assert model.document['schema_version']==4
-    model.set_backgrounds({'background_opacity':60})
-    assert model.document['defaults']['background_opacity']==60
-    model.undo();assert model.document['defaults']['background_opacity']==30
+    model.set_backgrounds({'backing_enabled':True,'backing_opacity':60})
+    assert model.document['defaults']['backing_opacity']==60
+    model.undo();assert model.document['defaults']['backing_opacity']==30
     saved=model.save_copy('Background copy')
-    assert faces.get(saved)['defaults']['background_opacity']==30
+    assert faces.get(saved)['defaults']['backing_opacity']==30
 
 
 def test_apply_background_is_snapshotted_with_schema_guard_and_keeps_media(library):
@@ -105,10 +119,10 @@ def test_apply_background_is_snapshotted_with_schema_guard_and_keeps_media(libra
 
 def test_cli_passes_backgrounds_and_exports_without_service(library):
     with patch.object(cli,'_request',return_value={'state':'ready'}) as request:
-        assert cli.main(['face','apply','builtin:telemetry','--backing-color','#123456','--backing-opacity','25','--background-opacity','15'])==0
+        assert cli.main(['face','apply','builtin:telemetry','--backing-color','#123456','--backing-opacity','25'])==0
     selected=request.call_args.kwargs['options']
-    assert selected['backing_enabled'] and selected['backing_opacity']==25 and selected['background_opacity']==15
-    assert cli.main(['face','export','builtin:telemetry',str(library/'cli.json'),'--background-color','#112233','--background-opacity','30'])==0
+    assert selected['backing_enabled'] and selected['backing_opacity']==25
+    assert cli.main(['face','export','builtin:telemetry',str(library/'cli.json'),'--backing-color','#112233','--backing-opacity','30'])==0
     assert json.loads((library/'cli.json').read_text())['schema_version']==4
 
 
@@ -118,13 +132,14 @@ def test_dialog_previews_locally_preserves_cancel_and_validates_apply(qt_app):
     dialog=BackgroundDialog(doc)
     try:
         before=dialog.preview.pixmap().cacheKey()
-        dialog.custom.setChecked(True);dialog.backing_opacity.setValue(30);dialog.background_opacity.setValue(20)
+        dialog.custom.setChecked(True);dialog.backing_opacity.setValue(30)
         assert dialog.preview.pixmap().cacheKey()!=before
         assert doc==original
         assert dialog.options==faces.normalize_options(doc) # Preview has not committed.
         dialog._accept()
         assert dialog.options['backing_opacity']==30
-        assert dialog.options['background_opacity']==20
+        assert 'background_opacity' not in dialog.options
+        assert not hasattr(dialog,'background_opacity') and not hasattr(dialog,'background_color')
     finally:
         dialog.deleteLater();qt_app.processEvents()
 
@@ -135,3 +150,9 @@ def test_schema_four_groups_keep_authoring_data_with_background_defaults():
     selected=faces.with_options(doc,{'backing_enabled':True,'backing_opacity':50})
     assert selected['schema_version']==4 and selected['groups']==doc['groups']
     faces.check_budget(selected)
+
+
+def test_full_panel_cli_flags_are_removed():
+    with pytest.raises(SystemExit) as exc:
+        cli.main(['face','apply','builtin:telemetry','--background-opacity','50'])
+    assert exc.value.code==2
