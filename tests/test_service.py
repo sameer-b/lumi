@@ -209,6 +209,8 @@ def test_face_options_roundtrip_on_the_owner_thread(running_service):
     server, fake, owner = running_service
     result = service.ServiceClient(server.path).request(
         "apply_face", face_id="builtin:telemetry", options={"frequency_unit": "GHz"})
+    timing = result.pop('apply_timing')
+    assert timing['queue_ms'] >= 0 and timing['operation_ms'] >= 0
     assert result == {"face_id": "builtin:telemetry", "options": {"frequency_unit": "GHz"}}
     assert set(fake.execution_threads) == {owner.ident}
 
@@ -643,3 +645,51 @@ def test_long_operation_errors_fit_the_bounded_control_envelope():
     event=request.events.get_nowait()
     assert len(event['error'])==service.MAX_ERROR_CHARS
     assert len(service._encode(event))<service.MAX_MESSAGE
+
+
+@pytest.mark.parametrize('power_off',[None,False,True])
+def test_shutdown_preservation_is_explicit_and_finishes_active_transfer(tmp_path,power_off):
+    fake=FakeSession();server=service.ControlServer(fake,path=tmp_path/'run'/'control.sock')
+    owner=threading.Thread(target=server.run);owner.start()
+    try:
+        assert server.ready.wait(3)
+        with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as connection:
+            connection.connect(str(server.path));connection.sendall(service._encode({'operation':'upload','params':{}}))
+            assert fake.started.wait(2)
+        client=service.ServiceClient(server.path)
+        assert 'shutdown_keep_display' in client.request('ping')['capabilities']
+        result=client.request('shutdown',**({} if power_off is None else {'power_off':power_off}))
+        assert result==({'stopping':True} if power_off is None else {'stopping':True,'power_off':power_off})
+        assert client.request('shutdown',power_off=not bool(power_off))['power_off'] is (power_off is not False)
+        fake.close.assert_not_called()
+        with pytest.raises(DeviceError,match='stopping'):client.request('brightness',level=10)
+    finally:
+        fake.release.set();server.request_stop.set();owner.join(4)
+    assert not owner.is_alive() and fake.completed.is_set()
+    fake.close.assert_called_once_with(power_off=power_off is not False)
+
+
+@pytest.mark.parametrize('params',[{'power_off':0},{'power_off':'false'},{'keep_display':True}])
+def test_invalid_shutdown_options_do_not_stop_owner(running_service,params):
+    server,fake,_=running_service
+    with pytest.raises(DeviceError,match='boolean'):service.ServiceClient(server.path).request('shutdown',**params)
+    assert not server.request_stop.is_set()
+    fake.close.assert_not_called()
+
+
+def test_face_timings_separate_queue_wait_from_operation_and_report_profile():
+    import time
+    from types import SimpleNamespace
+    fake=FakeSession();fake.dev=SimpleNamespace(last_overlay_profile='conservative')
+    def apply(**params):
+        time.sleep(.02)
+        return {'state':'ready'}
+    fake.apply_face=apply
+    server=service.ControlServer(fake)
+    request=service.Request('apply_face',{'face_id':'builtin:telemetry'})
+    request.enqueued-=2
+    server._execute(request)
+    result=request.events.get()['result']['apply_timing']
+    assert result['queue_ms']>=2000
+    assert 20<=result['operation_ms']<result['queue_ms']
+    assert result['transfer_profile']=='conservative'

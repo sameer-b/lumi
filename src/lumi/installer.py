@@ -198,7 +198,38 @@ class Runtime:
         except (OSError, subprocess.TimeoutExpired):
             return False
 
+    def _owner_request(self, operation, params=None):
+        # Standard library only: this installer also runs before dependencies exist.
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
+            connection.settimeout(2)
+            connection.connect(str(self.socket_path()))
+            connection.sendall((json.dumps({'version': 1, 'operation': operation, 'params': params or {}})+'\n').encode())
+            with connection.makefile('rb') as stream:
+                raw = stream.readline(4097)
+        if len(raw) > 4096 or not raw.endswith(b'\n'):
+            raise ValueError('Invalid owner handoff reply.')
+        reply = json.loads(raw)
+        if (not isinstance(reply, dict) or reply.get('version') != 1 or reply.get('ok') is not True
+                or not isinstance(reply.get('result'), dict)):
+            raise ValueError('Owner handoff was not acknowledged.')
+        return reply['result']
+
+    def _request_display_handoff(self):
+        try:
+            pid = int(self.capture(['systemctl', '--user', 'show', '--property=MainPID', '--value', 'lumi.service']))
+            if pid <= 0:return
+            identity = self._owner_request('ping')
+            if identity.get('pid') != pid or 'shutdown_keep_display' not in identity.get('capabilities', []):
+                return  # Legacy/unrelated owners retain the ordinary systemd stop.
+            reply = self._owner_request('shutdown', {'power_off': False})
+            if reply.get('stopping') is True and reply.get('power_off') is False:
+                print('Finishing the active transfer and handing off the display without powering it off …', flush=True)
+        except (OSError, ValueError, TypeError, subprocess.SubprocessError):
+            # Stop still waits for the current operation; never retry a mutation.
+            pass
+
     def stop(self):
+        self._request_display_handoff()
         self.run(["systemctl", "--user", "stop", "lumi.service"], timeout=310)
         if self.manual_owner_running():
             raise InstallError("Another panel owner is still running; stop it before activation.")

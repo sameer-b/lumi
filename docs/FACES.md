@@ -376,3 +376,9 @@ user Faces, clocks only or performance layouts. Filtering never applies a Face o
 rebuilds thumbnails. Ctrl+F focuses search, Enter moves to results, and Enter on a
 result applies it. Saving/importing an explicit selection reveals it by clearing
 filters; Refresh gallery keeps your current search.
+
+Application completion shows separate send/execution and queue durations when
+supported by the owner. Compatibility timing is identified after transfers that
+use the full firmware windows. Queue time can include an earlier background or
+foreground operation; accepted serial work is never interrupted. Older owners
+continue to show the existing completion message.

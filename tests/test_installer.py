@@ -521,3 +521,32 @@ def test_preparation_does_not_block_new_clients(install_state):
 
     runtime.stage = stage_while_reading_lock
     manager.install(source)
+
+
+@pytest.mark.parametrize('identity, expected', [
+    ({'pid':123,'capabilities':['shutdown_keep_display']}, True),
+    ({'pid':999,'capabilities':['shutdown_keep_display']}, False),
+    ({'pid':123}, False),
+])
+def test_stop_only_requests_handoff_from_capable_systemd_owner(tmp_path,identity,expected):
+    runtime=Runtime(Paths.in_home(tmp_path/'home'))
+    with patch.object(runtime,'capture',return_value='123'), \
+         patch.object(runtime,'_owner_request',side_effect=[identity,{'stopping':True,'power_off':False}]) as request, \
+         patch.object(runtime,'run') as run, \
+         patch.object(runtime,'manual_owner_running',return_value=False):
+        runtime.stop()
+    assert request.call_args_list[0].args==('ping',)
+    assert request.call_count==(2 if expected else 1)
+    if expected:assert request.call_args_list[1].args==('shutdown',{'power_off':False})
+    run.assert_called_once_with(['systemctl','--user','stop','lumi.service'],timeout=310)
+
+
+def test_failed_handoff_is_not_retried_and_ordinary_stop_still_runs(tmp_path):
+    runtime=Runtime(Paths.in_home(tmp_path/'home'))
+    with patch.object(runtime,'capture',return_value='123'), \
+         patch.object(runtime,'_owner_request',side_effect=[{'pid':123,'capabilities':['shutdown_keep_display']},TimeoutError()]) as request, \
+         patch.object(runtime,'run') as run, \
+         patch.object(runtime,'manual_owner_running',return_value=False):
+        runtime.stop()
+    assert request.call_count==2
+    run.assert_called_once()

@@ -411,3 +411,9 @@ and Orchid. Pick one in **Faces** and apply it over your current media.
 
 For neon styling, try the [RGB Faces](docs/RGB_THEMES.md): Spectrum, Pulse and
 Arcade, with rainbow edging, bundled typography and performance readouts.
+
+Supported owners negotiate display-preserving installer handoffs, avoiding a
+power-off/wake cycle during upgrades. Default service stop and system shutdown
+still power the panel off. `lumi service stop --keep-display` is available for
+intentional handoffs; it requires a capable owner. Older installations retain
+the existing stop/reconnect path until upgraded.

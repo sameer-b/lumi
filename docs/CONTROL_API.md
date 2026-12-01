@@ -101,3 +101,16 @@ Metadata errors are reported separately from a completed display operation.
 Face options also accept `update_interval` (integer 2–60), shared backing shape
 controls and schema-7 per-layer styling through Face definitions. Error text is
 bounded to 2,048 characters so even Unicode failures fit the 64 KiB envelope.
+
+`ping.capabilities` includes `shutdown_keep_display` on capable owners. Shutdown
+accepts optional boolean `power_off` (default true). Explicit requests echo the
+effective choice; the first accepted shutdown wins. `power_off: false` finishes
+the active transfer and closes the serial owner without TURNOFF. New work is
+rejected after acceptance. Installer handoffs require the ping PID to match
+systemd MainPID; unsupported owners retain normal stop. SIGTERM/default shutdown
+still power off unless an explicit handoff was already accepted.
+
+Successful `apply_face` replies add `apply_timing` with nonnegative `queue_ms`,
+`operation_ms` and optional `transfer_profile` (`responsive` or `conservative`).
+These are measured on the owner, excluding reply delivery. Offline saves have
+no transfer profile. Compatibility timing and queueing can exceed five seconds.

@@ -192,6 +192,7 @@ class Device:
             frame = overlay.encode_frame(image, self.width, self.height)
         if (frame.width, frame.height) != (self.width, self.height):
             raise ValueError("Encoded overlay dimensions must match the panel.")
+        self.last_overlay_profile = None
         bgra, mask = frame.bgra, frame.mask
         eligible = (getattr(self, "overlay_timing", "auto") == "auto"
                       and getattr(self, "size", None) == '2.1"'
@@ -244,6 +245,7 @@ class Device:
         for reply in (init_reply, color_reply, mask_init_reply, mask_reply):
             if any(word in reply.lower() for word in ("error", "fail", "invalid")):
                 raise DeviceError(f"Panel rejected overlay: {reply[:160]}")
+        self.last_overlay_profile = "responsive" if responsive else "conservative"
 
     def clear_overlay(self) -> None:
         """Hide the overlay using a single corner pixel behind the round bezel.
