@@ -64,13 +64,13 @@ def stat_settings(cfg: dict) -> dict:
         if not isinstance(raw, dict):
             raw = {}
 
-        def number(name, default, lo, hi):
+        def number(name, default, lo, hi, raw=raw):
             try:
                 return max(lo, min(hi, int(raw.get(name, default))))
             except (TypeError, ValueError, OverflowError):
                 return default
 
-        def color(name, default):
+        def color(name, default, raw=raw):
             value = raw.get(name, default)
             if (isinstance(value, str) and len(value) == 7 and value.startswith("#")
                     and all(c in "0123456789abcdefABCDEF" for c in value[1:])):
@@ -399,10 +399,10 @@ class OverlayRenderer:
     after the base media changes) so the next tick re-pushes the full overlay.
     """
 
-    def __init__(self, cfg: dict, panel: int = 480, *, metrics=None, log_frames=True):
+    def __init__(self, cfg: dict, panel: int = 480, *, metrics=None, log_frames=True, prepared_layout=None):
         self.panel = panel
         self._log_frames = log_frames
-        self.layout = get_layout(cfg)
+        self.layout = prepared_layout if prepared_layout is not None else get_layout(cfg)
         self._clock_keys = frozenset(self.layout.keys)
         self._clock_only = bool(self._clock_keys) and self._clock_keys <= {"clock.time", "clock.date"}
         self._checked_at = self._sent_at = None

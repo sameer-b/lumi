@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lumi"
-version = "0.2.0rc12"
+version = "0.2.0rc13"
 description = "Lumi — driver library + GUI/CLI for rev C USB-CDC round LCD panels (2.1\")"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -21,6 +21,7 @@ dependencies = [
 gui = ["PySide6>=6.5"]
 sensors = ["psutil>=5.9"]
 test = ["pytest>=7"]
+analysis = ["ruff==0.17.6", "bandit==1.9.4"]
 
 [project.scripts]
 lumi = "lumi.cli:main"

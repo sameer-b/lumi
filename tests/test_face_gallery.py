@@ -312,3 +312,21 @@ def test_editor_updated_defaults_replace_old_history_without_changing_live_snaps
     gallery._editor_saved(face_id,True);qt_app.processEvents()
     assert gallery.worker.client.request.call_args.kwargs['face_id']==face_id
     assert gallery.worker.client.request.call_args.kwargs['options']['time_format']=='12h'
+
+
+def test_last_application_timestamp_and_refresh_picker(gallery,qt_app):
+    from lumi import state
+    state.save_application('face','<b>My clock</b>','user:my-clock')
+    record=state.load_application()
+    gallery._on_last_application(record)
+    assert '<b>My clock</b>' in gallery.face_last_applied.text()
+    from PySide6.QtCore import Qt
+    assert gallery.face_last_applied.textFormat()==Qt.TextFormat.PlainText
+    _select(gallery,'builtin:telemetry')
+    gallery.face_interval.setValue(30);qt_app.processEvents()
+    assert gallery.worker.client.request.call_args.kwargs['options']['update_interval']==30
+    gallery.worker.client.request.reset_mock()
+    gallery.face_interval.setValue(1);qt_app.processEvents()
+    assert 'update_interval' not in gallery.worker.client.request.call_args.kwargs['options']
+    gallery._on_last_application(record,'Disk full')
+    assert 'Disk full' in gallery.face_last_applied.text()

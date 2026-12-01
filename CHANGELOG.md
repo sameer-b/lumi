@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0rc13 — independent text styling and application history
+
+- Give each text layer its own fill, opacity, padding, radius and border; shared
+  settings remain available and older Face pixels remain unchanged.
+- Persist successful applications and show their name and local timestamp.
+- Configure refresh delays from 2–60 seconds in the gallery, editor and CLI;
+  longer delays also reduce background sensor polling.
+- Pause hidden/minimized preview timers, reuse compiled layouts and bound API
+  error responses. Add repeatable static correctness/security checks.
+
 ## 0.2.0rc12 — reply-aware ROM89 overlay timing
 
 - Recognize the complete color acknowledgment on 480×480 / 2.1-inch ROM89

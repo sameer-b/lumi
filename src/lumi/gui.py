@@ -8,7 +8,7 @@ Run with:  lumi gui
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QObject, QThread, Signal, Slot, Qt, QTimer, QSize, QElapsedTimer
+from PySide6.QtCore import QObject, QThread, Signal, Slot, Qt, QTimer, QSize, QElapsedTimer, QEvent
 from PySide6.QtGui import QPixmap, QIcon, QMovie, QColor
 from pathlib import Path
 from datetime import datetime
@@ -89,6 +89,7 @@ class DeviceWorker(QObject):
     face_applying = Signal(int, str)
     face_applied = Signal(int, str, dict)
     face_failed = Signal(int, str, str)
+    application_changed = Signal(object, str)
 
     def __init__(self, size='2.1"'):
         super().__init__()
@@ -127,6 +128,8 @@ class DeviceWorker(QObject):
 
     def _sync_status(self, status):
         previous = self._last_status
+        if 'last_applied' in status and (status['last_applied'] != previous.get('last_applied') or status.get('activity_error') != previous.get('activity_error')):
+            self.application_changed.emit(status['last_applied'], status.get('activity_error', ''))
         if status.get("info") != previous.get("info"):
             self.connected.emit(status["info"])
         if status.get("brightness") != previous.get("brightness"):
@@ -452,6 +455,7 @@ class MainWindow(QMainWindow):
         self.worker.face_applying.connect(self._on_face_applying)
         self.worker.face_applied.connect(self._on_face_applied)
         self.worker.face_failed.connect(self._on_face_failed)
+        self.worker.application_changed.connect(self._on_last_application)
         self._prog: QProgressDialog | None = None
 
         # Bridge the lumi library logger into the GUI log panel (thread-safe).
@@ -645,6 +649,15 @@ class MainWindow(QMainWindow):
         self.face_progress.setAccessibleName("Applying Face")
         self.face_progress.setStyleSheet("QProgressBar { border: 0; background: #30303C; border-radius: 3px; max-height: 6px; } QProgressBar::chunk { background: #D55BFF; border-radius: 3px; }")
         self.face_progress.hide(); feedback_layout.addWidget(self.face_progress)
+        self.face_last_applied = QLabel('Last applied: not recorded yet')
+        self.face_last_applied.setObjectName('dim')
+        self.face_last_applied.setTextFormat(Qt.TextFormat.PlainText)
+        self.face_last_applied.setWordWrap(True)
+        feedback_layout.addWidget(self.face_last_applied)
+        try:
+            self._on_last_application(state.load_application())
+        except (OSError, ValueError):
+            self.face_last_applied.setText('Last applied: history unavailable')
         self._face_clock = QElapsedTimer()
         self._face_feedback_timer = QTimer(self)
         self._face_feedback_timer.setInterval(1000)
@@ -684,6 +697,11 @@ class MainWindow(QMainWindow):
         self.face_time.addItem("24-hour · 14:35", "24h")
         self.face_time.addItem("12-hour · 2:35 PM", "12h")
         form.addRow("Time format", self.face_time)
+        self.face_interval = QSpinBox(); self.face_interval.setRange(1, 60)
+        self.face_interval.setSpecialValueText('Face default')
+        self.face_interval.setSuffix(' s')
+        self.face_interval.setToolTip('Delay after a completed frame; USB transfer time is additional. Clocks still follow visible time boundaries.')
+        form.addRow('Refresh delay', self.face_interval)
         self.face_font = QPushButton("Face default")
         self.face_font.clicked.connect(self._choose_face_font)
         form.addRow("Default font", self.face_font)
@@ -728,6 +746,7 @@ class MainWindow(QMainWindow):
         self.face_accent.clicked.connect(self._choose_face_accent)
         self.face_unit.currentIndexChanged.connect(self._face_options_changed)
         self.face_time.currentIndexChanged.connect(self._face_time_changed)
+        self.face_interval.valueChanged.connect(self._face_interval_changed)
         self._reload_faces()
         return page
 
@@ -828,6 +847,9 @@ class MainWindow(QMainWindow):
         self.face_time.setCurrentIndex(self.face_time.findData(self._face_options.get("time_format", "24h")))
         self.face_time.setEnabled(any(widget.get("data") == "clock.time" for widget in expand(definition)))
         self.face_time.blockSignals(False)
+        self.face_interval.blockSignals(True)
+        self.face_interval.setValue(self._face_options.get('update_interval', 1))
+        self.face_interval.blockSignals(False)
         self._refresh_face_preview()
 
     def _refresh_face_preview(self):
@@ -921,6 +943,30 @@ class MainWindow(QMainWindow):
             self._refresh_face_preview()
             self._submit_face()
 
+    def _face_interval_changed(self, value):
+        if self._face_selected:
+            if value > 1:
+                self._face_options['update_interval'] = value
+            else:
+                self._face_options.pop('update_interval', None)
+            self._refresh_face_preview()
+            self._submit_face()
+
+    def _on_last_application(self, record, error=''):
+        if not hasattr(self, 'face_last_applied'):
+            return
+        if error:
+            self.face_last_applied.setText(f'Application timestamp unavailable: {error}')
+            return
+        if not record:
+            self.face_last_applied.setText('Last applied: not recorded yet')
+            return
+        try:
+            stamp = datetime.fromisoformat(record['applied_at']).astimezone().strftime('%Y-%m-%d %I:%M:%S %p %Z')
+            self.face_last_applied.setText(f"Last applied: {record['name']} · {stamp}")
+        except (KeyError, TypeError, ValueError, OverflowError):
+            self.face_last_applied.setText('Last applied: history unavailable')
+
     def _face_options_changed(self, *_):
         if self._face_selected:
             self._face_options["frequency_unit"] = self.face_unit.currentText()
@@ -937,6 +983,8 @@ class MainWindow(QMainWindow):
             return
         self._face_waiting = False
         self._finish_face_feedback()
+        if 'last_applied' in status:
+            self._on_last_application(status['last_applied'], status.get('activity_error', ''))
         name = self._face_catalog.get(face_id, {}).get("name", face_id)
         self.face_status.setText(f"{name} sent to panel." if status.get("state") == "ready" else
                                  "Face saved. The service will restore it when a panel connects.")
@@ -1136,7 +1184,7 @@ class MainWindow(QMainWindow):
         """Render the currently-selected overlay into the Overlay-tab preview."""
         from lumi import overlay
         from PIL import Image, ImageDraw, ImageQt
-        if hasattr(self, "tabs") and (not hasattr(self, "overlay_page") or self.tabs.currentWidget() is not self.overlay_page):
+        if hasattr(self, "tabs") and (not self.isVisible() or self.isMinimized() or not hasattr(self, "overlay_page") or self.tabs.currentWidget() is not self.overlay_page):
             return
         try:
             pid = self.ov_preset.currentData() or "clock"
@@ -1291,7 +1339,7 @@ class MainWindow(QMainWindow):
         self.overlay_cb.blockSignals(True)
         self.overlay_cb.setChecked(on)
         self.overlay_cb.blockSignals(False)
-        self.preview.set_overlay_enabled(on and self.tabs.currentWidget() is self.media_page)
+        self.preview.set_overlay_enabled(on and self.isVisible() and not self.isMinimized() and self.tabs.currentWidget() is self.media_page)
         self._refresh_ov_preview()
 
     def _on_tab_changed(self, *_):
@@ -1303,15 +1351,48 @@ class MainWindow(QMainWindow):
             except (OSError, ValueError) as exc:
                 self.setup_page.summary.setText(f"Desktop preferences could not be saved: {exc}")
         self._on_overlay_applied()
-        visible = self.tabs.currentWidget() is self.media_page
+        visible = self.isVisible() and not self.isMinimized() and self.tabs.currentWidget() is self.media_page
         self.preview.set_animation_enabled(visible)
+        self._sync_preview_activity()
         if visible:
             pending = getattr(self, "_pending_preview_path", None)
             if pending:
                 self._on_preview_request(pending)
             self._call("refresh_media")
-        if self.tabs.currentWidget() is self.overlay_page and self.ov_preset.currentData() == "sensors":
+        if self.isVisible() and not self.isMinimized() and self.tabs.currentWidget() is self.overlay_page and self.ov_preset.currentData() == "sensors":
             self._discover_stat_sensors()
+
+    def _sync_preview_activity(self):
+        if not all(hasattr(self, key) for key in ('tabs', 'media_page', 'overlay_page', 'preview', 'overlay_cb')):
+            return
+        visible = self.isVisible() and not self.isMinimized()
+        media_visible = visible and self.tabs.currentWidget() is self.media_page
+        if self.preview._animations_enabled != media_visible:
+            self.preview.set_animation_enabled(media_visible)
+        overlay_visible = media_visible and self.overlay_cb.isChecked()
+        if self.preview._overlay_on != overlay_visible:
+            self.preview.set_overlay_enabled(overlay_visible)
+        timer = getattr(self, '_ov_preview_timer', None)
+        if timer is not None:
+            if visible and self.tabs.currentWidget() is self.overlay_page:
+                timer.start(1000)
+            else:
+                timer.stop()
+        if media_visible and getattr(self, '_pending_preview_path', None):
+            self._on_preview_request(self._pending_preview_path)
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.WindowStateChange:
+            self._sync_preview_activity()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._sync_preview_activity()
+
+    def hideEvent(self, event):
+        super().hideEvent(event)
+        self._sync_preview_activity()
 
     # --- UI helpers --------------------------------------------------------
 
@@ -1375,7 +1456,7 @@ class MainWindow(QMainWindow):
     def _on_preview_request(self, device_path: str):
         """Restore the preview from the local copy of a device file (reopen /
         play-from-list), so the preview matches what's actually on the panel."""
-        if self.tabs.currentWidget() is not self.media_page:
+        if not self.isVisible() or self.isMinimized() or self.tabs.currentWidget() is not self.media_page:
             self._pending_preview_path = device_path
             return
         self._pending_preview_path = None
@@ -1469,9 +1550,10 @@ class MainWindow(QMainWindow):
             self._call("delete_files")
 
     def _confirm_delete(self, what: str) -> bool:
+        # This is a UI confirmation sentence, not an SQL statement.
         b = QMessageBox.warning(
             self, "Delete from device",
-            f"Delete {what} from the device?\nThis cannot be undone.",
+            f"Delete {what} from the device?\nThis cannot be undone.",  # nosec B608
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
             QMessageBox.StandardButton.Cancel,
         )

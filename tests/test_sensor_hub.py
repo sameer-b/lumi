@@ -241,3 +241,21 @@ def test_recorder_accepts_concurrent_sampler_and_owner_updates():
         worker.join()
     assert recorder.snapshot()["counters"]["shared"] == 4000
     assert recorder.snapshot()["stages"]["shared"]["count"] == 4000
+
+
+def test_long_refresh_delay_reduces_polling_and_preview_demand_still_wins():
+    now=[0.];cpu,temperature=CPU(),Temperature()
+    hub=SensorHub([cpu,temperature],clock=lambda:now[0],autostart=False)
+    view=hub.view(['cpu.freq','cpu.temp'],interval=60)
+    view.poll();hub.poll_due()
+    for value in range(1,60):now[0]=value;hub.poll_due()
+    assert cpu.calls==temperature.calls==1
+    now[0]=60;hub.poll_due()
+    assert cpu.calls==temperature.calls==2
+    now[0]=62;hub.snapshot(['cpu.freq'],preview=True);hub.poll_due()
+    assert cpu.calls==3
+    now[0]=64;hub.poll_due();assert cpu.calls==4
+    hub.activate(['cpu.freq','cpu.temp'],interval=None)
+    assert hub._period(cpu)==2  # Preview lease still active.
+    now[0]=70;assert hub._period(cpu)==10
+    assert hub._period(temperature)==15

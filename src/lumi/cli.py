@@ -227,6 +227,8 @@ def cmd_face(args):
         options["frequency_unit"] = args.unit
     if getattr(args, "time_format", None):
         options["time_format"] = args.time_format
+    if getattr(args, 'interval', None) is not None:
+        options['update_interval'] = args.interval
     if getattr(args, "font", None):
         options["font_family"] = args.font
         options.pop("font_style", None)
@@ -337,6 +339,7 @@ def build_parser() -> argparse.ArgumentParser:
         command.add_argument("--accent")
         command.add_argument("--unit", choices=("MHz", "GHz"))
         command.add_argument("--time-format", choices=("12h", "24h"), help="Clock format; 12h includes AM/PM")
+        command.add_argument('--interval', type=int, help='Post-frame refresh delay, 2–60 seconds')
         command.add_argument("--font", help="Text font: face, builtin:ID, or asset:ID")
         command.add_argument("--backing-color", help="Custom readout backing #RRGGBB color")
         command.add_argument("--backing-opacity", type=int, help="Readout backing opacity, 0–100 percent")

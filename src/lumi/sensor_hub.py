@@ -20,6 +20,8 @@ class SensorHub:
         self.recorder, self.clock, self.autostart = recorder, clock, autostart
         self._registry = sensors.Metrics([])
         self._active = ()
+        self._active_interval = None
+        self._active_provider_ids = set()
         self._preview = {}
         self._data, self._sampled, self._due = {}, {}, {}
         self._lock = threading.RLock()
@@ -30,9 +32,12 @@ class SensorHub:
 
     def _period(self, source):
         external = isinstance(source, (sensors.LmSensorsSource, sensors.NvidiaSource))
+        period = 15. if external else 10.
+        if self._active_interval is not None and id(source) in self._active_provider_ids:
+            period = max(period, self._active_interval)
         if self._preview.get(id(source), 0.) > self.clock():
-            return 5. if external else 2.
-        return 15. if external else 10.
+            return min(period, 5. if external else 2.)
+        return period
 
     @staticmethod
     def _available(source):
@@ -62,21 +67,28 @@ class SensorHub:
             self._thread = threading.Thread(target=self._run, name="lumi-sensor-hub", daemon=True)
             self._thread.start()
 
-    def activate(self, keys):
+    def activate(self, keys, interval=None):
+        if interval is not None and (type(interval) not in (int, float) or not math.isfinite(interval) or not 2 <= interval <= 60):
+            raise ValueError('Sensor update delay must be between 2 and 60 seconds.')
         keys = tuple(dict.fromkeys(keys))
         with self._lock:
             self._closed = False
-            if keys != self._active:
+            if keys != self._active or interval != self._active_interval:
                 previous = self._needed(self.clock())
+                changed_interval = interval != self._active_interval
                 self._active = keys
+                self._active_interval = interval
+                self._active_provider_ids = {id(source) for source in sensors.sources_for_keys(keys, self.sources)}
                 for source in self._needed(self.clock()):
                     if source not in previous:
                         self._due[id(source)] = 0.
+                    elif changed_interval:
+                        self._due[id(source)] = self._sampled.get(id(source), float('-inf')) + self._period(source)
                 self._wake.set()
         self._start()
 
-    def view(self, keys):
-        return HubView(self, keys)
+    def view(self, keys, interval=None):
+        return HubView(self, keys, interval)
 
     @staticmethod
     def _clean(data):
@@ -182,18 +194,21 @@ class SensorHub:
             thread.join(timeout=4)
         with self._lock:
             self._active = ()
+            self._active_interval = None
+            self._active_provider_ids.clear()
             self._preview.clear()
             self._data.clear()
             self._registry.update({})
 
 
 class HubView:
-    def __init__(self, hub, keys):
+    def __init__(self, hub, keys, interval=None):
         self.hub, self.keys = hub, tuple(keys)
+        self.interval = interval
         self._snapshot = {}
 
     def poll(self):
-        self.hub.activate(self.keys)
+        self.hub.activate(self.keys, self.interval)
         self._snapshot = self.hub.snapshot(self.keys)
 
     def get(self, key):

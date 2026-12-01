@@ -188,6 +188,11 @@ class RoundPreview(QWidget):
                 self._frame_timer.start()
             else:
                 self._frame_timer.stop()
+        if self._overlay_timer is not None:
+            if enabled and self._overlay_on:
+                self._overlay_timer.start(1000)
+            else:
+                self._overlay_timer.stop()
 
     def _advance_frame(self):
         if not self._frames:
@@ -211,7 +216,8 @@ class RoundPreview(QWidget):
             if self._overlay_timer is None:
                 self._overlay_timer = QTimer(self)
                 self._overlay_timer.timeout.connect(self._render_overlay_pixmap)
-            self._overlay_timer.start(1000)
+            if self._animations_enabled:
+                self._overlay_timer.start(1000)
         else:
             if self._overlay_timer is not None:
                 self._overlay_timer.stop()

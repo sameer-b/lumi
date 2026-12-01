@@ -32,6 +32,7 @@ from lumi.usb import recoverable
 API_VERSION = 1
 HEALTH_IDENTITY = True
 MAX_MESSAGE = 65536
+MAX_ERROR_CHARS = 2048
 MAX_UPLOAD_BYTES = 512 * 1024 * 1024
 OPERATIONS = {"status", "connect", "brightness", "screen_on", "screen_off", "power_off",
               "library", "capacity", "play", "stop", "show_image", "upload", "delete",
@@ -147,7 +148,7 @@ class _Handler(socketserver.StreamRequestHandler):
                     return
         except (ValueError, TypeError, UnicodeError, DeviceError) as exc:
             try:
-                self.wfile.write(_encode({"ok": False, "error": str(exc)}))
+                self.wfile.write(_encode({"ok": False, "error": str(exc)[:MAX_ERROR_CHARS]}))
             except OSError:
                 pass
         except (OSError, TimeoutError):
@@ -212,8 +213,9 @@ class ControlServer:
         except Exception as exc:
             if isinstance(exc, serial.SerialException) or (isinstance(exc, OSError) and (recoverable(exc) or exc.errno == errno.EPROTO)):
                 self.session.lost(exc)
-            request.publish({"ok": False, "error": str(exc)})
-            logger.warning("Service operation %s failed: %s", request.operation, exc)
+            message = str(exc)[:MAX_ERROR_CHARS]
+            request.publish({"ok": False, "error": message})
+            logger.warning("Service operation %s failed: %s", request.operation, message)
         finally:
             self.session.emit = lambda event, *args: None
             request.close()

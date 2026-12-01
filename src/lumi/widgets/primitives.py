@@ -145,8 +145,14 @@ class TextWidget(Widget):
                       else max(6, int(th * 0.42)))
             radius = int(plate.get("radius", max(10, th // 2)) if isinstance(plate, dict)
                          else max(10, th // 2))
+            border_width = int(plate.get('border_width', 0)) if isinstance(plate, dict) else 0
+            border = {}
+            if border_width:
+                border_color = hex_to_rgb(plate.get('border_color', '#FFFFFF')) or pc
+                border = {'outline': (*border_color, 255), 'width': border_width}
+                pad += border_width  # Padding measures the gap inside the border.
             _rounded_rect(draw, [itx - pad, ity - pad, itx + tw + pad, ity + th + pad],
-                          radius=radius, fill=(pc[0], pc[1], pc[2], pa))
+                          radius=radius, fill=(pc[0], pc[1], pc[2], pa), **border)
 
         draw.text((int(itx - l), int(ity - t)), text, font=font,
                   fill=(color[0], color[1], color[2], 255))
