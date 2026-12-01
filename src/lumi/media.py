@@ -119,6 +119,42 @@ def read_text(lcd, timeout: float = 3.0, size: int = 1024,
 
 # --- ffmpeg ---------------------------------------------------------------
 
+def read_overlay_ack(lcd, timeout=2., settle=.5):
+    """Recognize ROM89's complete color ACK; otherwise retain the full drain.
+
+    No input flushing, bounded bytes/time, and a quiet settle after the last byte.
+    Return whether the exact known acknowledgment was seen, never a substring.
+    """
+    if (type(timeout) not in (int, float) or not math.isfinite(timeout) or not .1 <= timeout <= 30
+            or type(settle) not in (int, float) or not math.isfinite(settle) or not .1 <= settle <= timeout):
+        raise ValueError("Overlay reply and settle windows must be finite and bounded.")
+    started = time.monotonic()
+    deadline, hard_end = started + timeout, started + timeout + 1.
+    last_data = started
+    raw = bytearray()
+    recognized = False
+    while time.monotonic() < deadline:
+        got = lcd.serial_readall()
+        count("usb.read_polls")
+        if got:
+            count("usb.reply_bytes", len(got))
+            if len(raw) + len(got) > 64 * 1024:
+                raise OSError(errno.EPROTO, "Overlay reply exceeded its bounded buffer; reconnect required.")
+            raw.extend(got)
+            last_data = time.monotonic()
+            text = raw.decode("utf-8", "replace").rstrip("\x00 \r\n")
+            if any(word in text.lower() for word in ("error", "fail", "invalid")):
+                raise OSError(errno.EPROTO, "Panel rejected overlay; reconnect required: " + text[:160])
+            recognized = text == "seq_png_init_sucess"
+            deadline = min(hard_end, max(deadline, last_data + settle))
+        now = time.monotonic()
+        if recognized and now - last_data >= settle:
+            return raw.decode("utf-8", "replace").rstrip("\x00 \r\n"), True
+        time.sleep(.025)
+    if deadline == hard_end:
+        raise OSError(errno.EPROTO, "Overlay replies did not settle; reconnect required.")
+    return raw.decode("utf-8", "replace").rstrip("\x00 \r\n"), recognized
+
 def _run_encoder(command, output):
     """Bound encoder runtime and intermediate output without buffering logs."""
     from lumi.conversion_cache import MAX_BYTES

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0rc12 — reply-aware ROM89 overlay timing
+
+- Recognize the complete color acknowledgment on 480×480 / 2.1-inch ROM89
+  panels, retaining the two-second pre-data settle and bounded quiet guards.
+- Unknown firmware and unfamiliar replies retain conservative timing;
+  `lumi overlay --transfer-mode conservative` restores original windows.
+- Packet content, mask limits, serialized owner access and reconnect behavior
+  are retained. Physical latency evidence is recorded separately.
+
 ## 0.2.0rc11 — application feedback and in-place Face editing
 
 - Prominent queued/applying feedback with elapsed time, an activity bar, terminal
