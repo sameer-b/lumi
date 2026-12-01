@@ -8,7 +8,7 @@ Run with:  lumi gui
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QObject, QThread, Signal, Slot, Qt, QTimer, QSize
+from PySide6.QtCore import QObject, QThread, Signal, Slot, Qt, QTimer, QSize, QElapsedTimer
 from PySide6.QtGui import QPixmap, QIcon, QMovie, QColor
 from pathlib import Path
 from datetime import datetime
@@ -29,7 +29,7 @@ LOGO_PATH = _find_logo()
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QFrame, QVBoxLayout, QHBoxLayout, QPushButton,
     QSlider, QLabel, QListWidget, QListWidgetItem, QListView, QFileDialog, QStatusBar, QGroupBox, QMessageBox,
-    QComboBox, QAbstractItemView, QProgressDialog, QGridLayout, QCheckBox,
+    QComboBox, QAbstractItemView, QProgressDialog, QProgressBar, QGridLayout, QCheckBox,
     QTabWidget, QFormLayout, QSpinBox, QColorDialog, QInputDialog,
 )
 
@@ -623,6 +623,33 @@ class MainWindow(QMainWindow):
         hint = QLabel("Click a face to apply it over your current media. Preview changes are immediate; panel transfers take a few seconds.")
         hint.setWordWrap(True)
         layout.addWidget(hint)
+        feedback = QFrame(); feedback.setObjectName("card")
+        feedback_layout = QVBoxLayout(feedback)
+        feedback_layout.setContentsMargins(12, 10, 12, 10)
+        feedback_row = QHBoxLayout()
+        self.face_status = QLabel("Choose a face. Your media keeps playing underneath.")
+        self.face_status.setTextFormat(Qt.TextFormat.PlainText)
+        self.face_status.setWordWrap(True)
+        self.face_status.setAccessibleName("Face application status")
+        feedback_row.addWidget(self.face_status, 1)
+        self.face_elapsed = QLabel(); self.face_elapsed.setObjectName("dim")
+        self.face_elapsed.hide(); feedback_row.addWidget(self.face_elapsed)
+        self.face_retry = QPushButton("Retry")
+        self.face_retry.setToolTip("Retry the last failed Face with the same settings.")
+        self.face_retry.clicked.connect(self._retry_face)
+        self.face_retry.hide(); feedback_row.addWidget(self.face_retry)
+        feedback_layout.addLayout(feedback_row)
+        self.face_progress = QProgressBar()
+        self.face_progress.setRange(0, 0)
+        self.face_progress.setTextVisible(False)
+        self.face_progress.setAccessibleName("Applying Face")
+        self.face_progress.setStyleSheet("QProgressBar { border: 0; background: #30303C; border-radius: 3px; max-height: 6px; } QProgressBar::chunk { background: #D55BFF; border-radius: 3px; }")
+        self.face_progress.hide(); feedback_layout.addWidget(self.face_progress)
+        self._face_clock = QElapsedTimer()
+        self._face_feedback_timer = QTimer(self)
+        self._face_feedback_timer.setInterval(1000)
+        self._face_feedback_timer.timeout.connect(self._update_face_elapsed)
+        layout.addWidget(feedback)
         row = QHBoxLayout()
         self.face_list = QListWidget()
         self.face_list.setViewMode(QListView.ViewMode.IconMode)
@@ -691,10 +718,6 @@ class MainWindow(QMainWindow):
         defaults.addWidget(edit_button); defaults.addWidget(community_button)
         defaults.addWidget(reset); defaults.addWidget(restore); defaults.addStretch(1)
         layout.addLayout(defaults)
-        self.face_status = QLabel("Choose a face. Your media keeps playing underneath.")
-        self.face_status.setTextFormat(Qt.TextFormat.PlainText)
-        self.face_status.setWordWrap(True)
-        layout.addWidget(self.face_status)
         self._face_generation = 0
         self._face_waiting = False
         self._face_selected = None
@@ -756,14 +779,30 @@ class MainWindow(QMainWindow):
         if not self._face_selected:
             return
         from lumi.face_editor_ui import FaceEditor
-        editor = FaceEditor(self._face_catalog[self._face_selected], self._face_options, self)
+        editor = FaceEditor(self._face_catalog[self._face_selected], self._face_options, self, face_id=self._face_selected)
         editor.saved.connect(self._editor_saved)
         editor.exec()
 
     def _editor_saved(self, face_id, apply):
+        from lumi import overlay
+        preference_error = None
+        try:
+            overlay.forget_face_options(face_id)
+        except (OSError, ValueError) as exc:
+            preference_error = exc
         self._reload_faces(select=face_id)
+        from lumi import faces
+        if face_id not in self._face_catalog:
+            self.face_status.setText("The saved Face is unavailable. Refresh the gallery before applying.")
+            return
+        self._saved_face_options[face_id] = faces.normalize_options(self._face_catalog[face_id])
+        self._show_face(self.face_list.currentItem())
         if apply:
             self._submit_face()
+        elif preference_error:
+            self.face_status.setText(f"Face saved. Previous styling preferences could not be cleared: {preference_error}")
+        else:
+            self.face_status.setText("Face saved. Click it to apply your changes.")
 
     def _show_face(self, item):
         from lumi import faces
@@ -811,15 +850,39 @@ class MainWindow(QMainWindow):
     def _submit_face(self):
         if not self._face_selected:
             return
-        desired = (self._face_selected, self._face_options)
+        self._queue_face(self._face_selected, self._face_options)
+
+    def _queue_face(self, face_id, options):
+        desired = (face_id, options)
         if self._face_waiting and getattr(self, "_face_desired", None) == desired:
             return
         self._face_generation += 1
         self._face_waiting = True
         self._face_desired = deepcopy(desired)
-        self._saved_face_options[self._face_selected] = deepcopy(self._face_options)
-        self.face_status.setText(f"Applying {self.face_name.text()}… You can keep browsing.")
-        self.worker.queue_face(self._face_generation, self._face_selected, self._face_options)
+        self._saved_face_options[face_id] = deepcopy(options)
+        name = self._face_catalog.get(face_id, {}).get("name", face_id)
+        self.face_status.setText(f"Queued: {name}… You can keep browsing.")
+        self.face_retry.hide()
+        self._face_clock.start()
+        self._update_face_elapsed()
+        self.face_elapsed.show()
+        self.face_progress.show()
+        self._face_feedback_timer.start()
+        self.worker.queue_face(self._face_generation, face_id, options)
+
+    def _update_face_elapsed(self):
+        if self._face_clock.isValid():
+            self.face_elapsed.setText(f"{self._face_clock.elapsed() // 1000}s elapsed")
+
+    def _finish_face_feedback(self):
+        self._face_feedback_timer.stop()
+        self.face_progress.hide()
+        self.face_elapsed.hide()
+
+    def _retry_face(self):
+        if not self._face_waiting and getattr(self, "_face_desired", None):
+            face_id, options = self._face_desired
+            self._queue_face(face_id, deepcopy(options))
 
     def _choose_face_font(self):
         if not self._face_selected:
@@ -873,6 +936,7 @@ class MainWindow(QMainWindow):
         if token != self._face_generation:
             return
         self._face_waiting = False
+        self._finish_face_feedback()
         name = self._face_catalog.get(face_id, {}).get("name", face_id)
         self.face_status.setText(f"{name} sent to panel." if status.get("state") == "ready" else
                                  "Face saved. The service will restore it when a panel connects.")
@@ -881,6 +945,8 @@ class MainWindow(QMainWindow):
     def _on_face_failed(self, token, face_id, error):
         if token == self._face_generation:
             self._face_waiting = False
+            self._finish_face_feedback()
+            self.face_retry.show()
             self.face_status.setText(f"Face could not be applied: {error}")
 
     def _import_face(self):
@@ -1425,6 +1491,7 @@ class MainWindow(QMainWindow):
             event.accept()
             return
         self._closing = True
+        self._face_feedback_timer.stop()
         self.setup_page.shutdown()
         self.worker.cancel_pending_faces()
         self._ov_preview_timer.stop()

@@ -11,7 +11,9 @@ class FaceEditorModel:
     HISTORY_ENTRIES = 50
     HISTORY_BYTES = 8 * 1024 * 1024
 
-    def __init__(self, definition, options=None):
+    def __init__(self, definition, options=None, face_id=None):
+        self.source_id = face_id
+        self._source_document = faces.validate(definition)
         self.document = faces.with_options(definition, options)
         self.document['schema_version'] = max(3, self.document['schema_version'])
         self.past, self.future = [], []
@@ -157,10 +159,26 @@ class FaceEditorModel:
     def set_backgrounds(self, options):
         self._commit(faces.with_options(self.document, options))
 
+    @property
+    def can_overwrite(self):
+        return (isinstance(self.source_id, str) and self.source_id.startswith('user:')
+                and self.source_id[5:] == self._source_document['id'])
+
+    def save(self, name):
+        if not self.can_overwrite:
+            return self.save_copy(name)
+        candidate = deepcopy(self.document)
+        candidate['name'] = name
+        candidate = faces.validate(candidate)
+        saved = faces.replace_user(self.source_id, candidate, self._source_document)
+        self._source_document = deepcopy(candidate)
+        self.document = candidate
+        return saved
+
     def save_copy(self, name):
         candidate = deepcopy(self.document)
         candidate['name'] = name
-        # Existing files and built-ins are never overwritten by an editor save.
+        # Explicit copies never replace an existing Face.
         with faces._library_lock():
             prefix = candidate['id'][:30] + '-edit'
             number, slug = 2, prefix

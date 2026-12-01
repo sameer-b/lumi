@@ -420,12 +420,37 @@ def _import_destination(definition):
 
 
 def _save_import(definition):
-    from lumi import font_catalog
     destination = _import_destination(definition)
+    _persist_definition(definition, destination)
+    return "user:" + definition["id"]
+
+
+def _persist_definition(definition, destination):
+    from lumi import font_catalog
+    data = (json.dumps(definition, indent=2, sort_keys=True) + "\n").encode()
+    if len(data) > MAX_BYTES:
+        raise FaceError("Saved Face exceeds its manifest budget.")
     font_catalog.materialize(definition)
     face_assets.materialize_images(definition)
-    atomic_bytes(destination, (json.dumps(definition, indent=2, sort_keys=True) + "\n").encode())
-    return "user:" + definition["id"]
+    atomic_bytes(destination, data)
+
+
+def replace_user(face_id, definition, expected):
+    """Atomically replace an editor's original user Face, rejecting stale drafts."""
+    if not isinstance(face_id, str) or not face_id.startswith("user:") or not SLUG.fullmatch(face_id[5:]):
+        raise FaceError("Only user-created Faces can be overwritten; save a copy instead.")
+    candidate = validate(definition)
+    if candidate["id"] != face_id[5:]:
+        raise FaceError("Saving in place cannot change the Face ID.")
+    check_budget(candidate)
+    with _library_lock():
+        destination = USER_DIR / (candidate["id"] + ".json")
+        if destination.is_symlink() or not destination.is_file():
+            raise FaceError("The original Face is missing or moved; save a copy instead.")
+        if read_definition(destination) != expected:
+            raise FaceError("This Face changed since you opened it. Reopen it or save a copy to keep your edits.")
+        _persist_definition(candidate, destination)
+    return face_id
 
 
 def import_face(path):

@@ -190,6 +190,16 @@ def save_face_selection(selection: dict, face_id: str) -> None:
     _config_store().update(update)
 
 
+def forget_face_options(face_id: str) -> None:
+    """Use edited Face defaults next time, retaining the active panel snapshot."""
+    def update(cfg):
+        options = cfg.get("face_options", {})
+        if isinstance(options, dict):
+            cfg["face_options"] = {key: value for key, value in options.items() if key != face_id}
+        return cfg
+    _config_store().update(update)
+
+
 def set_stat_settings(stats: dict) -> None:
     """Change readouts without overwriting another client's enable/layout change."""
     def update(cfg):
