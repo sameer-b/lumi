@@ -85,3 +85,14 @@ The ROM89 reply-aware profile in rc12 retains the pre-data settle and exact
 packet stream, with guarded shorter later waits. The completed measurement is
 in [APPLY_LATENCY_2026-12-01.md](reviews/APPLY_LATENCY_2026-12-01.md). Its 18/18
 sub-five-second API run is distinct from the remaining physical visual checks.
+
+## rc18 USB trace and extended soak
+
+The [drop-free native USB trace](reviews/USB_TRACE_RC18_2026-12-01.md) corroborates
+one missing host-controller ACK after all color bulk-OUT data completed, and
+separately records errors on the notification endpoint. Read-only capture tools
+and a measured phase figure are provided. No shorter USB guards were enabled.
+The new eight-hour rc18 application observation runs independently of this chat;
+its automatic local report distinguishes incomplete/restarted/failed runs from
+completed runs without recorded application failures. Physical visual/lifecycle
+and kernel-fault qualification remain separate.

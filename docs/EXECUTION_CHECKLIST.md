@@ -71,3 +71,14 @@ completion claims.
 
 See [organization evidence](reviews/ORGANIZATION_2026-12-01.md). Hosted CI,
 physical qualification and firmware-versus-USB ACK attribution remain open.
+
+## rc18 release-readiness evidence
+
+- [x] Capture only the identified LCD with a verified matching usbmon module; restore module state afterward.
+- [x] Analyze a complete loss-free HCD trace, all outgoing byte counts and observed ACK/endpoint errors.
+- [x] Add reproducible filtered-capture, analysis and restart-safe report tooling with tests.
+- [x] Start an independent eight-hour rc18 read-only soak and schedule its automatic local report.
+- [ ] Verify the completed rc18 eight-hour report after its scheduled finish.
+- [ ] Complete physical boot/suspend/unplug/visual qualification and restore hosted execution.
+
+The running soak is not marked complete. See [trace and job details](reviews/USB_TRACE_RC18_2026-12-01.md).
