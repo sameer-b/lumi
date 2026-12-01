@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0rc9 — AM/PM time format picker
+
+- Choose 12-hour time with AM/PM or 24-hour time in Faces and the editor.
+  Longer clock text fits within the original clock width. Existing clocks retain
+  24-hour time until changed. Per-Face choices persist and travel in exports.
+- Schema 6 protects saved time preferences from older releases; CLI supports
+  `--time-format 12h` and editor changes support undo/redo.
+
 ## 0.2.0rc8 — RGB Face collection
 
 - Add Spectrum, Pulse and Arcade to the offline gallery, with original rainbow

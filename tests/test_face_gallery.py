@@ -205,3 +205,16 @@ def test_font_picker_apply_queues_once_and_cancel_keeps_selection(gallery,qt_app
         gallery._choose_face_font()
     qt_app.processEvents()
     assert gallery._face_options==before;gallery.worker.client.request.assert_not_called()
+
+
+def test_time_format_picker_previews_and_queues_one_change(gallery, qt_app):
+    _select(gallery, 'builtin:rgb-spectrum')
+    before=gallery.face_preview.pixmap().cacheKey()
+    assert gallery.face_time.isEnabled()
+    gallery.face_time.setCurrentIndex(gallery.face_time.findData('12h'))
+    assert gallery.face_preview.pixmap().cacheKey()!=before
+    qt_app.processEvents()
+    assert gallery.worker.client.request.call_count==1
+    assert gallery.worker.client.request.call_args.kwargs['options']['time_format']=='12h'
+    _select(gallery,'builtin:telemetry')
+    assert not gallery.face_time.isEnabled()

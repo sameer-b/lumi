@@ -151,6 +151,9 @@ class FaceEditorModel:
     def set_font(self, options):
         self._commit(faces.with_options(self.document, options))
 
+    def set_time_format(self, value):
+        self._commit(faces.with_options(self.document, {"time_format": value}))
+
     def set_backgrounds(self, options):
         self._commit(faces.with_options(self.document, options))
 

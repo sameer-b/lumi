@@ -223,6 +223,8 @@ def cmd_face(args):
         options["accent"] = args.accent
     if getattr(args, "unit", None):
         options["frequency_unit"] = args.unit
+    if getattr(args, "time_format", None):
+        options["time_format"] = args.time_format
     if getattr(args, "font", None):
         options["font_family"] = args.font
         options.pop("font_style", None)
@@ -332,6 +334,7 @@ def build_parser() -> argparse.ArgumentParser:
             command.add_argument("path")
         command.add_argument("--accent")
         command.add_argument("--unit", choices=("MHz", "GHz"))
+        command.add_argument("--time-format", choices=("12h", "24h"), help="Clock format; 12h includes AM/PM")
         command.add_argument("--font", help="Text font: face, builtin:ID, or asset:ID")
         command.add_argument("--backing-color", help="Custom readout backing #RRGGBB color")
         command.add_argument("--backing-opacity", type=int, help="Readout backing opacity, 0–100 percent")

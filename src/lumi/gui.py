@@ -653,6 +653,10 @@ class MainWindow(QMainWindow):
         self.face_unit = QComboBox(); self.face_unit.addItems(["MHz", "GHz"])
         form.addRow("Accent", self.face_accent)
         form.addRow("CPU frequency", self.face_unit)
+        self.face_time = QComboBox()
+        self.face_time.addItem("24-hour · 14:35", "24h")
+        self.face_time.addItem("12-hour · 2:35 PM", "12h")
+        form.addRow("Time format", self.face_time)
         self.face_font = QPushButton("Face default")
         self.face_font.clicked.connect(self._choose_face_font)
         form.addRow("Default font", self.face_font)
@@ -700,6 +704,7 @@ class MainWindow(QMainWindow):
         self.face_list.itemActivated.connect(lambda item: self._submit_face())
         self.face_accent.clicked.connect(self._choose_face_accent)
         self.face_unit.currentIndexChanged.connect(self._face_options_changed)
+        self.face_time.currentIndexChanged.connect(self._face_time_changed)
         self._reload_faces()
         return page
 
@@ -779,6 +784,11 @@ class MainWindow(QMainWindow):
         self.face_unit.setCurrentText(self._face_options["frequency_unit"])
         self.face_unit.setEnabled(any(widget.get("data") == "cpu.freq" for widget in definition["layout"]["widgets"]))
         self.face_unit.blockSignals(False)
+        from lumi.face_design import expand
+        self.face_time.blockSignals(True)
+        self.face_time.setCurrentIndex(self.face_time.findData(self._face_options.get("time_format", "24h")))
+        self.face_time.setEnabled(any(widget.get("data") == "clock.time" for widget in expand(definition)))
+        self.face_time.blockSignals(False)
         self._refresh_face_preview()
 
     def _refresh_face_preview(self):
@@ -839,6 +849,12 @@ class MainWindow(QMainWindow):
         color = QColorDialog.getColor(QColor(self._face_options["accent"]), self, "Face accent")
         if color.isValid():
             self._face_options["accent"] = color.name().upper()
+            self._refresh_face_preview()
+            self._submit_face()
+
+    def _face_time_changed(self, *_):
+        if self._face_selected:
+            self._face_options["time_format"] = self.face_time.currentData()
             self._refresh_face_preview()
             self._submit_face()
 

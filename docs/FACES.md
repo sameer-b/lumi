@@ -298,3 +298,19 @@ lumi fonts
 lumi face apply builtin:telemetry --font builtin:jetbrainsmono
 lumi face export builtin:telemetry readable.lumiface --font builtin:inter
 ```
+
+### Time format
+
+The **Time format** picker offers **12-hour · 2:35 PM** and **24-hour · 14:35**.
+AM/PM follows the system clock automatically, including midnight (12:00 AM) and
+noon (12:00 PM). Clock text scales down to fit its original 24-hour width when
+needed, preserving existing card layouts. Faces without clocks disable this
+picker in the gallery. Existing Faces keep 24-hour time until changed.
+
+The editor offers the same picker with undo/redo. Shared copies and active
+snapshots retain the preference. Schema 6 adds optional `time_format` defaults
+(`12h` or `24h`); schemas 1–5 remain supported. Older Lumi releases reject a newer
+snapshot without replacing it as corrupt; reset to a default Face before
+downgrading. CLI example: `lumi face apply builtin:rgb-spectrum --time-format 12h`.
+This setting changes Face clocks; the legacy standalone clock layout and date
+format are unchanged.
