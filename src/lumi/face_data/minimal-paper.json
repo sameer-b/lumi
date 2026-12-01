@@ -1,0 +1,69 @@
+{
+  "schema_version": 7,
+  "id": "minimal-paper",
+  "name": "Minimal \u00b7 Paper",
+  "description": "Quiet ivory typography on a warm paper card. Just the clock and date; no native sensor polling.",
+  "author": "Lumi contributors",
+  "license": "GPL-3.0-or-later",
+  "version": "1.0",
+  "panel": {
+    "width": 480,
+    "height": 480,
+    "shape": "round"
+  },
+  "defaults": {
+    "accent": "#37332F",
+    "frequency_unit": "GHz",
+    "font_family": "builtin:inter",
+    "font_style": "Regular"
+  },
+  "assets": {
+    "collection-46a4d67eb44b": {
+      "path": "assets/collection-46a4d67eb44b.png",
+      "kind": "image",
+      "sha256": "46a4d67eb44bc6f0e1d731d48e11d2e1e9a60bb7dbb8eb25650672688afb0832",
+      "bytes": 1673,
+      "author": "Lumi contributors",
+      "license": "GPL-3.0-or-later",
+      "notice": "Original procedural collection artwork by Lumi contributors. Generated with tools/build_collection_themes.py. GPL-3.0-or-later; see LICENSE."
+    }
+  },
+  "layout": {
+    "interval": 2,
+    "widgets": [
+      {
+        "type": "image",
+        "asset": "collection-46a4d67eb44b",
+        "pos": [
+          97,
+          164
+        ],
+        "size": [
+          286,
+          148
+        ],
+        "anchor": "nw"
+      },
+      {
+        "type": "text",
+        "data": "clock.time",
+        "pos": [
+          240,
+          222
+        ],
+        "size": 65,
+        "color": "$accent"
+      },
+      {
+        "type": "text",
+        "data": "clock.date",
+        "pos": [
+          240,
+          278
+        ],
+        "size": 18,
+        "color": "#776B5F"
+      }
+    ]
+  }
+}

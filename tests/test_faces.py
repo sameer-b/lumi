@@ -44,7 +44,10 @@ def test_builtin_faces_are_packaged_renderable_and_within_mask_budget():
     builtins = {key: value for key, value in catalog.items() if key.startswith("builtin:")}
     assert set(builtins) == {"builtin:minimal-clock", "builtin:telemetry", "builtin:compact-stats",
                              "builtin:glass-glacier", "builtin:glass-midnight", "builtin:glass-orchid",
-                             "builtin:rgb-spectrum", "builtin:rgb-pulse", "builtin:rgb-arcade"}
+                             "builtin:rgb-spectrum", "builtin:rgb-pulse", "builtin:rgb-arcade",
+                             "builtin:color-sunrise", "builtin:color-lagoon", "builtin:color-confetti",
+                             "builtin:maximal-command", "builtin:maximal-festival",
+                             "builtin:minimal-paper", "builtin:minimal-focus"}
     assert not [error for error in errors if "builtin" in error]
     for document in builtins.values():
         for unit in ("MHz", "GHz"):

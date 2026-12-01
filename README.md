@@ -6,8 +6,10 @@ This community fork builds on [Waldo Kilian's Lumi](https://github.com/waldokili
 Work here prioritizes dependable installation, connection recovery, and shared,
 customizable display faces. See the [roadmap](docs/ROADMAP.md),
 [contribution guide](CONTRIBUTING.md), and [compatibility evidence](docs/COMPATIBILITY.md).
-The local Faces gallery includes a clock, telemetry, and compact stats, with
-one-click application and portable JSON import/export. See the [Faces guide](docs/FACES.md).
+The offline gallery includes sixteen Faces: clocks, telemetry, Glass/RGB, colorful,
+maximalist and minimalist collections. Search, customize and apply them over your
+media, or share complete `.lumiface` bundles. See the [Faces guide](docs/FACES.md)
+and [collection previews](docs/FACE_COLLECTIONS.md).
 
 ID-COOLING's official customization software is **Windows-only** — Lumi brings
 full control of the round display to Linux. Show images, GIFs, and videos on
@@ -22,13 +24,16 @@ rotate), then push them to the panel. Open-source and built natively for Linux.
 
 ## Features
 
-- **Faces gallery** — choose a built-in or imported face over your current media;
-  preview accent and MHz/GHz changes immediately, then send them through the service.
+- **Faces gallery** — search/filter built-in or imported Faces over your media;
+  preview changes immediately, with queued/applying/retry feedback and last-applied
+  timestamps. Configure refresh delay from 2–60 seconds or keep the Face default.
 - **Offline font picker** — search twelve bundled open-source font families,
   preview them on your Face, and choose defaults or per-layer fonts. Shared Faces
   include their selected font files and licenses.
 - **Visual Face editor and sharing** — snapped layers, reusable groups, palettes,
-  literal variables and attributed image/font bundles. Browse verified community
+  literal variables and attributed image/font bundles. Save and apply user Faces
+  in place, with conflict protection. Give each text layer its own background,
+  opacity, pixel padding/radius, border color and thickness. Browse verified community
   Faces on demand, import a local copy and apply it through the same owner.
 - **Live round preview** — load an image, GIF, or video, then **drag to pan,
   scroll to zoom**, and rotate (0 / 90 / 180 / 270°). What you see is exactly

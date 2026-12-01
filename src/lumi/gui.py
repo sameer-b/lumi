@@ -9,7 +9,7 @@ Run with:  lumi gui
 from __future__ import annotations
 
 from PySide6.QtCore import QObject, QThread, Signal, Slot, Qt, QTimer, QSize, QElapsedTimer, QEvent
-from PySide6.QtGui import QPixmap, QIcon, QMovie, QColor
+from PySide6.QtGui import QPixmap, QIcon, QMovie, QColor, QShortcut, QKeySequence
 from pathlib import Path
 from datetime import datetime
 from typing import NamedTuple
@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QFrame, QVBoxLayout, QHBoxLayout, QPushButton,
     QSlider, QLabel, QListWidget, QListWidgetItem, QListView, QFileDialog, QStatusBar, QGroupBox, QMessageBox,
     QComboBox, QAbstractItemView, QProgressDialog, QProgressBar, QGridLayout, QCheckBox,
-    QTabWidget, QFormLayout, QSpinBox, QColorDialog, QInputDialog,
+    QTabWidget, QFormLayout, QSpinBox, QColorDialog, QInputDialog, QLineEdit,
 )
 
 from lumi import media as M
@@ -663,6 +663,25 @@ class MainWindow(QMainWindow):
         self._face_feedback_timer.setInterval(1000)
         self._face_feedback_timer.timeout.connect(self._update_face_elapsed)
         layout.addWidget(feedback)
+        filters = QHBoxLayout()
+        self.face_search = QLineEdit()
+        self.face_search.setPlaceholderText('Search faces by name or description…')
+        self.face_search.setAccessibleName('Search faces')
+        self.face_search.setClearButtonEnabled(True)
+        self.face_filter = QComboBox()
+        self.face_filter.setAccessibleName('Filter faces')
+        for label, value in [('All faces', 'all'), ('Built-in', 'builtin'), ('My faces', 'user'),
+                             ('Clocks only', 'clock'), ('Performance', 'performance')]:
+            self.face_filter.addItem(label, value)
+        filters.addWidget(self.face_search, 1); filters.addWidget(self.face_filter)
+        layout.addLayout(filters)
+        self.face_matches = QLabel()
+        self.face_matches.setObjectName('dim')
+        self.face_matches.setTextFormat(Qt.TextFormat.PlainText)
+        layout.addWidget(self.face_matches)
+        shortcut = QShortcut(QKeySequence('Ctrl+F'), page)
+        shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        shortcut.activated.connect(self.face_search.setFocus)
         row = QHBoxLayout()
         self.face_list = QListWidget()
         self.face_list.setViewMode(QListView.ViewMode.IconMode)
@@ -747,6 +766,10 @@ class MainWindow(QMainWindow):
         self.face_unit.currentIndexChanged.connect(self._face_options_changed)
         self.face_time.currentIndexChanged.connect(self._face_time_changed)
         self.face_interval.valueChanged.connect(self._face_interval_changed)
+        self.face_search.textChanged.connect(self._filter_faces)
+        self.face_filter.currentIndexChanged.connect(self._filter_faces)
+        self.face_search.returnPressed.connect(self._focus_face_results)
+        self.face_list.setToolTip('Click a Face or press Enter to apply. Arrow keys browse previews.')
         self._reload_faces()
         return page
 
@@ -758,11 +781,15 @@ class MainWindow(QMainWindow):
 
     def _reload_faces(self, select=None):
         from lumi import faces, overlay
+        from lumi.face_design import expand
         self._face_catalog, errors = faces.catalog()
         cfg = overlay.load_config()
         self._saved_face_options = cfg.get("face_options", {})
         if not isinstance(self._saved_face_options, dict):
             self._saved_face_options = {}
+        if select is not None:
+            self.face_search.blockSignals(True); self.face_search.clear(); self.face_search.blockSignals(False)
+            self.face_filter.blockSignals(True); self.face_filter.setCurrentIndex(0); self.face_filter.blockSignals(False)
         select = select or self._face_selected or cfg.get("face", {}).get("id")
         self.face_list.blockSignals(True)
         self.face_list.clear()
@@ -779,14 +806,49 @@ class MainWindow(QMainWindow):
                 continue
             item = QListWidgetItem(QIcon(pixmap), definition["name"])
             item.setData(Qt.ItemDataRole.UserRole, face_id)
+            roles = {widget.get('data', '') for widget in expand(definition)}
+            performance = any(role.startswith(('cpu.', 'gpu.', 'mem.')) for role in roles)
+            categories = {face_id.split(':', 1)[0]}
+            if performance:categories.add('performance')
+            elif any(role.startswith('clock.') for role in roles):categories.add('clock')
+            item.setData(Qt.ItemDataRole.UserRole + 1,
+                         ' '.join((definition['name'], definition.get('description', ''), definition.get('author', ''))).casefold())
+            item.setData(Qt.ItemDataRole.UserRole + 2, sorted(categories))
+            item.setToolTip(definition.get('description', ''))
             self.face_list.addItem(item)
             if face_id == select:
                 selected_row = self.face_list.count() - 1
         self.face_list.setCurrentRow(selected_row)
         self.face_list.blockSignals(False)
-        self._show_face(self.face_list.currentItem())
+        self._filter_faces(refresh=True)
         if errors:
             self.face_status.setText("Some faces could not be loaded: " + "; ".join(errors))
+
+    def _filter_faces(self, *_, refresh=False):
+        terms = self.face_search.text().casefold().split()
+        category = self.face_filter.currentData()
+        self.face_list.blockSignals(True)
+        visible = []
+        for row in range(self.face_list.count()):
+            item = self.face_list.item(row)
+            matches = (category == 'all' or category in item.data(Qt.ItemDataRole.UserRole + 2)) and all(
+                term in item.data(Qt.ItemDataRole.UserRole + 1) for term in terms)
+            item.setHidden(not matches)
+            if matches:visible.append(item)
+        current = self.face_list.currentItem()
+        if current is None or current.isHidden():
+            self.face_list.setCurrentItem(visible[0] if visible else None)
+        self.face_list.blockSignals(False)
+        chosen = self.face_list.currentItem()
+        if refresh or (chosen.data(Qt.ItemDataRole.UserRole) if chosen else None) != self._face_selected:
+            self._show_face(chosen)
+        self.face_matches.setText(f'{len(visible)} of {self.face_list.count()} faces' if visible else
+                                 'No matching faces. Clear search or choose another filter.')
+
+    def _focus_face_results(self):
+        if self.face_list.currentItem() is not None:
+            self.face_list.setFocus()
+            self.face_list.scrollToItem(self.face_list.currentItem())
 
     def _community_faces(self):
         from lumi.community_ui import CommunityBrowser
@@ -827,6 +889,8 @@ class MainWindow(QMainWindow):
         from lumi import faces
         if item is None:
             self._face_selected = None
+            self.face_preview.clear(); self.face_name.setText('No matching face')
+            self.face_description.clear(); self.face_credit.clear()
             return
         face_id = item.data(Qt.ItemDataRole.UserRole)
         definition = self._face_catalog[face_id]
