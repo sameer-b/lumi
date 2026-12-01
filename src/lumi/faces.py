@@ -31,8 +31,9 @@ BUILTIN_DIR = Path(__file__).with_name("face_data")
 USER_DIR = Path.home() / ".config/lumi/faces"
 DEFAULT_FACE_ID = "builtin:minimal-clock"
 SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,47}\Z")
-BACKGROUND_DEFAULTS = {"backing_enabled": False, "backing_color": "#0C0E16", "backing_opacity": 100,
-                       "background_color": "#000000", "background_opacity": 0}
+BACKGROUND_DEFAULTS = {"backing_enabled": False, "backing_color": "#0C0E16", "backing_opacity": 100}
+# Accepted only to migrate rc3 settings/bundles; never exported or rendered full-panel.
+_RETIRED_BACKGROUNDS = {"background_color", "background_opacity"}
 COLOR = re.compile(r"#[0-9a-fA-F]{6}\Z")
 ROLES = {"clock.time", "clock.date", "cpu.freq", "cpu.temp", "gpu.temp", "cpu.load", "mem.load", "mem.used"}
 _FONTS = FontResolver()
@@ -74,19 +75,28 @@ def normalize_options(definition, supplied=None):
     defaults = definition.get("defaults", {})
     basic = {"accent", "frequency_unit", "sources"}
     advanced = set(BACKGROUND_DEFAULTS)
-    _fields(defaults, basic | (advanced if definition.get("schema_version", 1) >= 4 else set()), "face defaults")
+    _fields(defaults, basic | (advanced | _RETIRED_BACKGROUNDS if definition.get("schema_version", 1) >= 4 else set()), "face defaults")
     supplied = {} if supplied is None else supplied
-    _fields(supplied, basic | advanced, "face options")
+    _fields(supplied, basic | advanced | _RETIRED_BACKGROUNDS, "face options")
     result = {"accent": "#6FD8FF", "frequency_unit": "MHz", "sources": {}, **deepcopy(defaults), **deepcopy(supplied)}
     if advanced.intersection(result):
         result = {**BACKGROUND_DEFAULTS, **result}
         if type(result["backing_enabled"]) is not bool:
             raise FaceError("Custom readout backing must be a boolean.")
-        for field in ("backing_color", "background_color"):
+        for field in ("backing_color",):
             if not isinstance(result[field], str) or not COLOR.fullmatch(result[field]):
                 raise FaceError("Background colors must be #RRGGBB colors.")
-        for field in ("backing_opacity", "background_opacity"):
+        for field in ("backing_opacity",):
             _number(result[field], "Background opacity", 0, 100)
+    if _RETIRED_BACKGROUNDS.intersection(result):
+        color = result.pop("background_color", "#000000")
+        opacity = result.pop("background_opacity", 0)
+        if not isinstance(color, str) or not COLOR.fullmatch(color):
+            raise FaceError("Background colors must be #RRGGBB colors.")
+        _number(opacity, "Background opacity", 0, 100)
+        if opacity and not result.get("backing_enabled", False):
+            # Preserve a previously visible color, now behind text only.
+            result.update(backing_enabled=True, backing_color=color, backing_opacity=opacity)
     if not isinstance(result["accent"], str) or not COLOR.fullmatch(result["accent"]):
         raise FaceError("Accent must be a #RRGGBB color.")
     if result["frequency_unit"] not in ("MHz", "GHz"):
@@ -262,9 +272,6 @@ def compile_layout(definition, options=None, asset_root=None):
                 elif field is not None:
                     parts.append("{" + field + (":" + spec if spec else "") + "}")
             widget["format"] = "".join(parts)
-    if options.get("background_opacity", 0):
-        widgets.insert(0, {"type": "plate", "rect": [0, 0, 480, 480], "color": options["background_color"],
-                           "alpha": round(options["background_opacity"] * 255 / 100), "radius": 0})
     return Layout.from_spec({"id": definition["id"], "label": definition["name"], "strict": definition["schema_version"] >= 2,
                              "interval": definition["layout"].get("interval", 2), "widgets": widgets})
 

@@ -216,7 +216,7 @@ def cmd_face(args):
         options["accent"] = args.accent
     if getattr(args, "unit", None):
         options["frequency_unit"] = args.unit
-    for argument in ("backing_color", "backing_opacity", "background_color", "background_opacity"):
+    for argument in ("backing_color", "backing_opacity"):
         value = getattr(args, argument, None)
         if value is not None:
             options[argument] = value
@@ -324,8 +324,6 @@ def build_parser() -> argparse.ArgumentParser:
         command.add_argument("--backing-color", help="Custom readout backing #RRGGBB color")
         command.add_argument("--backing-opacity", type=int, help="Readout backing opacity, 0–100 percent")
         command.add_argument("--face-backings", action="store_true", help="Use the Face's original readout styling")
-        command.add_argument("--background-color", help="Full overlay #RRGGBB color")
-        command.add_argument("--background-opacity", type=int, help="Full overlay opacity, 0–100 percent; panel mask limits apply")
         command.set_defaults(func=cmd_face)
 
     control = sub.add_parser("service", help="Inspect or stop the owner service without starting it")
