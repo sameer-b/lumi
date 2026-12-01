@@ -20,13 +20,16 @@ audit PRs, automatic merges and staged native installs with rollback.
 | #39 | Seven colorful/maximalist/minimalist Faces, gallery search/filters and keyboard discovery |
 | #41 | Negotiated display-preserving installer handoff and separate Face queue/execution timing |
 | #42 | Opt-in live sensor ages, delayed/missing indicators and bounded diagnostic polling |
+| #44 | Protected installation cleanup and bounded ACK/fallback diagnostics |
+| #45 | Local favorites/tags and editor keyboard nudging/reordering/undo |
 
-The installed local preview is **0.2.0rc16**. Its final wheel/source archive passed
-**536 desktop tests**; a core-only environment passed **482 tests with 54 optional
-skips**. All **110 runtime resources** match the native-tested build, and all
-**7,680 prior render/wire hashes** remain unchanged. Native handoffs, sensor
-metadata, panel power cycles and the controlled interval comparison are recorded
-in [reliability evidence](reviews/RELIABILITY_2026-12-01.md). Tests execute against installed wheels
+The installed local preview is **0.2.0rc18**. Its final artifacts passed **555
+desktop tests**; core-only **498 passed with 57 optional skips**. All **112 runtime
+resources** match the audited wheel. Cleanup removed seventeen inactive builds,
+reducing the versions directory from about 14G to 2.3G; current/rollback and one
+extra remain. See [organization evidence](reviews/ORGANIZATION_2026-12-01.md).
+The preceding [reliability evidence](reviews/RELIABILITY_2026-12-01.md) records
+native handoffs, panel cycles and controlled interval measurements. Tests execute against installed wheels
 outside the checkout, including real isolated staged upgrade/rollback checks.
 Python 3.9 AST, pinned Ruff correctness and Bandit medium/high checks are repeatable
 through `tools/static_audit.py`. Offscreen captures are distinct from physical

@@ -58,3 +58,16 @@ and external issues are summarized in [MAINTAINER_ISSUES.md](MAINTAINER_ISSUES.m
 See [reliability evidence](reviews/RELIABILITY_2026-12-01.md) for exact methods,
 counts, timing scope and limitations. The remaining two items are not software
 completion claims.
+
+## Cleanup and organization pass
+
+- [x] Ship explicit protected cleanup; retain current/rollback/live processes and an extra inactive build (#44).
+- [x] Reclaim obsolete native environments and verify a live older interpreter is preserved.
+- [x] Add bounded ACK arrival/byte/fallback diagnostics without changing USB timing (#44).
+- [x] Capture real missing-reply cases; retain conservative behavior while bus attribution remains open.
+- [x] Ship local favorites/tags with combined filters and isolated errors (#45).
+- [x] Ship scoped editor nudging/reordering and atomic multi-layer undo (#45).
+- [x] Test final artifacts/core profile, install rc18 and auto-merge audit PRs.
+
+See [organization evidence](reviews/ORGANIZATION_2026-12-01.md). Hosted CI,
+physical qualification and firmware-versus-USB ACK attribution remain open.
