@@ -49,3 +49,18 @@ polling period to at least that delay. Defaults retain the existing 10-second
 native / 15-second external periods. Preview leases temporarily use their
 normal 2-/5-second periods, and expire normally. A clock-only Face activates no
 native providers. This reduces scheduled polling, not a measured power claim.
+
+## Reading freshness
+
+Open Faces → Live sensor status to inspect the selected Face's expanded source
+bindings, including fallback channels for mapped sources. Each row shows its reading and age, “Delayed” after its provider's
+expected interval, or “Waiting or unavailable” for absent/expired sources. Slow
+explicit refresh delays set the expected interval too; valid 40-second-old data
+from a 60-second provider is not mislabeled as delayed. Later providers retain
+their existing precedence when keys overlap. Failed/expired data still disappears.
+
+This opt-in view never starts an owner or issues USB operations. One asynchronous
+request is in flight at a time. Polling pauses while hidden/minimized, drops
+hidden responses, and stops on close. Viewing it temporarily requests faster
+preview sampling; close it for steady-state resource measurements. Legacy owners
+without age metadata remain supported and show “Freshness unavailable”.

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0rc16 — sensor freshness diagnostics
+
+- Add an opt-in live sensor status window with reading age, delayed samples and
+  explicit missing/warming sources for the selected Face’s actual bindings.
+- Poll owner snapshots asynchronously, with one bounded request in flight; pause
+  when hidden/minimized, discard hidden replies and release workers when closed.
+- Share additive age/stale metadata without extending sample lifetimes or changing
+  overlay output, transport waits or default sensor scheduling.
+
 ## 0.2.0rc15 — display-preserving upgrades and honest timing
 
 - Negotiate display-preserving shutdown with the identified systemd owner during

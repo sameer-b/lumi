@@ -114,3 +114,10 @@ Successful `apply_face` replies add `apply_timing` with nonnegative `queue_ms`,
 `operation_ms` and optional `transfer_profile` (`responsive` or `conservative`).
 These are measured on the owner, excluding reply delivery. Offline saves have
 no transfer profile. Compatibility timing and queueing can exceed five seconds.
+
+Metrics samples add optional `age_s` (nonnegative monotonic age in seconds, or
+null when unknown) and `stale` (true after the effective provider period).
+Metadata uses the same provider precedence and expiration as values; clocks are
+sampled synchronously for snapshots. No new lease or lifetime is introduced.
+Older clients ignore the fields, and new clients accept older responses without
+these fields. Absent/expired samples remain absent.
