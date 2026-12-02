@@ -1,7 +1,7 @@
 # Arch package candidate
 
 This is an independently built qualification candidate, not an Arch official
-repository package. The recipe pins the existing rc18 application commit and
+repository package. The recipe pins the existing rc19 application commit and
 checksums every input. Arch acceptance and physical lifecycle validation remain
 pending. No AUR helper is required.
 
@@ -9,7 +9,7 @@ Build in a clean official Arch environment with the declared dependencies:
 
 ```sh
 extra-x86_64-build
-namcap PKGBUILD lumi-0.2.0rc18-1-any.pkg.tar.zst
+namcap PKGBUILD lumi-0.2.0rc19-1-any.pkg.tar.zst
 ```
 
 The normal alternative inside an already clean, provisioned build environment is
@@ -32,6 +32,8 @@ Starting the service accesses the panel. Enable it only when ready. Package
 upgrades replace files without automatically restarting a running owner. Close
 the GUI and restart the service at a convenient time after upgrading. Never run
 the per-user `install.sh` or `uninstall.sh` to manage a pacman installation.
+The package refuses private-environment `lumi rollback` before changing files
+or services. Use pacman to install a previously verified package instead.
 
 ## Migrating an existing per-user install
 
@@ -53,14 +55,16 @@ installation during a soak or another validation run.
 4. Inspect any existing `/etc/udev/rules.d/99-lumi.rules`. A later legacy rule
    can still grant broad access despite the new package's earlier rule. Back it
    up and reconcile it as an administrator; do not remove unrelated local
-   policy. Reload rules after reconciliation and reconnect the panel during
-   the attended test. No package hook triggers or disconnects hardware.
+   policy. Reload rules after reconciliation, refresh the identified panel's
+   permissions during attended maintenance, and verify access. No package hook
+   triggers or disconnects hardware.
 5. Install the package, run `systemctl --user daemon-reload`, and confirm the
    service now resolves to `/usr/lib/systemd/user/lumi.service` with
    `ExecStart=/usr/bin/lumi daemon`. Use `/usr/bin/lumi` explicitly for initial
    diagnostics. Preserve existing enablement/linger preferences deliberately.
 6. Start one owner, verify settings/media/Faces, and perform the physical
-   reconnect/suspend tests. Do not remove the retained per-user environment
+   suspend/resume tests. Deliberate hotplug recovery testing is deferred under
+   the current project scope. Do not remove the retained per-user environment
    until this migration is qualified. A legacy enabled unit's symlink may
    point to the moved user unit: inspect/recreate enablement for the system
    unit after confirming the intended service.
@@ -77,7 +81,8 @@ The candidate rules match known VID/PID **and serial** pairs, use `0660`, and
 grant active-seat access through `uaccess`. They precede `73-seat-late.rules`.
 Unknown serials receive no new access; report actual identifiers for review
 instead of widening rules to all generic USB gadgets. This rule set still needs
-attended asleep/awake/reset and physical reconnect validation.
+remaining asleep/reset and fresh-credential headless qualification. Deliberate
+hotplug recovery testing is deferred.
 
 Headless or linger operation may lose active-seat access. The rules name the
 existing `uucp` group as an explicit administrative option. Membership grants

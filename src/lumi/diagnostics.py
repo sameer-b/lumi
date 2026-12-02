@@ -15,6 +15,11 @@ import subprocess
 import sys
 from dataclasses import asdict, dataclass
 
+if __package__:
+    from .package_install import installation_context
+else:
+    from package_install import installation_context
+
 
 @dataclass
 class Check:
@@ -35,7 +40,7 @@ def _module(name, label, required):
     except Exception as exc:
         return Check(label, "error" if required else "warning",
                      f"Unavailable ({type(exc).__name__})",
-                     "Reinstall Lumi with .[gui,sensors] or rerun ./install.sh.")
+                     installation_context().dependency_remedy())
 
 
 def system_checks():
@@ -88,7 +93,7 @@ def device_checks():
             checks.append(Check("panel", "ok" if accessible else "error",
                                 f"{port.device}: " + ("serial access available" if accessible
                                                        else "serial access denied"),
-                                "Install 99-lumi.rules and reconnect the panel." if not accessible else ""))
+                                installation_context().device_remedy() if not accessible else ""))
         return checks
     except Exception as exc:
         return [Check("panel", "warning", f"Could not enumerate ports ({type(exc).__name__})",

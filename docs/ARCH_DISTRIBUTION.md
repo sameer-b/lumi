@@ -4,7 +4,7 @@ Research date: December 1, 2026. Target: an Arch-maintained package in `extra`,
 installed through pacman. No AUR publication is planned. This document is a
 preparation plan; Lumi has not been accepted or submitted to Arch.
 
-A [working candidate](../packaging/arch/PKGBUILD) now builds from the pinned rc18
+A [working candidate](../packaging/arch/PKGBUILD) now builds from the pinned rc19
 commit. Its [qualification record](reviews/ARCH_PACKAGE_2026-12-01.md) covers a
 clean official-Arch bootstrap, package lifecycle tests and matching rebuilds.
 Remaining device identities, fresh-credential early boot, final release
@@ -14,8 +14,8 @@ older candidate instructions do not make it an acceptance gate.
 
 The [native migration](reviews/ARCH_NATIVE_2026-12-02.md) is now validated on
 the maintainer's CachyOS host with unchanged settings, user-confirmed output
-and a fresh serial open under the package rules. Fresh-credential early boot,
-remaining identities and the package-aware rollback guard remain open.
+and a fresh serial open under the package rules. Fresh-credential early boot
+and remaining identities remain open. The [rc19 package-aware guard](reviews/PACKAGE_GUARD_2026-12-02.md) now protects the retained private installation.
 
 ## Admission route
 
@@ -145,7 +145,7 @@ ownership. The current installer remains a separate installation method.
   a new native-owner connection, with user-confirmed panel output.
 - [ ] Qualify fresh-credential early boot and remaining identities. Keep these
   checks separate from package lifecycle qualification.
-- [ ] Guard package-managed CLI rollback against invoking the private installer.
+- [x] Guard package-managed CLI rollback against invoking the private installer, including inherited and unconfirmed system copies.
 - [ ] Finish our existing soak, hardware evidence and hosted CI gates before
   calling a release broadly qualified. These are Lumi's project gates, not a
   claim that Arch mandates this specific soak or CI provider.

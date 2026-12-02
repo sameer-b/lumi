@@ -23,14 +23,15 @@ audit PRs, automatic merges and staged native installs with rollback.
 | #44 | Protected installation cleanup and bounded ACK/fallback diagnostics |
 | #45 | Local favorites/tags and editor keyboard nudging/reordering/undo |
 
-The active installation is now the local native **0.2.0rc18-1** pacman candidate;
-see [migration evidence](reviews/ARCH_NATIVE_2026-12-02.md). Its 112 application
-resources match the prior private rc18 build. The private environments remain
-retained for rollback and are not active. That earlier build passed **555
-desktop tests**; core-only **498 passed with 57 optional skips**. All **112 runtime
-resources** match the audited wheel. Cleanup removed seventeen inactive builds,
-reducing the versions directory from about 14G to 2.3G; current/rollback and one
-extra remain. See [organization evidence](reviews/ORGANIZATION_2026-12-01.md).
+The active installation is the local native **0.2.0rc19-1** pacman candidate.
+Its **113 runtime resources** match the audited wheel and pacman reports 283
+files with zero alterations. [Guard qualification](reviews/PACKAGE_GUARD_2026-12-02.md)
+records 581 desktop/archive tests plus the separately passing private-installer
+smoke, 524 core tests with 58 expected skips, actual package-owned refusals and
+native upgrade/downgrade/re-upgrade. The original [native migration](reviews/ARCH_NATIVE_2026-12-02.md)
+retained its environments/settings for rollback; they are not active. Earlier
+cleanup reduced those environments from about 14G to 2.3G. See the historical
+[organization evidence](reviews/ORGANIZATION_2026-12-01.md).
 The preceding [reliability evidence](reviews/RELIABILITY_2026-12-01.md) records
 native handoffs, panel cycles and controlled interval measurements. Tests execute against installed wheels
 outside the checkout, including real isolated staged upgrade/rollback checks.

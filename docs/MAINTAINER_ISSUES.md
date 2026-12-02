@@ -12,7 +12,6 @@ for the maintainer; none silently blocks local use or requires an approval promp
 | Blended fill opacity | Panel visibility mask does not provide general video alpha compositing | Per-widget RGBA preview plus explicit UI explanation | Establish firmware compositing capability before promising glass refraction |
 | Power measurements | Controlled 2/30/30/2 interval trial observed lower owner CPU and half the subprocess launches; RSS overlapped | Report short-window process measurements with natural-value/fallback variation; no power claim | Kernel wakeup/CPU-idle-exit and CPU-package energy baseline recorded; controlled idle/wall-power and before/after trials remain |
 | Overlay deltas / write batching | Existing bitmap opcodes do not prove overlay support with video | Full-frame serialized transfers | Protocol evidence before implementation |
-| Package-managed rollback | Global CLI still routes rollback to the private installer | Native migration retains explicit recovery files; use pacman or migration recovery instead | Add a package-aware command guard before wider distribution |
 | Native package early boot | Active-seat native startup and fresh-process uucp permissions passed; the existing lingering manager has older groups | Active-seat ACLs work now; new group applies to fresh credentials | Verify native early boot after a normal manager restart/reboot, without claiming the earlier per-user boot result covers it |
 
 Sensor freshness shipped in #42; protected cleanup in #44; local favorites/tags
@@ -20,3 +19,6 @@ and keyboard layer controls in #45. Future candidates include portable authored
 categories/tags and optional organization sharing. These are backlog candidates,
 not promises to expand every run. Current gallery categories still derive from
 origin and expanded sensor roles. Local tags do not rewrite imported definitions.
+
+Package-aware rollback and repair guidance shipped in rc19; see
+[guard evidence](reviews/PACKAGE_GUARD_2026-12-02.md).

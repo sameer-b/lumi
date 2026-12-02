@@ -490,7 +490,8 @@ def cmd_gui(args):
     try:
         from lumi import gui
     except ImportError as e:
-        print("GUI needs PySide6: pip install lumi[gui]  (or: pip install PySide6)")
+        from lumi.package_install import installation_context
+        print('GUI needs PySide6. ' + installation_context().dependency_remedy())
         print(f"({e})")
         return 3
     return gui.main()

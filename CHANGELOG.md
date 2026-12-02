@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0rc19 — package-aware installation commands
+
+- Refuse private-environment install/rollback from a package-managed or
+  unconfirmed system copy before installer state or service changes.
+- Detect package ownership of the loaded module, including inheritance through
+  a virtual environment; retain explicit private/source installer behavior.
+- Direct missing-dependency and USB-permission remedies to the installation
+  method actually in use, including packaged rules and headless credentials.
+
 ## 0.2.0rc18 — gallery organization and editor keyboard controls
 
 - Favorite Faces, assign local tags and combine favorites/tag/category/search

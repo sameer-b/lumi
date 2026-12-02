@@ -101,6 +101,12 @@ Then `lumi` works in any shell (fish / bash / zsh) with no activation.
 
 ### Updates and rollback
 
+For a pacman installation, manage upgrades and verified package downgrades with
+pacman. The private-environment `lumi rollback` command is refused from a system
+copy before it changes files or services. Follow the
+[Arch migration guide](packaging/arch/INSTALL-ARCH.md) for installation-method recovery.
+The staged-install instructions below apply to the per-user installer.
+
 Run `./install.sh` from the new download or checkout. The installer builds a
 separate environment and checks dependencies and desktop imports while the
 current version keeps running. It then briefly stops a running user service,

@@ -8,7 +8,9 @@ Keep the original author and vendored transport attribution intact.
 - [ ] CI is green for the exact release commit, including required GUI jobs.
 - [ ] Build both wheel and source archive; install the wheel outside the checkout.
 - [ ] Run tests shipped in the source archive against that installed wheel.
-- [ ] Run `lumi doctor --desktop --no-device` and `python -m pip check`.
+- [ ] Run `lumi doctor --desktop --no-device`; use `python -m pip check` in
+  private wheel environments and package integrity/ownership checks for native
+  installations. Verify package-managed rollback refuses private mutation.
 - [ ] Validate installer syntax and test missing prerequisites before install mutation.
 - [ ] Verify release metadata, license, assets, docs, and installer files in artifacts.
 - [ ] Test existing configuration loading and document any migrations.
@@ -31,7 +33,8 @@ Keep the original author and vendored transport attribution intact.
 - [ ] Rapidly select Faces during a transfer; verify the newest pending choice wins.
 - [ ] Restore a saved Face after restart, offline selection, and interrupted USB transfer.
 - [ ] Test GUI open/close with the daemon enabled and record interruption duration.
-- [ ] Test cold boot, suspend/resume, unplug/replug, and shutdown.
+- [ ] Test cold boot, suspend/resume and shutdown. Deliberate unplug/replug
+  testing is deferred under the [current scope](HARDWARE_VALIDATION.md#current-scope).
 - [ ] Run an overnight soak; record resource use, transfer failures, and recoveries.
 - [ ] Capture `lumi perf --json` before/after the soak, and compare identical
   offline benchmark commands before/after performance changes. Record the exact

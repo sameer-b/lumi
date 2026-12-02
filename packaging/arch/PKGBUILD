@@ -2,7 +2,7 @@
 # Maintainer: Lumi contributors <https://github.com/sameer-b/lumi>
 # Qualification candidate, not an accepted Arch Linux package.
 pkgname=lumi
-pkgver=0.2.0rc18
+pkgver=0.2.0rc19
 pkgrel=1
 pkgdesc='Driver, desktop editor and sensor overlays for revision C USB LCD panels'
 arch=('any')
@@ -13,14 +13,14 @@ depends=('python' 'python-pyserial' 'python-pillow' 'python-numpy'
 makedepends=('python-build' 'python-installer' 'python-setuptools' 'python-wheel')
 checkdepends=('python-pytest' 'desktop-file-utils' 'ttf-dejavu')
 optdepends=('lm_sensors: additional hardware temperature metrics')
-_commit=c7ce5e0fa8152179ebcb17347f2b4df9b53382da
+_commit=e8d047c46829c053281e7e4d2f61b5b06e576f96
 source=("lumi-$pkgver-$_commit.tar.gz::https://codeload.github.com/sameer-b/lumi/tar.gz/$_commit"
         'lumi.desktop' 'lumi.service' '70-lumi.rules' 'INSTALL-ARCH.md')
-sha256sums=('6d3089c39b59d146c470502173ded8dccba361ea1d9e5be114302418c8f451ec'
+sha256sums=('b4336789fcada33ea045eb4492b557b22a791de4608d13b289e0527fda629efd'
             'b0c12e328f7faea72fd7ac180b592087f87e700e2fa7ae01d1afdbdde8db0288'
             '6d064f9745bb236eeeab081ba5ea20b050af13281dfa14eb2bf47a05917b4e53'
             '958bebf039898c958fb0a8c24f254cbfac456f100fc93fabb6e6462964f6c9cb'
-            'a70395b560ddfddf764c56471183e112b346e6163b7059398225b8853a951a41')
+            '3298413fed8ae944b638b2ef3f571b49c5fbda7d5c43043a3d1958c2cfefc785')
 
 build() {
   cd "lumi-$_commit"

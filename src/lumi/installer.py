@@ -23,8 +23,10 @@ import uuid
 
 if __package__:
     from .diagnostics import report, system_checks
+    from .package_install import installation_context
 else:
     from diagnostics import report, system_checks
+    from package_install import installation_context
 
 
 class InstallError(RuntimeError):
@@ -499,6 +501,9 @@ def main(argv=None):
     parser.add_argument("--rollback", action="store_true", help="Restore the previous installed environment")
     args = parser.parse_args(argv)
     try:
+        reason = installation_context().private_installer_error()
+        if reason:
+            raise InstallError(reason)
         installation = Installation()
         if args.rollback:
             target = installation.rollback()
