@@ -13,10 +13,10 @@ depends=('python' 'python-pyserial' 'python-pillow' 'python-numpy'
 makedepends=('python-build' 'python-installer' 'python-setuptools' 'python-wheel')
 checkdepends=('python-pytest' 'desktop-file-utils' 'ttf-dejavu')
 optdepends=('lm_sensors: additional hardware temperature metrics')
-_commit=0b8d1da12a873acde540882c933f325610b87e36
+_commit=e8d047c46829c053281e7e4d2f61b5b06e576f96
 source=("lumi-$pkgver-$_commit.tar.gz::https://codeload.github.com/sameer-b/lumi/tar.gz/$_commit"
         'lumi.desktop' 'lumi.service' '70-lumi.rules' 'INSTALL-ARCH.md')
-sha256sums=('b181aaf66b979c38e5ae1ee5a0bd4ec2008d9b4c3a108f9cb752e2247e807f7c'
+sha256sums=('b4336789fcada33ea045eb4492b557b22a791de4608d13b289e0527fda629efd'
             'b0c12e328f7faea72fd7ac180b592087f87e700e2fa7ae01d1afdbdde8db0288'
             '6d064f9745bb236eeeab081ba5ea20b050af13281dfa14eb2bf47a05917b4e53'
             '958bebf039898c958fb0a8c24f254cbfac456f100fc93fabb6e6462964f6c9cb'

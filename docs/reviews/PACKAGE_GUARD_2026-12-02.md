@@ -56,18 +56,18 @@ manager remedy, leaving the owner PID and retained private state unchanged.
 The initial native-cycle candidate has SHA-256
 `c68469a25cb098b21fd023b7587d69f7562699c42200397beec1ccf3104e57f9`.
 It is retained separately in `initial-native-candidate/`. The final candidate
-clarifies the installation guide's deferred hotplug scope and uses the source
-commit timestamp for reproducible packaging. Its **application code is identical**
-to the cycle-tested candidate. The final package was reinstalled and ownership,
-guard behavior, resource bytes and integrity checked again.
+clarifies the installation guide's deferred hotplug scope and keeps unconfirmed
+system permission guidance generic. After that correction, archive/core/private
+tests and the complete native package cycle were repeated. The final candidate
+uses the source commit timestamp for reproducible packaging.
 
-The source commit is **`0b8d1da12a873acde540882c933f325610b87e36`**, with source
-archive SHA-256 `b181aaf66b979c38e5ae1ee5a0bd4ec2008d9b4c3a108f9cb752e2247e807f7c`.
+The source commit is **`e8d047c46829c053281e7e4d2f61b5b06e576f96`**, with source
+archive SHA-256 `b4336789fcada33ea045eb4492b557b22a791de4608d13b289e0527fda629efd`.
 Two final independent clean rebuilds at the same path and recorded environment,
-using `SOURCE_DATE_EPOCH=1796229414`, produced identical packages:
+using `SOURCE_DATE_EPOCH=1796236470`, produced identical packages:
 
 ```text
-47f80042b32996e23f778eae22a6af7a8075d4ef5ccf788c26dffeae03b419e0  lumi-0.2.0rc19-1-any.pkg.tar.zst
+39609d7ac9da167ace575fc4eeeb10798f19b8d1e6e4d8570075075ba0a6abfa  lumi-0.2.0rc19-1-any.pkg.tar.zst
 ```
 
 The native installation contains **283 package-owned files, zero altered files**.
