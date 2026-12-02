@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: 0BSD
+# Candidate: known 2.1-inch panel serials only. Must precede 73-seat-late.rules.
+# Active local users receive logind ACLs. Headless operation requires an explicit
+# administrator policy; uucp membership also grants access to other serial ports.
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="ca21", ATTRS{serial}=="CT21INCH", GROUP="uucp", MODE="0660", TAG+="uaccess"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1d6b", ATTRS{idProduct}=="0121", ATTRS{serial}=="20080411", GROUP="uucp", MODE="0660", TAG+="uaccess"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1d6b", ATTRS{idProduct}=="0106", ATTRS{serial}=="20080411", GROUP="uucp", MODE="0660", TAG+="uaccess"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="0525", ATTRS{idProduct}=="a4a7", ATTRS{serial}=="20080411", GROUP="uucp", MODE="0660", TAG+="uaccess"
+# Raw USB reset access is limited to the same awake devices.
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="1d6b", ATTR{idProduct}=="0121", ATTR{serial}=="20080411", GROUP="uucp", MODE="0660", TAG+="uaccess"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="1d6b", ATTR{idProduct}=="0106", ATTR{serial}=="20080411", GROUP="uucp", MODE="0660", TAG+="uaccess"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0525", ATTR{idProduct}=="a4a7", ATTR{serial}=="20080411", GROUP="uucp", MODE="0660", TAG+="uaccess"

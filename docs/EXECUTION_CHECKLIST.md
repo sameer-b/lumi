@@ -78,7 +78,7 @@ physical qualification and firmware-versus-USB ACK attribution remain open.
 - [x] Analyze a complete loss-free HCD trace, all outgoing byte counts and observed ACK/endpoint errors.
 - [x] Add reproducible filtered-capture, analysis and restart-safe report tooling with tests.
 - [x] Start an independent eight-hour rc18 read-only soak and schedule its automatic local report.
-- [ ] Verify the completed rc18 eight-hour report after its scheduled finish.
+- [x] Verify the completed rc18 eight-hour report after its scheduled finish: 481 samples, one owner, no recorded application-stage failures; 626 timing fallbacks remain visible.
 - [ ] Complete physical boot/suspend/unplug/visual qualification and restore hosted execution.
 
 The running soak is not marked complete. See [trace and job details](reviews/USB_TRACE_RC18_2026-12-01.md).
@@ -87,9 +87,13 @@ The running soak is not marked complete. See [trace and job details](reviews/USB
 
 - [x] Research the official admission route without AUR publication; document the maintainer decision and possible driver exception.
 - [x] Inspect current installer/dependencies and identify distribution packaging and migration gaps.
-- [ ] Prepare and validate the package in a clean official Arch environment.
+- [x] Build and validate a pinned rc18 candidate in a clean official Arch environment; test pacman lifecycle and matching rebuilds.
+- [ ] Validate attended migration/device permissions and repeat the prospective maintainer's devtools build.
 - [ ] Obtain an interested Arch maintainer and complete official inclusion review.
 
 See [Arch distribution plan](ARCH_DISTRIBUTION.md) for the dependency mapping,
 filesystem contract, USB permission review, migration checks and unsent proposal.
 No AUR upload or official inclusion is claimed.
+
+See [package evidence](reviews/ARCH_PACKAGE_2026-12-01.md) for the candidate,
+559-test result, explained lint warnings and remaining qualification limits.
