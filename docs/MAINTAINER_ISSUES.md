@@ -22,3 +22,8 @@ origin and expanded sensor roles. Local tags do not rewrite imported definitions
 
 Package-aware rollback and repair guidance shipped in rc19; see
 [guard evidence](reviews/PACKAGE_GUARD_2026-12-02.md).
+
+The [requirement-by-requirement readiness audit](reviews/READINESS_2026-12-02.md)
+identifies the remaining clean-desktop, physical/power, hosted-release and Arch
+acceptance gates and the concrete evidence needed to close them. Successful
+local qualification does not mark the entire roadmap complete.

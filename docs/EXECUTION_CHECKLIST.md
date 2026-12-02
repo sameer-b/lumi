@@ -33,15 +33,18 @@ recorded separately; authorized merge exceptions restore branch protection.
 
 These are documented limitations, not completion claims or requests for approval.
 
-- Cold boot, suspend/resume and shutdown visual validation (#10).
-- Independent kernel-wakeup/idle-power measurements and cross-distribution clean installs.
+- Cold power-on and remaining native/physical qualification (#10); attended suspend
+  and warm reboot are completed below, with the resume timeout/delay retained.
+- Isolated idle/wall-power measurements and fresh/cross-distribution desktop installs;
+  actual kernel baseline and controlled interval measurements are completed below.
 - Firmware-dependent USB settle-time experiments/delta updates; retain conservative transport.
 - Real-time blur/refraction of playing video is unavailable through this panel's compositor.
 - Hosted release publication and full CI matrix while GitHub Actions remains disabled (#27).
 - Hardware RGB-controller integration/color-cycling animation is outside static Face themes.
 
-Current feature batch: rc13 controls (#38) and rc14 collections/search (#39). Final
-artifact/install/merge evidence is recorded in their audit PRs. Remaining native
+The initial feature batch delivered rc13 controls (#38) and rc14 collections/search
+(#39); later reliability, organization and native rc19 work is recorded below.
+Final artifact/install/merge evidence is recorded in the audit PRs. Remaining native
 and external issues are summarized in [MAINTAINER_ISSUES.md](MAINTAINER_ISSUES.md).
 
 ## Follow-up reliability pass
@@ -52,7 +55,7 @@ and external issues are summarized in [MAINTAINER_ISSUES.md](MAINTAINER_ISSUES.m
 - [x] Ship live sensor age/delayed/missing diagnostics with bounded visible-only reads (#42).
 - [x] Exercise two explicit panel power-off/wake cycles and preserve settings/media.
 - [x] Recheck repository Actions settings and dispatch; external HTTP 422 remains (#27).
-- [ ] Complete independent PC cold-boot/suspend and physical visual qualification (#10).
+- [ ] Complete cold power-on and remaining physical/native-credential qualification (#10); retain the measured attended suspend limitation.
 - [ ] Restore hosted execution before publishing another official preview.
 
 See [reliability evidence](reviews/RELIABILITY_2026-12-01.md) for exact methods,
@@ -79,7 +82,7 @@ physical qualification and firmware-versus-USB ACK attribution remain open.
 - [x] Add reproducible filtered-capture, analysis and restart-safe report tooling with tests.
 - [x] Start an independent eight-hour rc18 read-only soak and schedule its automatic local report.
 - [x] Verify the completed rc18 eight-hour report after its scheduled finish: 481 samples, one owner, no recorded application-stage failures; 626 timing fallbacks remain visible.
-- [ ] Complete physical boot/suspend/visual qualification and restore hosted execution.
+- [ ] Finish remaining cold/native physical qualification and restore hosted execution; attended suspend and warm reboot are recorded below.
 
 The completed soak result is recorded in [package/soak evidence](reviews/ARCH_PACKAGE_2026-12-01.md); the earlier [trace document](reviews/USB_TRACE_RC18_2026-12-01.md) records its running state at that time.
 
@@ -154,3 +157,7 @@ perf wakeup counts; it does not claim wall power or a software-version compariso
 
 See [local matrix evidence](reviews/PYTHON_MATRIX_2026-12-02.md), including the
 corrected standalone-script harness command and retained initial failure logs.
+
+The [December 2 readiness audit](reviews/READINESS_2026-12-02.md) maps the named
+requirements to source/test/runtime evidence and lists the concrete external or
+physical action needed for every remaining gate. The full roadmap is incomplete.

@@ -140,3 +140,9 @@ now supplements minimum-version AST checks: 524 core tests and 581 desktop tests
 pass on isolated interpreters, with expected skips. Rebuilt runtime files match
 the audited rc19 wheel, and pinned static/artifact audits pass. Hosted execution
 and its clean Ubuntu runner coverage remain open.
+
+The consolidated [readiness audit](reviews/READINESS_2026-12-02.md) checks each
+named requirement against current source, artifacts and runtime state. The
+software batch is delivered, but the complete roadmap remains open at hosted
+publication, remaining physical/power qualification and official Arch adoption.
+No new disruptive test or external maintainer outreach is scheduled.
