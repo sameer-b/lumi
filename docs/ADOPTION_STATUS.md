@@ -23,7 +23,10 @@ audit PRs, automatic merges and staged native installs with rollback.
 | #44 | Protected installation cleanup and bounded ACK/fallback diagnostics |
 | #45 | Local favorites/tags and editor keyboard nudging/reordering/undo |
 
-The installed local preview is **0.2.0rc18**. Its final artifacts passed **555
+The active installation is now the local native **0.2.0rc18-1** pacman candidate;
+see [migration evidence](reviews/ARCH_NATIVE_2026-12-02.md). Its 112 application
+resources match the prior private rc18 build. The private environments remain
+retained for rollback and are not active. That earlier build passed **555
 desktop tests**; core-only **498 passed with 57 optional skips**. All **112 runtime
 resources** match the audited wheel. Cleanup removed seventeen inactive builds,
 reducing the versions directory from about 14G to 2.3G; current/rollback and one
@@ -99,11 +102,18 @@ color data completed; notification endpoint errors were also observed. This
 narrows the fault below the application reader without establishing a firmware,
 controller or physical-link cause. No transfer guards were shortened.
 
-A separate eight-hour rc18 application soak started December 1 at 14:02 PST,
-with a read-only local report scheduled around 22:06 PST. It was **still running
-when this record was committed**; no eight-hour completion is claimed here.
-The service and report paths in the trace document identify the authoritative
-results. Physical visual/lifecycle and hosted-execution gates remain open.
+The separate rc18 eight-hour soak completed with 481 samples, one owner, no read
+errors or stage-failure deltas, 1.485% one-core CPU and RSS 55.42–58.81 MiB.
+Its 626 timing fallbacks remain visible; see the
+[completed result](reviews/ARCH_PACKAGE_2026-12-01.md). Attended suspend recovery
+and warm reboot are now [recorded](reviews/LIFECYCLE_2026-12-01.md), including
+user-confirmed output. Suspend required a timeout/reset and roughly 22 seconds
+to its first completed overlay. Cold power-on remains distinct.
+
+[Kernel and permission evidence](reviews/KERNEL_ACTIVITY_2026-12-02.md) adds
+actual scheduler wakeup/CPU-idle counters and scoped CPU-package energy. It
+makes no wall-power or controlled-improvement claim. Hosted execution, Arch
+maintainer adoption and the native-package follow-ups remain open.
 
 Deliberate unplug/replug testing is now deferred at the maintainer's request,
 without a hotplug qualification claim. It does not block release or Arch adoption;
