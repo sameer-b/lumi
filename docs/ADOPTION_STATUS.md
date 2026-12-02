@@ -134,3 +134,9 @@ now records actual target-task wakeups across four 120-second windows, with the
 same owner, Face and media. All settings hashes were restored and no stage-failure
 deltas occurred. This measures an existing interval choice, not a new software
 version or wall power; the receipt retains whole-host counters separately.
+
+Actual [Python 3.9/3.11 qualification](reviews/PYTHON_MATRIX_2026-12-02.md)
+now supplements minimum-version AST checks: 524 core tests and 581 desktop tests
+pass on isolated interpreters, with expected skips. Rebuilt runtime files match
+the audited rc19 wheel, and pinned static/artifact audits pass. Hosted execution
+and its clean Ubuntu runner coverage remain open.

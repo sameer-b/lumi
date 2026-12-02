@@ -54,3 +54,9 @@ For a new compatibility report, provide:
 Use `lumi doctor` to inspect dependencies and serial permissions without opening
 the panel. It does not validate USB reset permissions, firmware behavior, or
 successful visual output. Record those separately on hardware.
+
+The [local rc19 interpreter pass](reviews/PYTHON_MATRIX_2026-12-02.md) runs actual
+Python 3.9.25 core (524 passed, 58 expected skips) and 3.11.18 desktop (581
+passed, one expected skip), using private standalone interpreters on CachyOS.
+Both rebuilds match all 113 audited runtime files. This supplements Python 3.14
+Arch/private checks; it does not replace the required hosted Ubuntu matrix.
