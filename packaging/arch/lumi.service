@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: 0BSD
+[Unit]
+Description=Lumi USB LCD panel owner
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/lumi daemon
+KillSignal=SIGTERM
+TimeoutStopSec=300
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

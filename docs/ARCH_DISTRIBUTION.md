@@ -4,6 +4,12 @@ Research date: December 1, 2026. Target: an Arch-maintained package in `extra`,
 installed through pacman. No AUR publication is planned. This document is a
 preparation plan; Lumi has not been accepted or submitted to Arch.
 
+A [working candidate](../packaging/arch/PKGBUILD) now builds from the pinned rc18
+commit. Its [qualification record](reviews/ARCH_PACKAGE_2026-12-01.md) covers a
+clean official-Arch bootstrap, package lifecycle tests and matching rebuilds.
+Attended device-rule/migration validation, final release selection and Arch
+maintainer adoption remain pending.
+
 ## Admission route
 
 Arch staff must take responsibility for the package. The
@@ -83,10 +89,11 @@ ownership. The current installer remains a separate installation method.
 
 ## Lumi-specific work before a candidate is ready
 
-- [ ] Write a 0BSD-licensed PKGBUILD from a selected release source with actual
-  checksums, declared dependencies and build/check/package functions. Do not
-  substitute a moving branch or `SKIP` checksum for a release candidate.
-- [ ] Supply a distribution desktop entry and service with absolute system
+- [x] Write a 0BSD-licensed candidate PKGBUILD with pinned source, actual
+  checksums, declared dependencies and build/check/package functions.
+- [ ] Retarget a qualified published release before the maintainer proposal;
+  the current source is an immutable rc18 commit, not a new official release.
+- [x] Supply a distribution desktop entry and service with absolute system
   paths. The current service assumes installer rewriting; the desktop entry
   currently comes from the per-user installer.
 - [ ] Review USB access policy with the packager. Existing rules grant `0666`
@@ -110,19 +117,23 @@ ownership. The current installer remains a separate installation method.
 
 ## Build and acceptance checklist
 
-- [ ] Build with official Arch repositories in a clean devtools chroot using
+- [x] Build in a clean official Arch environment (rootless bootstrap/chroot,
+  with official core/extra only); record its dependency inventory.
+- [ ] Repeat with the prospective maintainer's standard devtools setup using
   `pkgctl build` or `extra-x86_64-build`. A CachyOS host build does not establish
   compatibility with official Arch. See
   [clean chroot guidance](https://wiki.archlinux.org/title/DeveloperWiki:Building_in_a_clean_chroot).
-- [ ] Run `namcap` on the recipe and archive; resolve or explain findings.
-- [ ] Run the full offscreen suite against the wheel and installed package;
+- [x] Run `namcap` on the recipe and archive; resolve or explain findings.
+- [x] Run the full offscreen suite against the staged wheel, then smoke-test
+  the pacman-installed package;
   verify CLI help, no-device diagnostics, fonts, Faces and desktop entry.
   Tests must not require a panel or use the host's user configuration.
-- [ ] Audit archive paths, dependencies, license files, source checksums and
+- [x] Audit archive paths, dependencies, license files, source checksums and
   accidental build paths. Compare independent rebuilds and investigate drift.
-- [ ] Test fresh install, upgrade, removal/reinstall and migration in disposable
-  Arch environments. Keep package lifecycle testing separate from physical
-  panel qualification.
+- [x] Test fresh install, pkgrel upgrade, removal/reinstall and user-file
+  preservation in the disposable Arch environment.
+- [ ] Test attended migration from the private installation and physical panel
+  access. Keep these checks separate from package lifecycle qualification.
 - [ ] Finish our existing soak, hardware evidence and hosted CI gates before
   calling a release broadly qualified. These are Lumi's project gates, not a
   claim that Arch mandates this specific soak or CI provider.

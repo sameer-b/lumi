@@ -69,6 +69,11 @@ Lumi wakes it and it re-enumerates as `1d6b:0121`. All of this is automatic.
 
 ## Install (Linux)
 
+Arch packagers can build the [native package candidate](packaging/arch/INSTALL-ARCH.md).
+It has clean Arch build and pacman lifecycle coverage, but is not yet available
+in Arch's official repositories. Existing per-user installs need the documented
+migration; see the [official repository adoption plan](docs/ARCH_DISTRIBUTION.md).
+
 Install Python 3.9 or newer with venv support and your distribution's **ffmpeg**
 package (including **ffprobe** and the **libx264** encoder). The installer checks
 these prerequisites before changing an existing installation. Desktop dependency

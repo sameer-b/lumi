@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Lumi
+Comment=Customize your LCD panel with Faces, media, and sensors
+Exec=/usr/bin/lumi gui
+TryExec=/usr/bin/lumi
+Icon=video-display
+Terminal=false
+Categories=Settings;HardwareSettings;
+Keywords=LCD;cooler;display;sensors;
