@@ -8,7 +8,9 @@ Keep the original author and vendored transport attribution intact.
 - [ ] CI is green for the exact release commit, including required GUI jobs.
 - [ ] Build both wheel and source archive; install the wheel outside the checkout.
 - [ ] Run tests shipped in the source archive against that installed wheel.
-- [ ] Run `lumi doctor --desktop --no-device` and `python -m pip check`.
+- [ ] Run `lumi doctor --desktop --no-device`; use `python -m pip check` in
+  private wheel environments and package integrity/ownership checks for native
+  installations. Verify package-managed rollback refuses private mutation.
 - [ ] Validate installer syntax and test missing prerequisites before install mutation.
 - [ ] Verify release metadata, license, assets, docs, and installer files in artifacts.
 - [ ] Test existing configuration loading and document any migrations.

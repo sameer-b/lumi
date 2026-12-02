@@ -127,7 +127,10 @@ See [measurement and permission evidence](reviews/KERNEL_ACTIVITY_2026-12-02.md)
 - [x] Install the validated package without upgrading/removing existing dependencies; preserve rollback environments and managed overrides.
 - [x] Verify native paths, service enablement, package integrity, fonts and successful display restoration.
 - [x] Retire the legacy 0666 rule; validate active-session access and fresh-process uucp access without a named-user ACL.
-- [ ] Add package-aware CLI rollback protection before wider distribution.
+- [x] Add package-aware CLI rollback protection, ownership-failure refusal and matching repair guidance; test package and retained-private behavior.
 
 See [native migration evidence](reviews/ARCH_NATIVE_2026-12-02.md). Official Arch
 acceptance is not implied by a successful local installation.
+
+Rc19 [guard qualification](reviews/PACKAGE_GUARD_2026-12-02.md) includes archive,
+core/private, package-owned command and real native package rollback evidence.

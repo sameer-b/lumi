@@ -1,6 +1,6 @@
 # Native pacman migration qualification — December 2, 2026
 
-The validated local `lumi-0.2.0rc18-1-any.pkg.tar.zst` candidate is now installed
+The validated local `lumi-0.2.0rc18-1-any.pkg.tar.zst` candidate was installed
 on the maintainer's CachyOS system. This is not official Arch repository
 availability. The candidate checksum still matches
 [the original package qualification](ARCH_PACKAGE_2026-12-01.md).
@@ -101,3 +101,6 @@ recovery instead. A package-aware guard is required before broader distribution.
 Private package inventory, backups, migration/access helpers, samples,
 diagnostics, integrity report and rollback metadata are under
 `~/.local/state/lumi/validation/20261202-arch-native/`.
+
+The rollback-command follow-up was resolved by rc19; the current installation
+and package rollback tests are recorded in [guard qualification](PACKAGE_GUARD_2026-12-02.md).
