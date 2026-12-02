@@ -89,7 +89,9 @@ The completed soak result is recorded in [package/soak evidence](reviews/ARCH_PA
 - [x] Inspect current installer/dependencies and identify distribution packaging and migration gaps.
 - [x] Build and validate a pinned rc18 candidate in a clean official Arch environment; test pacman lifecycle and matching rebuilds.
 - [x] Validate native migration, unchanged settings, user-confirmed output and a fresh connection under packaged device permissions.
-- [ ] Verify fresh-credential native early boot/remaining identities and repeat the prospective maintainer's devtools build.
+- [x] Repeat the candidate build with standard Arch devtools and official core/extra chroots.
+- [x] Audit pinned font binaries/full licenses and independently regenerate all procedural artwork.
+- [ ] Verify fresh-credential native early boot and remaining identities.
 - [ ] Obtain an interested Arch maintainer and complete official inclusion review.
 
 See [Arch distribution plan](ARCH_DISTRIBUTION.md) for the dependency mapping,
@@ -118,7 +120,8 @@ cold power-on and the suspend recovery delay remain separate.
 - [x] Measure actual kernel scheduler wakeups for the captured owner tasks and CPU idle exits through private perf counters.
 - [x] Read CPU-package energy counters with explicit host-workload/profiler scope; do not claim wall power or controlled idle.
 - [x] Verify candidate 0660/uaccess permissions for the awake panel's serial and raw USB nodes, then restore original rules and ACLs.
-- [ ] Perform controlled before/after kernel/power comparisons, headless/asleep permission tests and full package migration.
+- [x] Complete full native package migration with preserved settings and user-confirmed output.
+- [ ] Perform controlled before/after kernel/power comparisons and remaining headless/asleep permission tests.
 
 See [measurement and permission evidence](reviews/KERNEL_ACTIVITY_2026-12-02.md).
 
@@ -134,3 +137,6 @@ acceptance is not implied by a successful local installation.
 
 Rc19 [guard qualification](reviews/PACKAGE_GUARD_2026-12-02.md) includes archive,
 core/private, package-owned command and real native package rollback evidence.
+
+Standard [devtools and provenance evidence](reviews/ARCH_DEVTOOLS_2026-12-02.md)
+records 581 passing tests, identical installed payload and complete asset notices.

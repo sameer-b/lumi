@@ -1,0 +1,288 @@
+{
+  "fonts": [
+    {
+      "id": "inter",
+      "source": "https://raw.githubusercontent.com/google/fonts/3be84ecb1cb6f259e6766badc72d86fcb28f5232/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf",
+      "revision": "3be84ecb1cb6f259e6766badc72d86fcb28f5232",
+      "font_sha256": "29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031",
+      "font_matches": true,
+      "license_source": "https://raw.githubusercontent.com/google/fonts/3be84ecb1cb6f259e6766badc72d86fcb28f5232/ofl/inter/OFL.txt",
+      "license_matches": true,
+      "license_sha256": "5b9321a4298cfeb6b34354164a1c3afc3db114569984c502b9b35d988fd58c57",
+      "complete_ofl": true
+    },
+    {
+      "id": "roboto",
+      "source": "https://raw.githubusercontent.com/google/fonts/3be84ecb1cb6f259e6766badc72d86fcb28f5232/ofl/roboto/Roboto%5Bwdth%2Cwght%5D.ttf",
+      "revision": "3be84ecb1cb6f259e6766badc72d86fcb28f5232",
+      "font_sha256": "d7598e12c5dbef095ff8272cfc55da0250bd07fbdecbac8a530b9b277872a134",
+      "font_matches": true,
+      "license_source": "https://raw.githubusercontent.com/google/fonts/3be84ecb1cb6f259e6766badc72d86fcb28f5232/ofl/roboto/OFL.txt",
+      "license_matches": true,
+      "license_sha256": "061402327a96aadb0bfb694a960ed289ecd38d383e396243831ab81feb109c41",
+      "complete_ofl": true
+    },
+    {
+      "id": "opensans",
+      "source": "https://raw.githubusercontent.com/google/fonts/3be84ecb1cb6f259e6766badc72d86fcb28f5232/ofl/opensans/OpenSans%5Bwdth%2Cwght%5D.ttf",
+      "revision": "3be84ecb1cb6f259e6766badc72d86fcb28f5232",
+      "font_sha256": "36643644f318a812aab2d2ed3bb98f8cf0872527f835fe9398d95fe6b9adb878",
+      "font_matches": true,
+      "license_source": "https://raw.githubusercontent.com/google/fonts/3be84ecb1cb6f259e6766badc72d86fcb28f5232/ofl/opensans/OFL.txt",
+      "license_matches": true,
+      "license_sha256": "fbbbcfef55318de350562559b671360de6d597112ecc5c73881b05092db89602",
+      "complete_ofl": true
+    },
+    {
+      "id": "atkinsonhyperlegible",
+      "source": "https://raw.githubusercontent.com/google/fonts/3be84ecb1cb6f259e6766badc72d86fcb28f5232/ofl/atkinsonhyperlegible/AtkinsonHyperlegible-Regular.ttf",
+      "revision": "3be84ecb1cb6f259e6766badc72d86fcb28f5232",
+      "font_sha256": "7fb917c89019896d0b52ee84b7cbb3304c18cb90b19a62f5e32712bd23e97669",
+      "font_matches": true,
+      "license_source": "https://raw.githubusercontent.com/google/fonts/3be84ecb1cb6f259e6766badc72d86fcb28f5232/ofl/atkinsonhyperlegible/OFL.txt",
+      "license_matches": true,
+      "license_sha256": "f32d22b3908fcad2c86a74000614ec22e6a7f66ea7e867e616026a27aebdc143",
+      "complete_ofl": true
+    },
+    {
+      "id": "jetbrainsmono",
+      "source": "https://raw.githubusercontent.com/google/fonts/3be84ecb1cb6f259e6766badc72d86fcb28f5232/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf",
+      "revision": "3be84ecb1cb6f259e6766badc72d86fcb28f5232",
+      "font_sha256": "48715a42ec242c21e9f02692891e147d022299a52e48d5e413e1a942193ffeda",
+      "font_matches": true,
+      "license_source": "https://raw.githubusercontent.com/google/fonts/3be84ecb1cb6f259e6766badc72d86fcb28f5232/ofl/jetbrainsmono/OFL.txt",
+      "license_matches": true,
+      "license_sha256": "b2fe5e8987594e9ffd1d2ca52a2f5d73eb8335243893c5d6254b5ad69269591d",
+      "complete_ofl": true
+    },
+    {
+      "id": "robotomono",
+      "source": "https://raw.githubusercontent.com/google/fonts/3be84ecb1cb6f259e6766badc72d86fcb28f5232/ofl/robotomono/RobotoMono%5Bwght%5D.ttf",
+      "revision": "3be84ecb1cb6f259e6766badc72d86fcb28f5232",
+      "font_sha256": "66a80e79d17e4c7cabd162e2916578a4cc08fd19eef6e2a643305eae9c567b2b",
+      "font_matches": true,
+      "license_source": "https://raw.githubusercontent.com/google/fonts/3be84ecb1cb6f259e6766badc72d86fcb28f5232/ofl/robotomono/OFL.txt",
+      "license_matches": true,
+      "license_sha256": "50ab8dd54680d3473f649c9db86fece88434d097c7834475c1c72d2f8c429215",
+      "complete_ofl": true
+    },
+    {
+      "id": "firacode",
+      "source": "https://raw.githubusercontent.com/google/fonts/3be84ecb1cb6f259e6766badc72d86fcb28f5232/ofl/firacode/FiraCode%5Bwght%5D.ttf",
+      "revision": "3be84ecb1cb6f259e6766badc72d86fcb28f5232",
+      "font_sha256": "9335b082b3c7850d98a64b584f3417f65355f3471278bb5eeb8c6c0e8657aeeb",
+      "font_matches": true,
+      "license_source": "https://raw.githubusercontent.com/google/fonts/3be84ecb1cb6f259e6766badc72d86fcb28f5232/ofl/firacode/OFL.txt",
+      "license_matches": true,
+      "license_sha256": "926041dac670e6922505e35ac1661a4e8d20f1ffeabbbcb5edb5544370702369",
+      "complete_ofl": true
+    },
+    {
+      "id": "ibmplexmono",
+      "source": "https://raw.githubusercontent.com/google/fonts/3be84ecb1cb6f259e6766badc72d86fcb28f5232/ofl/ibmplexmono/IBMPlexMono-Regular.ttf",
+      "revision": "3be84ecb1cb6f259e6766badc72d86fcb28f5232",
+      "font_sha256": "6a3412f058c7d8dfd9170c41e85ade48e5156ecb89356110ca57a0a27734af46",
+      "font_matches": true,
+      "license_source": "https://raw.githubusercontent.com/google/fonts/3be84ecb1cb6f259e6766badc72d86fcb28f5232/ofl/ibmplexmono/OFL.txt",
+      "license_matches": true,
+      "license_sha256": "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da",
+      "complete_ofl": true
+    },
+    {
+      "id": "sourcecodepro",
+      "source": "https://raw.githubusercontent.com/google/fonts/3be84ecb1cb6f259e6766badc72d86fcb28f5232/ofl/sourcecodepro/SourceCodePro%5Bwght%5D.ttf",
+      "revision": "3be84ecb1cb6f259e6766badc72d86fcb28f5232",
+      "font_sha256": "b400fc584e10aff25d0e775ce181b4fc1c5ea1b5dc37b81aeb2084375b945790",
+      "font_matches": true,
+      "license_source": "https://raw.githubusercontent.com/google/fonts/3be84ecb1cb6f259e6766badc72d86fcb28f5232/ofl/sourcecodepro/OFL.txt",
+      "license_matches": true,
+      "license_sha256": "cb30d3086a8b3ce0b9e3690bf48d6620402b61160bc658076f95180ccd9e9dae",
+      "complete_ofl": true
+    },
+    {
+      "id": "spacegrotesk",
+      "source": "https://raw.githubusercontent.com/google/fonts/3be84ecb1cb6f259e6766badc72d86fcb28f5232/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf",
+      "revision": "3be84ecb1cb6f259e6766badc72d86fcb28f5232",
+      "font_sha256": "acad6de1fc93436f5c0f1f4137751ef04f1aea3063e7036535970ffcfbd79f72",
+      "font_matches": true,
+      "license_source": "https://raw.githubusercontent.com/google/fonts/3be84ecb1cb6f259e6766badc72d86fcb28f5232/ofl/spacegrotesk/OFL.txt",
+      "license_matches": true,
+      "license_sha256": "564ce565c371c5e5bbf286006565a7c9aa55a9f56e7ca58d56e05d649dd61a72",
+      "complete_ofl": true
+    },
+    {
+      "id": "orbitron",
+      "source": "https://raw.githubusercontent.com/google/fonts/3be84ecb1cb6f259e6766badc72d86fcb28f5232/ofl/orbitron/Orbitron%5Bwght%5D.ttf",
+      "revision": "3be84ecb1cb6f259e6766badc72d86fcb28f5232",
+      "font_sha256": "f42db2dd16e642258e35782916eceb1dcdbea06fb958d77ad71dc5963587e8fd",
+      "font_matches": true,
+      "license_source": "https://raw.githubusercontent.com/google/fonts/3be84ecb1cb6f259e6766badc72d86fcb28f5232/ofl/orbitron/OFL.txt",
+      "license_matches": true,
+      "license_sha256": "ab609b0e110d622435ff337cdf233288556e011bbf9bd0550be98846c0630819",
+      "complete_ofl": true
+    },
+    {
+      "id": "oxanium",
+      "source": "https://raw.githubusercontent.com/google/fonts/3be84ecb1cb6f259e6766badc72d86fcb28f5232/ofl/oxanium/Oxanium%5Bwght%5D.ttf",
+      "revision": "3be84ecb1cb6f259e6766badc72d86fcb28f5232",
+      "font_sha256": "2ce01d946e1e1ffc8d7eecfffbda8623bedd63eaf811a20488c4b69af45babb0",
+      "font_matches": true,
+      "license_source": "https://raw.githubusercontent.com/google/fonts/3be84ecb1cb6f259e6766badc72d86fcb28f5232/ofl/oxanium/OFL.txt",
+      "license_matches": true,
+      "license_sha256": "fe17c0f2581d71b4e1ea7e636e7f4877c29223e11bb1dd1a871e8c3f2a86336b",
+      "complete_ofl": true
+    }
+  ],
+  "artwork": [
+    {
+      "file": "0e028d53d7f5614aa62edc8d9bd4504245fb7f21b3e3dcb3a4f596e5aed57d73.png",
+      "sha256": "0e028d53d7f5614aa62edc8d9bd4504245fb7f21b3e3dcb3a4f596e5aed57d73",
+      "filename_matches_hash": true,
+      "generator_pixel_match": true,
+      "generator_byte_match": true
+    },
+    {
+      "file": "1cb57dcec717b47390737a80962f8001fb8b9025b6c9424a3123e10239e7e6f2.png",
+      "sha256": "1cb57dcec717b47390737a80962f8001fb8b9025b6c9424a3123e10239e7e6f2",
+      "filename_matches_hash": true,
+      "generator_pixel_match": true,
+      "generator_byte_match": true
+    },
+    {
+      "file": "37ca7c4a869f1ba7c636387b067a568975f30eadb9c87794fa931cf1f65a041c.png",
+      "sha256": "37ca7c4a869f1ba7c636387b067a568975f30eadb9c87794fa931cf1f65a041c",
+      "filename_matches_hash": true,
+      "generator_pixel_match": true,
+      "generator_byte_match": true
+    },
+    {
+      "file": "425be5b79d6d9c6e8d9a4e72667c74ffdac88a8c7fc08d0ceccd4a0a1670cc28.png",
+      "sha256": "425be5b79d6d9c6e8d9a4e72667c74ffdac88a8c7fc08d0ceccd4a0a1670cc28",
+      "filename_matches_hash": true,
+      "generator_pixel_match": true,
+      "generator_byte_match": true
+    },
+    {
+      "file": "43ef9d65c2f7d89144698c7dc2f41e9002913f131055e88807aa2920c626d35f.png",
+      "sha256": "43ef9d65c2f7d89144698c7dc2f41e9002913f131055e88807aa2920c626d35f",
+      "filename_matches_hash": true,
+      "generator_pixel_match": true,
+      "generator_byte_match": true
+    },
+    {
+      "file": "457ec1ba2171a794bb1c1bdd686a79c1f94542e3bacc4d1ef9db88f40297ff4e.png",
+      "sha256": "457ec1ba2171a794bb1c1bdd686a79c1f94542e3bacc4d1ef9db88f40297ff4e",
+      "filename_matches_hash": true,
+      "generator_pixel_match": true,
+      "generator_byte_match": true
+    },
+    {
+      "file": "46a4d67eb44bc6f0e1d731d48e11d2e1e9a60bb7dbb8eb25650672688afb0832.png",
+      "sha256": "46a4d67eb44bc6f0e1d731d48e11d2e1e9a60bb7dbb8eb25650672688afb0832",
+      "filename_matches_hash": true,
+      "generator_pixel_match": true,
+      "generator_byte_match": true
+    },
+    {
+      "file": "4ab54739e9a05cc02b5e2797d568df6160ad412bab5b1d5f1808249b33309bb8.png",
+      "sha256": "4ab54739e9a05cc02b5e2797d568df6160ad412bab5b1d5f1808249b33309bb8",
+      "filename_matches_hash": true,
+      "generator_pixel_match": true,
+      "generator_byte_match": true
+    },
+    {
+      "file": "540dc9f8f5141dc7450631b85e43e30488612e097bfee337d0d7f882ef4e5679.png",
+      "sha256": "540dc9f8f5141dc7450631b85e43e30488612e097bfee337d0d7f882ef4e5679",
+      "filename_matches_hash": true,
+      "generator_pixel_match": true,
+      "generator_byte_match": true
+    },
+    {
+      "file": "596a871a66527b54c79273f31d3596e74a1674ecacc91db5d0381bb06393d8ab.png",
+      "sha256": "596a871a66527b54c79273f31d3596e74a1674ecacc91db5d0381bb06393d8ab",
+      "filename_matches_hash": true,
+      "generator_pixel_match": true,
+      "generator_byte_match": true
+    },
+    {
+      "file": "61f403a3764e3df3b0b07b8b3c61e75a180b3c342fedac044b579639f6653586.png",
+      "sha256": "61f403a3764e3df3b0b07b8b3c61e75a180b3c342fedac044b579639f6653586",
+      "filename_matches_hash": true,
+      "generator_pixel_match": true,
+      "generator_byte_match": true
+    },
+    {
+      "file": "6382d25f4652e639c95a379421eae0a5207f323412b403917b2ee7e42168b1d7.png",
+      "sha256": "6382d25f4652e639c95a379421eae0a5207f323412b403917b2ee7e42168b1d7",
+      "filename_matches_hash": true,
+      "generator_pixel_match": true,
+      "generator_byte_match": true
+    },
+    {
+      "file": "77eae933192465f29404f745920469dae8cfca475031ab25e05fe8ad287464b2.png",
+      "sha256": "77eae933192465f29404f745920469dae8cfca475031ab25e05fe8ad287464b2",
+      "filename_matches_hash": true,
+      "generator_pixel_match": true,
+      "generator_byte_match": true
+    },
+    {
+      "file": "87be651214ae9d92f63e0edd7bfc3e84cae2b6a62faa23d23b96454cdd00acba.png",
+      "sha256": "87be651214ae9d92f63e0edd7bfc3e84cae2b6a62faa23d23b96454cdd00acba",
+      "filename_matches_hash": true,
+      "generator_pixel_match": true,
+      "generator_byte_match": true
+    },
+    {
+      "file": "929f7716103e1b634af2ae80037ce66eb2bc6b1fb2890a002f222cdd97e59da7.png",
+      "sha256": "929f7716103e1b634af2ae80037ce66eb2bc6b1fb2890a002f222cdd97e59da7",
+      "filename_matches_hash": true,
+      "generator_pixel_match": true,
+      "generator_byte_match": true
+    },
+    {
+      "file": "a7884858c0eada8320f8fe7bbd3698a742d13307fdf3ca796581d2ef1ade48e8.png",
+      "sha256": "a7884858c0eada8320f8fe7bbd3698a742d13307fdf3ca796581d2ef1ade48e8",
+      "filename_matches_hash": true,
+      "generator_pixel_match": true,
+      "generator_byte_match": true
+    },
+    {
+      "file": "aacc978771b0eb923406707ac6848d4146a5bac377e808f82d499ea36c2225df.png",
+      "sha256": "aacc978771b0eb923406707ac6848d4146a5bac377e808f82d499ea36c2225df",
+      "filename_matches_hash": true,
+      "generator_pixel_match": true,
+      "generator_byte_match": true
+    },
+    {
+      "file": "b75bc8f46e463d8f2b0074ba6a7512d1fbc216f82e38228d161a2ab45b8ab83e.png",
+      "sha256": "b75bc8f46e463d8f2b0074ba6a7512d1fbc216f82e38228d161a2ab45b8ab83e",
+      "filename_matches_hash": true,
+      "generator_pixel_match": true,
+      "generator_byte_match": true
+    },
+    {
+      "file": "d4ca4f84c9dc697d7d989fa5857ac002312cbbb55640f143e7a41c5a35e2a20f.png",
+      "sha256": "d4ca4f84c9dc697d7d989fa5857ac002312cbbb55640f143e7a41c5a35e2a20f",
+      "filename_matches_hash": true,
+      "generator_pixel_match": true,
+      "generator_byte_match": true
+    },
+    {
+      "file": "df89633b2994398dfdb78c02eec87d285c07d90a00337ef268ac720573c5f8ba.png",
+      "sha256": "df89633b2994398dfdb78c02eec87d285c07d90a00337ef268ac720573c5f8ba",
+      "filename_matches_hash": true,
+      "generator_pixel_match": true,
+      "generator_byte_match": true
+    },
+    {
+      "file": "e9dad6313bc471828c5a12d7439351854f74ecfce14059375f041eb05403e366.png",
+      "sha256": "e9dad6313bc471828c5a12d7439351854f74ecfce14059375f041eb05403e366",
+      "filename_matches_hash": true,
+      "generator_pixel_match": true,
+      "generator_byte_match": true
+    }
+  ],
+  "unreferenced_artwork": [],
+  "font_count": 12,
+  "artwork_count": 21
+}

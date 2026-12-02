@@ -99,19 +99,21 @@ ownership. The current installer remains a separate installation method.
 - [x] Write a 0BSD-licensed candidate PKGBUILD with pinned source, actual
   checksums, declared dependencies and build/check/package functions.
 - [ ] Retarget a qualified published release before the maintainer proposal;
-  the current source is an immutable rc18 commit, not a new official release.
+  the current source is an immutable rc19 commit, not a new official release.
 - [x] Supply a distribution desktop entry and service with absolute system
   paths. The current service assumes installer rewriting; the desktop entry
   currently comes from the per-user installer.
-- [ ] Review USB access policy with the packager. Existing rules grant `0666`
-  access to VID/PID matches, including generic USB gadget identities. Evaluate
-  narrower identity matching and active-seat access; retain an explicit policy
-  for headless/linger operation, which active-seat ACLs alone may not cover.
-  A connected awake-node test passed for the serial and raw USB nodes, with
-  exact file/mode/ACL restoration; historical udev tags remained. Asleep/headless
-  policy is still unqualified. Test remaining identities before changing rules. Do not install or
-  trigger experimental rules during the rc18 soak.
-- [ ] Audit complete GPL/OFL notices, font provenance and artwork provenance.
+- [ ] Complete USB access review with the prospective packager. The candidate
+  replaces legacy broad 0666 rules with known VID/PID-and-serial matches,
+  0660/uaccess and an explicit uucp option for headless operation. Native
+  migration retired the local legacy rule and verified active-session access
+  plus fresh-process group access without a named-user ACL. Fresh-credential
+  native early boot and remaining asleep/reset identities still need testing;
+  the already running user manager has older group credentials. See
+  [native qualification](reviews/ARCH_NATIVE_2026-12-02.md).
+- [x] Audit complete GPL/OFL notices, font provenance and artwork provenance.
+  All 12 fonts/notices match pinned upstream sources and all 21 procedural images
+  regenerate exactly; see [devtools and provenance evidence](reviews/ARCH_DEVTOOLS_2026-12-02.md).
   The renderer currently expects bundled font files and checksums; replacing
   them with distro fonts requires a deliberate compatibility design. Include
   font licenses even if a later package splits font assets.
@@ -120,7 +122,7 @@ ownership. The current installer remains a separate installation method.
   service can override the packaged unit. Back up settings, identify managed
   files, retain rollback, and test a controlled owner handoff. Never delete
   arbitrary user files or enable two competing device owners.
-- [ ] Document package-managed upgrades/removal: pacman owns application files;
+- [x] Document package-managed upgrades/removal: pacman owns application files;
   user data remains; restarting a running owner is an explicit user operation.
   Ensure cleanup/uninstall instructions distinguish installation methods.
 
@@ -128,9 +130,10 @@ ownership. The current installer remains a separate installation method.
 
 - [x] Build in a clean official Arch environment (rootless bootstrap/chroot,
   with official core/extra only); record its dependency inventory.
-- [ ] Repeat with the prospective maintainer's standard devtools setup using
-  `pkgctl build` or `extra-x86_64-build`. A CachyOS host build does not establish
-  compatibility with official Arch. See
+- [x] Repeat with standard devtools `extra-x86_64-build`: official core/extra
+  chroots, 581 passing tests and identical runtime payload. The prospective
+  maintainer may repeat on their infrastructure; see
+  [qualification](reviews/ARCH_DEVTOOLS_2026-12-02.md) and
   [clean chroot guidance](https://wiki.archlinux.org/title/DeveloperWiki:Building_in_a_clean_chroot).
 - [x] Run `namcap` on the recipe and archive; resolve or explain findings.
 - [x] Run the full offscreen suite against the staged wheel, then smoke-test
