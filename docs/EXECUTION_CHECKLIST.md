@@ -144,3 +144,13 @@ records 581 passing tests, identical installed payload and complete asset notice
 
 The [kernel interval trial](reviews/KERNEL_INTERVAL_2026-12-02.md) adds actual
 perf wakeup counts; it does not claim wall power or a software-version comparison.
+
+## Local interpreter matrix follow-up
+
+- [x] Run actual Python 3.9 core and Python 3.11 desktop suites outside the checkout against the audited rc19 wheel/source archive.
+- [x] Verify absent core optional dependencies, present desktop dependencies and installed-module origins.
+- [x] Rebuild on both interpreters and compare all runtime files; run pinned 3.11 static and release-content checks.
+- [ ] Restore hosted execution and rerun its configured Ubuntu profiles before publication.
+
+See [local matrix evidence](reviews/PYTHON_MATRIX_2026-12-02.md), including the
+corrected standalone-script harness command and retained initial failure logs.
