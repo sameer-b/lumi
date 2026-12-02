@@ -82,3 +82,14 @@ physical qualification and firmware-versus-USB ACK attribution remain open.
 - [ ] Complete physical boot/suspend/unplug/visual qualification and restore hosted execution.
 
 The running soak is not marked complete. See [trace and job details](reviews/USB_TRACE_RC18_2026-12-01.md).
+
+## Arch official repository preparation
+
+- [x] Research the official admission route without AUR publication; document the maintainer decision and possible driver exception.
+- [x] Inspect current installer/dependencies and identify distribution packaging and migration gaps.
+- [ ] Prepare and validate the package in a clean official Arch environment.
+- [ ] Obtain an interested Arch maintainer and complete official inclusion review.
+
+See [Arch distribution plan](ARCH_DISTRIBUTION.md) for the dependency mapping,
+filesystem contract, USB permission review, migration checks and unsent proposal.
+No AUR upload or official inclusion is claimed.
