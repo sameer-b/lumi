@@ -101,3 +101,13 @@ See [package evidence](reviews/ARCH_PACKAGE_2026-12-01.md) for the candidate,
 Deliberate unplug/replug recovery testing is deferred by maintainer direction and
 is not a release gate. It remains untested; see the current scope in
 [hardware validation](HARDWARE_VALIDATION.md#current-scope).
+
+## Attended lifecycle pass
+
+- [x] Observe actual suspend/resume, unchanged settings, automatic recovery and user-confirmed correct video/overlays.
+- [x] Retain the resume write timeout/reset and roughly 22-second first-overlay recovery as a limitation.
+- [x] Prepare a persistent, read-only one-shot checker for the authorized reboot.
+- [ ] Inspect the post-reboot result and obtain a visual observation; cold power-on remains distinct.
+
+See [lifecycle evidence](reviews/LIFECYCLE_2026-12-01.md). No reboot result is
+claimed by preparation alone.
