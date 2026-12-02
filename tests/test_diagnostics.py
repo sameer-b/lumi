@@ -8,6 +8,7 @@ from unittest.mock import Mock, patch
 import pytest
 
 from lumi import cli, diagnostics
+from lumi.package_install import InstallationContext
 
 
 @pytest.fixture
@@ -68,17 +69,20 @@ def test_system_only_does_not_import_app_dependencies_or_enumerate_devices(syste
     service.assert_not_called()
 
 
-def test_device_diagnosis_never_opens_or_resets_panel(monkeypatch):
+@pytest.mark.parametrize('context,rule', [(InstallationContext('user'), '99-lumi.rules'),
+                                        (InstallationContext('package', 'pacman', 'lumi'), '70-lumi.rules')])
+def test_device_diagnosis_never_opens_or_resets_panel(monkeypatch, context, rule):
     ports = [SimpleNamespace(vid=0x1D6B, pid=0x0121, serial_number="20080411", device="/dev/ttyTEST"),
              SimpleNamespace(vid=0x1234, pid=0x5678, serial_number="other", device="/dev/ttyOTHER")]
     monkeypatch.setattr(diagnostics.os, "access", lambda path, mode: False)
+    monkeypatch.setattr(diagnostics, 'installation_context', lambda: context)
     with patch("serial.tools.list_ports.comports", return_value=ports), \
             patch("serial.Serial") as serial_open, \
             patch("lumi.usb.reset_panel_usb") as reset:
         checks = diagnostics.device_checks()
     assert len(checks) == 1
     assert checks[0].status == "error"
-    assert "99-lumi.rules" in checks[0].remedy
+    assert rule in checks[0].remedy
     serial_open.assert_not_called()
     reset.assert_not_called()
 

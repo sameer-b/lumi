@@ -31,7 +31,8 @@ Keep the original author and vendored transport attribution intact.
 - [ ] Rapidly select Faces during a transfer; verify the newest pending choice wins.
 - [ ] Restore a saved Face after restart, offline selection, and interrupted USB transfer.
 - [ ] Test GUI open/close with the daemon enabled and record interruption duration.
-- [ ] Test cold boot, suspend/resume, unplug/replug, and shutdown.
+- [ ] Test cold boot, suspend/resume and shutdown. Deliberate unplug/replug
+  testing is deferred under the [current scope](HARDWARE_VALIDATION.md#current-scope).
 - [ ] Run an overnight soak; record resource use, transfer failures, and recoveries.
 - [ ] Capture `lumi perf --json` before/after the soak, and compare identical
   offline benchmark commands before/after performance changes. Record the exact
