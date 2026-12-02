@@ -102,7 +102,9 @@ ownership. The current installer remains a separate installation method.
   access to VID/PID matches, including generic USB gadget identities. Evaluate
   narrower identity matching and active-seat access; retain an explicit policy
   for headless/linger operation, which active-seat ACLs alone may not cover.
-  Test asleep/awake/reset identities before changing rules. Do not install or
+  A connected awake-node test passed for the serial and raw USB nodes, with
+  exact file/mode/ACL restoration; historical udev tags remained. Asleep/headless
+  policy is still unqualified. Test remaining identities before changing rules. Do not install or
   trigger experimental rules during the rc18 soak.
 - [ ] Audit complete GPL/OFL notices, font provenance and artwork provenance.
   The renderer currently expects bundled font files and checksums; replacing

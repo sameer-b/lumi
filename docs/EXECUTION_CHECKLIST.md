@@ -81,7 +81,7 @@ physical qualification and firmware-versus-USB ACK attribution remain open.
 - [x] Verify the completed rc18 eight-hour report after its scheduled finish: 481 samples, one owner, no recorded application-stage failures; 626 timing fallbacks remain visible.
 - [ ] Complete physical boot/suspend/visual qualification and restore hosted execution.
 
-The running soak is not marked complete. See [trace and job details](reviews/USB_TRACE_RC18_2026-12-01.md).
+The completed soak result is recorded in [package/soak evidence](reviews/ARCH_PACKAGE_2026-12-01.md); the earlier [trace document](reviews/USB_TRACE_RC18_2026-12-01.md) records its running state at that time.
 
 ## Arch official repository preparation
 
@@ -107,7 +107,16 @@ is not a release gate. It remains untested; see the current scope in
 - [x] Observe actual suspend/resume, unchanged settings, automatic recovery and user-confirmed correct video/overlays.
 - [x] Retain the resume write timeout/reset and roughly 22-second first-overlay recovery as a limitation.
 - [x] Prepare a persistent, read-only one-shot checker for the authorized reboot.
-- [ ] Inspect the post-reboot result and obtain a visual observation; cold power-on remains distinct.
+- [x] Inspect the changed boot identity, automatic startup, matching Face/playback, unchanged settings and user-confirmed visible output; cold power-on remains distinct.
 
-See [lifecycle evidence](reviews/LIFECYCLE_2026-12-01.md). No reboot result is
-claimed by preparation alone.
+See [lifecycle evidence](reviews/LIFECYCLE_2026-12-01.md). Warm reboot is verified;
+cold power-on and the suspend recovery delay remain separate.
+
+## Kernel and package permission evidence
+
+- [x] Measure actual kernel scheduler wakeups for the captured owner tasks and CPU idle exits through private perf counters.
+- [x] Read CPU-package energy counters with explicit host-workload/profiler scope; do not claim wall power or controlled idle.
+- [x] Verify candidate 0660/uaccess permissions for the awake panel's serial and raw USB nodes, then restore original rules and ACLs.
+- [ ] Perform controlled before/after kernel/power comparisons, headless/asleep permission tests and full package migration.
+
+See [measurement and permission evidence](reviews/KERNEL_ACTIVITY_2026-12-02.md).

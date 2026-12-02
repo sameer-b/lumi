@@ -30,25 +30,28 @@ transfer (`overlay.tick`, `overlay.transfer`, `service.tick`,
 `needs_review`; the user observation does not erase the timeout. Investigate
 resume latency without reducing unproven transport guards.
 
-## Reboot check prepared, not yet qualified
+## Warm reboot — completed and visually confirmed
 
-A separate one-shot user unit, `lumi-lifecycle-bootcheck.service`, is enabled for
-the authorized reboot. It uses the pinned rc18 environment and waits for an
-actual boot-ID change, the same selected Face, media playing, three consecutive
-ready samples, two advancing overlay frames and unchanged settings hashes. It
-records any application-stage failures and self-disables after writing its
-result. A preflight baseline invocation through the user service manager passed.
+The scheduled reboot occurred. Kernel boot identity changed, and enabled
+`lumi.service` started automatically as PID **1165**. The independent checker
+began at boot uptime 15.3 seconds, before the control socket existed. At uptime
+25.3 seconds it observed the same Face and media playing; two completed overlay
+frames were observed by uptime 40.3 seconds. These are sampled upper bounds,
+not precise first-pixel timings. No application-stage failures were recorded,
+and all monitored settings/assets retained their hashes.
 
-The existing Lumi service is enabled, user lingering is enabled and the root
-filesystem is accessible without a disk-unlock prompt. This does not establish
-desktop auto-login or visual correctness after reboot. A warm reboot also does
-not qualify a cold power-on. Do not mark reboot complete until its new result
-and boot identity are inspected.
+The maintainer then confirmed: **“Yes, video and overlays look correct.”** The
+result therefore includes both startup telemetry and a human visual observation.
+The transient initial unavailable socket is expected while the service starts;
+it is retained in the samples. The checker did not start or repair Lumi to
+manufacture readiness. Its unit disabled itself after writing the result, and
+its archived, inactive unit file was subsequently removed.
 
-Private settings backup, baseline snapshots, raw samples, owner log and probe
-are retained under
+The host now runs kernel `7.3.6-3-cachyos`; the earlier usbmon investigation used
+`7.3.6-1-cachyos`. This warm reboot does not qualify cold power-on or other
+hardware/firmware combinations. The suspend write-timeout limitation above
+remains open.
+
+Private settings backup, baseline snapshots, raw samples, owner log, probe and
+`boot-result.json` are retained under
 `~/.local/state/lumi/validation/lifecycle-20261202T073011Z/`.
-The automatic reboot report will be `boot-result.json` in that directory. The
-probe reads the owner API; it does not repair configuration or restart Lumi to
-manufacture a successful result. The PC reboot is scheduled separately after
-the preparation is saved.

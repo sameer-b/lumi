@@ -25,3 +25,5 @@ include tools/capture_usb_acks.py tools/analyze_usb_acks.py tools/summarize_soak
 include tools/plot_usb_ack_timing.py docs/reviews/usb-ack-timing-2026-12-01.png
 
 recursive-include packaging/arch PKGBUILD *.desktop *.service *.rules *.md LICENSE
+
+include tools/measure_kernel_activity.py
