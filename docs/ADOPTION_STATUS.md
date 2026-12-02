@@ -54,8 +54,8 @@ no recorded failure deltas, one owner, 0.898% average CPU and 74.18–97.14 MiB 
 continuous visual inspection. Earlier upgrades powered off the panel before reopening its stale USB port.
 The negotiated handoff passed three native trials without that error; the actual
 rc15→rc16 installer handoff also passed. Two explicit panel power cycles restored
-playback and settings without initial wake errors. Cold boot and physical
-suspend remains a separate check; deliberate unplug testing is now deferred.
+playback and settings without initial wake errors. Attended suspend and warm reboot are now recorded below; cold power-on remains
+a separate check, and deliberate unplug testing is deferred.
 
 [PR #37 latency evidence](reviews/APPLY_LATENCY_2026-12-01.md): 18/18 requests below
 five seconds, median 4.501 s, maximum 4.578 s. Rc13 follow-up: three requests
@@ -72,14 +72,15 @@ conditional, not a hard deadline.
 
 ## Open evidence and external issues
 
-- [#10 physical validation](https://github.com/sameer-b/lumi/issues/10): cold boot,
-  suspend/resume, shutdown, clean cross-distribution installation,
-  and physical visual validation of new timing/styling. See
+- [#10 physical validation](https://github.com/sameer-b/lumi/issues/10): cold power-on,
+  remaining device variants, cross-distribution installation and physical visual
+  validation of new timing/styling. Attended suspend and warm reboot are recorded
+  below, including the measured recovery delay. See
   [hardware procedure](HARDWARE_VALIDATION.md).
 - The controlled ABBA interval comparison is complete: two equal windows per
   setting observed 0.982% vs 0.378% owner CPU and 32 vs 16 sensor subprocesses at
-  2 vs 30 seconds. RSS overlapped. Actual kernel wakeups and idle/wall-power trials
-  remain; these process measurements are not power measurements.
+  2 vs 30 seconds. RSS overlapped. A kernel wakeup baseline is now recorded below; controlled before/after
+  and idle/wall-power trials remain; these process measurements are not power measurements.
 - [#27 hosted Actions](https://github.com/sameer-b/lumi/issues/27): GitHub returns
   HTTP 422, “Actions has been disabled for this repository.” Required Python
   3.9 core / 3.11 and 3.14 desktop checks remain configured. Under explicit
@@ -119,3 +120,11 @@ maintainer adoption and the native-package follow-ups remain open.
 Deliberate unplug/replug testing is now deferred at the maintainer's request,
 without a hotplug qualification claim. It does not block release or Arch adoption;
 other physical and hosted-execution checks remain open.
+
+The standard [Arch devtools pass](reviews/ARCH_DEVTOOLS_2026-12-02.md) now builds
+rc19 in official core/extra chroots: 581 tests pass, with the expected private
+installer skip. Its entire payload matches the installed candidate. All 12 font
+binaries/full notices match pinned upstream sources and all 21 procedural images
+regenerate exactly. The maintainer confirmed native package video/overlays again.
+Fresh-credential native early boot, remaining identities, hosted execution and
+Arch maintainer adoption remain open.
