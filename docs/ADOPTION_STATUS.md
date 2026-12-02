@@ -51,7 +51,7 @@ continuous visual inspection. Earlier upgrades powered off the panel before reop
 The negotiated handoff passed three native trials without that error; the actual
 rc15→rc16 installer handoff also passed. Two explicit panel power cycles restored
 playback and settings without initial wake errors. Cold boot and physical
-unplug/suspend remain separate checks.
+suspend remains a separate check; deliberate unplug testing is now deferred.
 
 [PR #37 latency evidence](reviews/APPLY_LATENCY_2026-12-01.md): 18/18 requests below
 five seconds, median 4.501 s, maximum 4.578 s. Rc13 follow-up: three requests
@@ -69,7 +69,7 @@ conditional, not a hard deadline.
 ## Open evidence and external issues
 
 - [#10 physical validation](https://github.com/sameer-b/lumi/issues/10): cold boot,
-  suspend/resume, unplug/replug, shutdown, clean cross-distribution installation,
+  suspend/resume, shutdown, clean cross-distribution installation,
   and physical visual validation of new timing/styling. See
   [hardware procedure](HARDWARE_VALIDATION.md).
 - The controlled ABBA interval comparison is complete: two equal windows per
@@ -104,3 +104,7 @@ with a read-only local report scheduled around 22:06 PST. It was **still running
 when this record was committed**; no eight-hour completion is claimed here.
 The service and report paths in the trace document identify the authoritative
 results. Physical visual/lifecycle and hosted-execution gates remain open.
+
+Deliberate unplug/replug testing is now deferred at the maintainer's request,
+without a hotplug qualification claim. It does not block release or Arch adoption;
+other physical and hosted-execution checks remain open.

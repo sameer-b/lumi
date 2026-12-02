@@ -8,7 +8,9 @@ A [working candidate](../packaging/arch/PKGBUILD) now builds from the pinned rc1
 commit. Its [qualification record](reviews/ARCH_PACKAGE_2026-12-01.md) covers a
 clean official-Arch bootstrap, package lifecycle tests and matching rebuilds.
 Attended device-rule/migration validation, final release selection and Arch
-maintainer adoption remain pending.
+maintainer adoption remain pending. Deliberate hotplug recovery testing is
+optional under the [current validation scope](HARDWARE_VALIDATION.md#current-scope);
+older candidate instructions do not make it an acceptance gate.
 
 ## Admission route
 

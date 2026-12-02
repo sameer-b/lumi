@@ -33,7 +33,7 @@ recorded separately; authorized merge exceptions restore branch protection.
 
 These are documented limitations, not completion claims or requests for approval.
 
-- Cold boot, suspend/resume, unplug/replug and shutdown visual validation (#10).
+- Cold boot, suspend/resume and shutdown visual validation (#10).
 - Independent kernel-wakeup/idle-power measurements and cross-distribution clean installs.
 - Firmware-dependent USB settle-time experiments/delta updates; retain conservative transport.
 - Real-time blur/refraction of playing video is unavailable through this panel's compositor.
@@ -52,7 +52,7 @@ and external issues are summarized in [MAINTAINER_ISSUES.md](MAINTAINER_ISSUES.m
 - [x] Ship live sensor age/delayed/missing diagnostics with bounded visible-only reads (#42).
 - [x] Exercise two explicit panel power-off/wake cycles and preserve settings/media.
 - [x] Recheck repository Actions settings and dispatch; external HTTP 422 remains (#27).
-- [ ] Complete independent PC cold-boot/suspend and physical unplug/visual qualification (#10).
+- [ ] Complete independent PC cold-boot/suspend and physical visual qualification (#10).
 - [ ] Restore hosted execution before publishing another official preview.
 
 See [reliability evidence](reviews/RELIABILITY_2026-12-01.md) for exact methods,
@@ -79,7 +79,7 @@ physical qualification and firmware-versus-USB ACK attribution remain open.
 - [x] Add reproducible filtered-capture, analysis and restart-safe report tooling with tests.
 - [x] Start an independent eight-hour rc18 read-only soak and schedule its automatic local report.
 - [x] Verify the completed rc18 eight-hour report after its scheduled finish: 481 samples, one owner, no recorded application-stage failures; 626 timing fallbacks remain visible.
-- [ ] Complete physical boot/suspend/unplug/visual qualification and restore hosted execution.
+- [ ] Complete physical boot/suspend/visual qualification and restore hosted execution.
 
 The running soak is not marked complete. See [trace and job details](reviews/USB_TRACE_RC18_2026-12-01.md).
 
@@ -97,3 +97,7 @@ No AUR upload or official inclusion is claimed.
 
 See [package evidence](reviews/ARCH_PACKAGE_2026-12-01.md) for the candidate,
 559-test result, explained lint warnings and remaining qualification limits.
+
+Deliberate unplug/replug recovery testing is deferred by maintainer direction and
+is not a release gate. It remains untested; see the current scope in
+[hardware validation](HARDWARE_VALIDATION.md#current-scope).

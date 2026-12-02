@@ -6,6 +6,16 @@ not establish visible output, lower safe settle times, or a successful physical
 soak. Do not reboot, suspend, unplug or replace the active installation on an
 unattended maintainer's machine to manufacture evidence.
 
+## Current scope
+
+At the maintainer's request, deliberate unplug/replug testing is deferred and
+is not a release or Arch-package acceptance gate. Hotplug recovery remains
+untested; this does not establish USB reply reliability. Earlier reports and
+the frozen package candidate may list reconnect tests; those are optional under
+this scope. Keep cold boot, suspend/resume, shutdown and ordinary visual/device
+access checks. Reconnecting a device when needed to apply an administrator's
+permission changes is separate from requiring a hotplug recovery test.
+
 ## Record a comparable session
 
 Install the numbered preview through its staged installer. Record release
@@ -45,7 +55,7 @@ Visually check output while media plays, opening/closing the GUI, rapidly
 choosing Faces, changing MHz/GHz, hiding tabs, and recovering from interrupted
 transfers. Record observed interruption duration, missed/incorrect frames,
 reconnects and failures. Separately test clean native installation, menus/taskbar,
-upgrade/rollback/uninstall, cold boot, suspend/resume, unplug/replug and shutdown
+upgrade/rollback/uninstall, cold boot, suspend/resume and shutdown
 when the host is available for disruptive testing. Attach evidence to issue #10.
 
 ## Protocol investigation and conservative fallback
