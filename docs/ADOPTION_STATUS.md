@@ -79,8 +79,8 @@ conditional, not a hard deadline.
   [hardware procedure](HARDWARE_VALIDATION.md).
 - The controlled ABBA interval comparison is complete: two equal windows per
   setting observed 0.982% vs 0.378% owner CPU and 32 vs 16 sensor subprocesses at
-  2 vs 30 seconds. RSS overlapped. A kernel wakeup baseline is now recorded below; controlled before/after
-  and idle/wall-power trials remain; these process measurements are not power measurements.
+  2 vs 30 seconds. RSS overlapped. A kernel wakeup baseline and controlled refresh-delay trial are now recorded
+  below; isolated idle/wall-power trials remain; these process measurements are not power measurements.
 - [#27 hosted Actions](https://github.com/sameer-b/lumi/issues/27): GitHub returns
   HTTP 422, “Actions has been disabled for this repository.” Required Python
   3.9 core / 3.11 and 3.14 desktop checks remain configured. Under explicit
@@ -128,3 +128,9 @@ binaries/full notices match pinned upstream sources and all 21 procedural images
 regenerate exactly. The maintainer confirmed native package video/overlays again.
 Fresh-credential native early boot, remaining identities, hosted execution and
 Arch maintainer adoption remain open.
+
+The [native kernel interval comparison](reviews/KERNEL_INTERVAL_2026-12-02.md)
+now records actual target-task wakeups across four 120-second windows, with the
+same owner, Face and media. All settings hashes were restored and no stage-failure
+deltas occurred. This measures an existing interval choice, not a new software
+version or wall power; the receipt retains whole-host counters separately.

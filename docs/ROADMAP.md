@@ -86,7 +86,8 @@ application. Imported faces must not execute arbitrary code.
   not a controlled before/after comparison.
 - [x] Run a controlled ABBA refresh-interval comparison with the same frozen Face/media; report owner CPU/RSS, provider and frame counts separately.
 - [x] Measure kernel scheduler wakeups for captured owner tasks and CPU idle exits, with explicit thread and host-workload scope; see [native evidence](reviews/KERNEL_ACTIVITY_2026-12-02.md).
-- [ ] Measure controlled idle/wall-power behavior and before/after kernel wakeups; CPU-package energy alone does not establish wall power.
+- [x] Compare actual owner-task kernel wakeups at 2/30/30/2-second refresh delays with frozen Face/media; see [ABBA evidence](reviews/KERNEL_INTERVAL_2026-12-02.md).
+- [ ] Measure controlled idle/wall-power behavior; CPU-package energy alone does not establish wall power.
 - [x] Share owner/preview metric snapshots; poll needed native providers in one
   background sampler at independent intervals with expiring preview demand.
 - [x] Filter overlay polling to providers needed by the active layout.
@@ -118,5 +119,6 @@ Unknown/missing replies use full conservative windows and may exceed five second
 queueing, reconnects and startup also fall outside that target. A complete ACK is
 not an independent visual acknowledgment. Attended warm reboot and suspend recovery are now recorded; cold power-on and
 the resume recovery delay remain open. Kernel wakeup counts are measured, while
-controlled before/after and idle/wall-power comparisons remain open. See
+the controlled refresh-delay comparison is now recorded. Isolated idle/wall-power
+and future software-version comparisons remain open. See
 [execution checklist](EXECUTION_CHECKLIST.md) and [adoption status](ADOPTION_STATUS.md).

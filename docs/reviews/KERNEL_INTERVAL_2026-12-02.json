@@ -1,0 +1,228 @@
+{
+  "metadata": {
+    "kernel": "7.3.6-3-cachyos",
+    "package": "lumi 0.2.0rc19-1",
+    "sequence": [
+      2,
+      30,
+      30,
+      2
+    ],
+    "warmup_s": 20,
+    "window_s": 120,
+    "capture_tool_sha256": "66c79616146a9e3bff383ca01a6b45966923b8135404aa10893c069202ff6a59",
+    "desktop": "GNOME/Wayland",
+    "distribution": "CachyOS",
+    "scope": "Controlled refresh-delay comparison; no version change, host isolation or wall-power equipment. Same frozen Face/media and target owner."
+  },
+  "windows": [
+    {
+      "index": 1,
+      "delay_s": 2,
+      "kernel_elapsed_s": 120.00301349799884,
+      "owner_elapsed_s": 120.21685815800083,
+      "owner_pid": 112589,
+      "owner_cpu_s": 1.7044107239999988,
+      "owner_cpu_percent": 1.41778012677714,
+      "rss_before_mib": 52.671875,
+      "rss_after_mib": 50.92578125,
+      "frames": 16,
+      "provider_subprocesses": 16,
+      "fallbacks": 0,
+      "owner_task_wakeups": 62870,
+      "owner_task_wakeups_per_s": 523.9035101485049,
+      "system_cpu_idle_exits": 1974736,
+      "system_cpu_idle_exits_per_s": 16455.72008933701,
+      "cpu_package_energy": [
+        {
+          "name": "package-0",
+          "joules": 2230.782497,
+          "mean_package_w": 18.5893873159877,
+          "start_uj": 42640790131,
+          "end_uj": 44871572628,
+          "range_uj": 262143328850,
+          "wrapped_once": false
+        }
+      ],
+      "captured_task_count": 3,
+      "new_end_tids": [],
+      "owner_identity_unchanged": true,
+      "online_cpus_unchanged": true,
+      "minimum_running_fraction": 1.0,
+      "host_busy_percent": 3.414906133789473,
+      "host_load_before": [
+        "1.02",
+        "0.90",
+        "0.78"
+      ],
+      "host_load_after": [
+        "0.94",
+        "0.91",
+        "0.80"
+      ],
+      "stage_failure_delta": 0
+    },
+    {
+      "index": 2,
+      "delay_s": 30,
+      "kernel_elapsed_s": 120.00289848300054,
+      "owner_elapsed_s": 120.2053787420009,
+      "owner_pid": 112589,
+      "owner_cpu_s": 0.5484661350000017,
+      "owner_cpu_percent": 0.45627420398315544,
+      "rss_before_mib": 51.8203125,
+      "rss_after_mib": 50.953125,
+      "frames": 4,
+      "provider_subprocesses": 8,
+      "fallbacks": 0,
+      "owner_task_wakeups": 16801,
+      "owner_task_wakeups_per_s": 140.00495165023042,
+      "system_cpu_idle_exits": 1469084,
+      "system_cpu_idle_exits_per_s": 12242.070971378318,
+      "cpu_package_energy": [
+        {
+          "name": "package-0",
+          "joules": 1795.481854,
+          "mean_package_w": 14.961987391115773,
+          "start_uj": 45270778698,
+          "end_uj": 47066260552,
+          "range_uj": 262143328850,
+          "wrapped_once": false
+        }
+      ],
+      "captured_task_count": 3,
+      "new_end_tids": [],
+      "owner_identity_unchanged": true,
+      "online_cpus_unchanged": true,
+      "minimum_running_fraction": 1.0,
+      "host_busy_percent": 2.5550082412003343,
+      "host_load_before": [
+        "0.96",
+        "0.92",
+        "0.81"
+      ],
+      "host_load_after": [
+        "0.90",
+        "0.98",
+        "0.85"
+      ],
+      "stage_failure_delta": 0
+    },
+    {
+      "index": 3,
+      "delay_s": 30,
+      "kernel_elapsed_s": 120.00314410399915,
+      "owner_elapsed_s": 120.2152939309999,
+      "owner_pid": 112589,
+      "owner_cpu_s": 0.5119376379999991,
+      "owner_cpu_percent": 0.4258506727886358,
+      "rss_before_mib": 51.83984375,
+      "rss_after_mib": 51.84375,
+      "frames": 4,
+      "provider_subprocesses": 8,
+      "fallbacks": 0,
+      "owner_task_wakeups": 16732,
+      "owner_task_wakeups_per_s": 139.4296801548752,
+      "system_cpu_idle_exits": 1393378,
+      "system_cpu_idle_exits_per_s": 11611.179110377701,
+      "cpu_package_energy": [
+        {
+          "name": "package-0",
+          "joules": 1740.740539,
+          "mean_package_w": 14.505791094035086,
+          "start_uj": 47442957952,
+          "end_uj": 49183698491,
+          "range_uj": 262143328850,
+          "wrapped_once": false
+        }
+      ],
+      "captured_task_count": 3,
+      "new_end_tids": [],
+      "owner_identity_unchanged": true,
+      "online_cpus_unchanged": true,
+      "minimum_running_fraction": 1.0,
+      "host_busy_percent": 2.474983353718142,
+      "host_load_before": [
+        "0.59",
+        "0.90",
+        "0.83"
+      ],
+      "host_load_after": [
+        "0.58",
+        "0.81",
+        "0.81"
+      ],
+      "stage_failure_delta": 0
+    },
+    {
+      "index": 4,
+      "delay_s": 2,
+      "kernel_elapsed_s": 120.00304596100068,
+      "owner_elapsed_s": 120.19445684099992,
+      "owner_pid": 112589,
+      "owner_cpu_s": 1.7990961839999997,
+      "owner_cpu_percent": 1.4968212605510973,
+      "rss_before_mib": 54.37890625,
+      "rss_after_mib": 55.26171875,
+      "frames": 15,
+      "provider_subprocesses": 16,
+      "fallbacks": 5,
+      "owner_task_wakeups": 59775,
+      "owner_task_wakeups_per_s": 498.1123564099035,
+      "system_cpu_idle_exits": 1544814,
+      "system_cpu_idle_exits_per_s": 12873.123241405414,
+      "cpu_package_energy": [
+        {
+          "name": "package-0",
+          "joules": 1762.915775,
+          "mean_package_w": 14.690591900249958,
+          "start_uj": 49566588563,
+          "end_uj": 51329504338,
+          "range_uj": 262143328850,
+          "wrapped_once": false
+        }
+      ],
+      "captured_task_count": 3,
+      "new_end_tids": [],
+      "owner_identity_unchanged": true,
+      "online_cpus_unchanged": true,
+      "minimum_running_fraction": 1.0,
+      "host_busy_percent": 2.464271372215529,
+      "host_load_before": [
+        "0.52",
+        "0.78",
+        "0.80"
+      ],
+      "host_load_after": [
+        "0.47",
+        "0.73",
+        "0.78"
+      ],
+      "stage_failure_delta": 0
+    }
+  ],
+  "groups": [
+    {
+      "delay_s": 2,
+      "windows": 2,
+      "kernel_elapsed_s": 240.00605945899952,
+      "owner_cpu_percent": 1.4572970111721075,
+      "wakeups": 122645,
+      "wakeups_per_s": 511.00793153496016,
+      "frames": 31,
+      "provider_subprocesses": 32
+    },
+    {
+      "delay_s": 30,
+      "windows": 2,
+      "kernel_elapsed_s": 240.00604258699968,
+      "owner_cpu_percent": 0.4410618110374682,
+      "wakeups": 33533,
+      "wakeups_per_s": 139.71731560818782,
+      "frames": 8,
+      "provider_subprocesses": 16
+    }
+  ],
+  "completed": true,
+  "settings_restored": true
+}
