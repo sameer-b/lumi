@@ -6,9 +6,23 @@ the cooling pump or fans.
 
 | Hardware | Evidence | Limitations |
 | --- | --- | --- |
-| ID-COOLING 2.1-inch round rev C, ROM 89 | Physical development testing of stored video, overlays, and USB recovery before the persistent-owner refactor | Full overlay updates roughly every 10 seconds; persistent-owner continuity/soak validation pending |
+| ID-COOLING 2.1-inch round rev C, ROM 89 | User-confirmed video/overlays with the persistent owner and native pacman package; completed eight-hour observations; attended suspend and warm reboot | Missing replies retain conservative waits; suspend needed a timeout/reset and about 22 seconds to its first completed overlay. Cold power-on and native fresh-credential early boot remain pending |
 | Other rev C sizes and firmware | Transport has size options; no physical validation recorded here | Experimental; UI, empty-mask workaround, and media pipeline assume a round 480×480 panel |
 | NVIDIA sensors | Parser fixtures | No physical NVIDIA validation recorded |
+
+Current native evidence is from CachyOS, GNOME/Wayland and Python 3.14.
+The local rc19 pacman candidate has [validated migration and ownership](reviews/ARCH_NATIVE_2026-12-02.md),
+[package-aware rollback protection](reviews/PACKAGE_GUARD_2026-12-02.md),
+and a [standard official-Arch devtools build](reviews/ARCH_DEVTOOLS_2026-12-02.md).
+The clean chroot checks packaging and offscreen behavior; it does not establish
+physical compatibility with every Arch desktop or device. Official Arch repository
+admission remains pending. The current candidate is not a newly published release.
+
+See [lifecycle evidence](reviews/LIFECYCLE_2026-12-01.md) and the completed
+[rc18 soak](reviews/ARCH_PACKAGE_2026-12-01.md). Short Face application trials
+achieved roughly 4.5 seconds on ROM89; queues and fallback transfers can take
+longer. Refresh delay is additional to transfer time, and clocks may schedule
+at their visible boundaries. No fixed frame-rate guarantee is made.
 
 Known USB identifiers support detection; they do not establish that every device
 using those identifiers is compatible. Firmware acknowledgments do not verify
@@ -23,14 +37,17 @@ The automated jobs use Ubuntu 24.04, install the built wheel outside the checkou
 and exercise real isolated staged installs/rollback. This is clean headless CI
 coverage; native desktop/menu and physical-device validation remain release
 tasks in issue #10. Version 0.2.0rc1 is a qualified preview, not a claim that
-those native/physical checks passed.
+those native/physical checks passed. Later local checks are linked above.
+Hosted execution currently returns HTTP 422 (#27); newer local results do not
+substitute for rerunning the complete configured hosted matrix before publication.
 
 For a new compatibility report, provide:
 
 - Lumi version/commit, panel model, dimensions, and firmware if available.
 - Distribution, Python version, desktop, and Wayland/X11.
 - Cold boot, stored image/video, face/overlay changes, suspend/resume,
-  unplug/replug, and shutdown results.
+  and shutdown results. Deliberate unplug/replug remains optional under the
+  [current validation scope](HARDWARE_VALIDATION.md#current-scope).
 - Whether playback survived opening/closing the GUI and an overnight run.
 - Relevant logs, visible output, and measured update cadence.
 

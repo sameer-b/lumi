@@ -121,7 +121,8 @@ cold power-on and the suspend recovery delay remain separate.
 - [x] Read CPU-package energy counters with explicit host-workload/profiler scope; do not claim wall power or controlled idle.
 - [x] Verify candidate 0660/uaccess permissions for the awake panel's serial and raw USB nodes, then restore original rules and ACLs.
 - [x] Complete full native package migration with preserved settings and user-confirmed output.
-- [ ] Perform controlled before/after kernel/power comparisons and remaining headless/asleep permission tests.
+- [x] Complete a controlled refresh-delay kernel-wakeup comparison with the same frozen Face/media and restore exact settings.
+- [ ] Perform isolated idle/wall-power comparisons and remaining headless/asleep permission tests.
 
 See [measurement and permission evidence](reviews/KERNEL_ACTIVITY_2026-12-02.md).
 
@@ -140,3 +141,6 @@ core/private, package-owned command and real native package rollback evidence.
 
 Standard [devtools and provenance evidence](reviews/ARCH_DEVTOOLS_2026-12-02.md)
 records 581 passing tests, identical installed payload and complete asset notices.
+
+The [kernel interval trial](reviews/KERNEL_INTERVAL_2026-12-02.md) adds actual
+perf wakeup counts; it does not claim wall power or a software-version comparison.
