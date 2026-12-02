@@ -101,8 +101,8 @@ ownership. The current installer remains a separate installation method.
 - [ ] Retarget a qualified published release before the maintainer proposal;
   the current source is an immutable rc19 commit, not a new official release.
 - [x] Supply a distribution desktop entry and service with absolute system
-  paths. The current service assumes installer rewriting; the desktop entry
-  currently comes from the per-user installer.
+  paths. Package integration is independent of the per-user installer
+  rewriting used for private installations.
 - [ ] Complete USB access review with the prospective packager. The candidate
   replaces legacy broad 0666 rules with known VID/PID-and-serial matches,
   0660/uaccess and an explicit uucp option for headless operation. Native
