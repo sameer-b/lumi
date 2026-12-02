@@ -33,9 +33,11 @@ class InstallationContext:
         return 'Reinstall Lumi with .[gui,sensors] or rerun ./install.sh.'
 
     def device_remedy(self):
-        if self.kind in ('package', 'system'):
+        if self.kind == 'package':
             return ('Check the packaged 70-lumi.rules, active-session access and local rule overrides. '
                     'For headless use, check the documented uucp policy and service group credentials.')
+        if self.kind == 'system':
+            return 'Check this system installation\'s USB rules and user/device access policy.'
         return 'Install 99-lumi.rules and reconnect the panel.'
 
 

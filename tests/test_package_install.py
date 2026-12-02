@@ -65,6 +65,8 @@ def test_ambiguous_system_ownership_never_allows_private_rollback(system_copy, r
         context = package_install.installation_context()
     assert context.kind == 'system'
     assert context.private_installer_error() is not None
+    assert '70-lumi.rules' not in context.device_remedy()
+    assert 'uucp' not in context.device_remedy()
 
 
 @pytest.mark.parametrize('args', [['--rollback'], ['--no-daemon']])
