@@ -88,7 +88,8 @@ The completed soak result is recorded in [package/soak evidence](reviews/ARCH_PA
 - [x] Research the official admission route without AUR publication; document the maintainer decision and possible driver exception.
 - [x] Inspect current installer/dependencies and identify distribution packaging and migration gaps.
 - [x] Build and validate a pinned rc18 candidate in a clean official Arch environment; test pacman lifecycle and matching rebuilds.
-- [ ] Validate attended migration/device permissions and repeat the prospective maintainer's devtools build.
+- [x] Validate native migration, unchanged settings, user-confirmed output and a fresh connection under packaged device permissions.
+- [ ] Verify fresh-credential native early boot/remaining identities and repeat the prospective maintainer's devtools build.
 - [ ] Obtain an interested Arch maintainer and complete official inclusion review.
 
 See [Arch distribution plan](ARCH_DISTRIBUTION.md) for the dependency mapping,
@@ -120,3 +121,13 @@ cold power-on and the suspend recovery delay remain separate.
 - [ ] Perform controlled before/after kernel/power comparisons, headless/asleep permission tests and full package migration.
 
 See [measurement and permission evidence](reviews/KERNEL_ACTIVITY_2026-12-02.md).
+
+## Native package follow-up
+
+- [x] Install the validated package without upgrading/removing existing dependencies; preserve rollback environments and managed overrides.
+- [x] Verify native paths, service enablement, package integrity, fonts and successful display restoration.
+- [x] Retire the legacy 0666 rule; validate active-session access and fresh-process uucp access without a named-user ACL.
+- [ ] Add package-aware CLI rollback protection before wider distribution.
+
+See [native migration evidence](reviews/ARCH_NATIVE_2026-12-02.md). Official Arch
+acceptance is not implied by a successful local installation.

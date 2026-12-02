@@ -7,10 +7,15 @@ preparation plan; Lumi has not been accepted or submitted to Arch.
 A [working candidate](../packaging/arch/PKGBUILD) now builds from the pinned rc18
 commit. Its [qualification record](reviews/ARCH_PACKAGE_2026-12-01.md) covers a
 clean official-Arch bootstrap, package lifecycle tests and matching rebuilds.
-Attended device-rule/migration validation, final release selection and Arch
-maintainer adoption remain pending. Deliberate hotplug recovery testing is
+Remaining device identities, fresh-credential early boot, final release
+selection and Arch maintainer adoption remain pending. Deliberate hotplug recovery testing is
 optional under the [current validation scope](HARDWARE_VALIDATION.md#current-scope);
 older candidate instructions do not make it an acceptance gate.
+
+The [native migration](reviews/ARCH_NATIVE_2026-12-02.md) is now validated on
+the maintainer's CachyOS host with unchanged settings, user-confirmed output
+and a fresh serial open under the package rules. Fresh-credential early boot,
+remaining identities and the package-aware rollback guard remain open.
 
 ## Admission route
 
@@ -110,7 +115,7 @@ ownership. The current installer remains a separate installation method.
   The renderer currently expects bundled font files and checksums; replacing
   them with distro fonts requires a deliberate compatibility design. Include
   font licenses even if a later package splits font assets.
-- [ ] Design migration from the per-user installation: its launcher can shadow
+- [x] Validate managed migration from the per-user installation: its launcher can shadow
   `/usr/bin/lumi`, its desktop entry can shadow the system entry, and its user
   service can override the packaged unit. Back up settings, identify managed
   files, retain rollback, and test a controlled owner handoff. Never delete
@@ -136,8 +141,11 @@ ownership. The current installer remains a separate installation method.
   accidental build paths. Compare independent rebuilds and investigate drift.
 - [x] Test fresh install, pkgrel upgrade, removal/reinstall and user-file
   preservation in the disposable Arch environment.
-- [ ] Test attended migration from the private installation and physical panel
-  access. Keep these checks separate from package lifecycle qualification.
+- [x] Test migration from the private installation, active-session access and
+  a new native-owner connection, with user-confirmed panel output.
+- [ ] Qualify fresh-credential early boot and remaining identities. Keep these
+  checks separate from package lifecycle qualification.
+- [ ] Guard package-managed CLI rollback against invoking the private installer.
 - [ ] Finish our existing soak, hardware evidence and hosted CI gates before
   calling a release broadly qualified. These are Lumi's project gates, not a
   claim that Arch mandates this specific soak or CI provider.
