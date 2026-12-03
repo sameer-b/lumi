@@ -1,7 +1,8 @@
 //! USB-serial connection and core lifecycle for Lumi's rev C panels.
 
 use lumi_protocol::{
-    COMMAND_BYTES, brightness_byte, command_packet, hello_packet, orientation_options_packet,
+    COMMAND_BYTES, EncodedOverlay, brightness_byte, bulk_packets, command_packet, hello_packet,
+    orientation_options_packet,
 };
 use serialport::{ClearBuffer, FlowControl, SerialPort};
 use std::io::{self, Read, Write};
@@ -549,6 +550,163 @@ impl<T: PanelIo> RevCPanel<T> {
             .collect())
     }
 
+    /// Transfer overlay colors and visibility mask using the panel's persistent overlay layer.
+    ///
+    /// The default keeps the conservative three-second mask window used by
+    /// the Python application. A caller that confirms the 2.1-inch model and
+    /// ROM 89 can opt into the shorter acknowledgment-based settle profile.
+    ///
+    /// # Errors
+    /// Returns an I/O error for dimension mismatch, transport failure, invalid
+    /// panel acknowledgments, or replies that fail to settle within bounds.
+    pub fn push_overlay(&mut self, frame: &EncodedOverlay) -> io::Result<OverlayTransfer> {
+        self.push_overlay_with_timing(frame, OverlayTiming::Conservative)
+    }
+
+    /// Transfer with a caller-selected settle profile. Use `Rom89TwoInch` only
+    /// when the selected device configuration confirms the 2.1-inch 480x480
+    /// panel; resolution alone also matches other models.
+    ///
+    /// # Errors
+    /// Returns the same errors as [`Self::push_overlay`].
+    pub fn push_overlay_with_timing(
+        &mut self,
+        frame: &EncodedOverlay,
+        timing: OverlayTiming,
+    ) -> io::Result<OverlayTransfer> {
+        if frame.width != u32::from(self.width)
+            || frame.height != u32::from(self.height)
+            || frame.bgra.len() != usize::from(self.width) * usize::from(self.height) * 4
+            || frame.mask.is_empty()
+            || frame.mask.len() % 5 != 0
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Encoded overlay dimensions or payloads do not match the panel.",
+            ));
+        }
+
+        self.io.clear_input()?;
+        self.command(
+            0xCA,
+            u32::try_from(frame.bgra.len()).map_err(|_| invalid_overlay())?,
+            &[],
+            0,
+        )?;
+        let init_reply = self.read_text(Duration::from_secs(2), false)?;
+        reject_overlay_error(&init_reply)?;
+        for packet in bulk_packets(&frame.bgra) {
+            self.io.write_all(&packet)?;
+        }
+        self.io.flush_output()?;
+
+        let responsive_model = timing == OverlayTiming::Rom89TwoInch
+            && self.width == 480
+            && self.height == 480
+            && self.rom_version == 89;
+        let (color_reply, recognized) = if responsive_model {
+            self.read_overlay_ack(Duration::from_secs(2), Duration::from_millis(500))?
+        } else {
+            (self.read_text(Duration::from_secs(2), false)?, false)
+        };
+        reject_overlay_error(&color_reply)?;
+        let responsive = responsive_model && recognized;
+
+        let mut mask_packet = frame.mask.clone();
+        mask_packet.extend_from_slice(&[0xEF, 0x69]);
+        self.command(
+            0xD0,
+            u32::try_from(mask_packet.len()).map_err(|_| invalid_overlay())?,
+            &[],
+            0,
+        )?;
+        let mask_init_reply = self.read_text(Duration::from_millis(300), false)?;
+        reject_overlay_error(&mask_init_reply)?;
+        for packet in bulk_packets(&mask_packet) {
+            self.io.write_all(&packet)?;
+        }
+        self.io.flush_output()?;
+        let mask_reply = self.read_text(
+            if responsive {
+                Duration::from_secs(1)
+            } else {
+                Duration::from_secs(3)
+            },
+            false,
+        )?;
+        reject_overlay_error(&mask_reply)?;
+
+        Ok(OverlayTransfer {
+            profile: if responsive {
+                OverlayProfile::Responsive
+            } else {
+                OverlayProfile::Conservative
+            },
+            color_reply,
+            mask_reply,
+        })
+    }
+
+    fn read_overlay_ack(
+        &mut self,
+        timeout: Duration,
+        settle: Duration,
+    ) -> io::Result<(String, bool)> {
+        if timeout < Duration::from_millis(100)
+            || timeout > Duration::from_secs(30)
+            || settle < Duration::from_millis(100)
+            || settle > timeout
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Overlay acknowledgment windows are outside supported bounds.",
+            ));
+        }
+        let start = Instant::now();
+        let mut deadline = start + timeout;
+        let hard_end = deadline + Duration::from_secs(1);
+        let mut last_data = start;
+        let mut bytes = Vec::new();
+        let mut buffer = [0_u8; 4096];
+        let mut recognized = false;
+        while Instant::now() < deadline {
+            let count = self.io.read_available(&mut buffer)?;
+            if count > 0 {
+                if bytes.len() + count > 64 * 1024 {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        "Overlay reply exceeded 64 KiB",
+                    ));
+                }
+                bytes.extend_from_slice(&buffer[..count]);
+                last_data = Instant::now();
+                let text = String::from_utf8_lossy(&bytes);
+                reject_overlay_error(&text)?;
+                recognized =
+                    text.trim_end_matches(['\0', ' ', '\r', '\n']) == "seq_png_init_sucess";
+                deadline = hard_end.min(deadline.max(last_data + settle));
+            } else {
+                let now = Instant::now();
+                if recognized && now.duration_since(last_data) >= settle {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(25));
+            }
+        }
+        if deadline == hard_end {
+            return Err(io::Error::new(
+                io::ErrorKind::TimedOut,
+                "Overlay acknowledgment did not settle within the bounded drain",
+            ));
+        }
+        Ok((
+            String::from_utf8_lossy(&bytes)
+                .trim_end_matches(['\0', ' ', '\r', '\n'])
+                .to_owned(),
+            recognized,
+        ))
+    }
+
     /// Create and stream a panel file in 254,976-byte blocks using 249-byte payload writes.
     ///
     /// # Errors
@@ -650,6 +808,47 @@ pub struct Capacity {
     pub total_kb: u64,
     pub used_kb: u64,
     pub free_kb: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OverlayProfile {
+    Responsive,
+    Conservative,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum OverlayTiming {
+    #[default]
+    Conservative,
+    Rom89TwoInch,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OverlayTransfer {
+    pub profile: OverlayProfile,
+    pub color_reply: String,
+    pub mask_reply: String,
+}
+
+fn invalid_overlay() -> io::Error {
+    io::Error::new(
+        io::ErrorKind::InvalidInput,
+        "Overlay payload exceeds the panel protocol bounds.",
+    )
+}
+
+fn reject_overlay_error(reply: &str) -> io::Result<()> {
+    if ["error", "fail", "invalid"]
+        .iter()
+        .any(|word| reply.to_ascii_lowercase().contains(word))
+    {
+        let preview: String = reply.chars().take(160).collect();
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("Panel rejected overlay: {preview}"),
+        ));
+    }
+    Ok(())
 }
 
 fn invalid_path() -> io::Error {
@@ -899,5 +1098,41 @@ mod tests {
         );
         assert_eq!(progress.first().unwrap().1, 0.0);
         assert_eq!(progress.last().unwrap().1, -1.0);
+    }
+
+    #[test]
+    fn overlay_transfer_uses_color_then_mask_protocol_and_ack_profile() {
+        let fake = FakeIo {
+            reads: VecDeque::from([
+                padded_reply(b"chs_2.1.89", 23),
+                b"color_init".to_vec(),
+                b"seq_png_init_sucess".to_vec(),
+                b"mask_init".to_vec(),
+                b"mask_success".to_vec(),
+            ]),
+            ..FakeIo::default()
+        };
+        let mut panel = RevCPanel::connect(fake, 480, 480).unwrap();
+        let frame = EncodedOverlay {
+            width: 480,
+            height: 480,
+            bgra: vec![0; 480 * 480 * 4],
+            mask: vec![0, 0, 0, 0, 1],
+        };
+        let transfer = panel
+            .push_overlay_with_timing(&frame, OverlayTiming::Rom89TwoInch)
+            .unwrap();
+        assert_eq!(transfer.profile, OverlayProfile::Responsive);
+        assert_eq!(transfer.color_reply, "seq_png_init_sucess");
+        assert_eq!(transfer.mask_reply, "mask_success");
+
+        let fake = panel.into_inner();
+        let mask_command = 2 + frame.bgra.len().div_ceil(249);
+        assert_eq!(fake.writes[1], command_packet(0xCA, 480 * 480 * 4, &[], 0));
+        assert_eq!(fake.writes[mask_command], command_packet(0xD0, 7, &[], 0));
+        assert_eq!(
+            &fake.writes[mask_command + 1][..7],
+            &[0, 0, 0, 0, 1, 0xEF, 0x69]
+        );
     }
 }

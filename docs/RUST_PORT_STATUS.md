@@ -18,8 +18,9 @@ only qualified application and the panel's only production owner.
   detection, wake-up polling, exclusive 115200 baud RTS/CTS serial opening,
   HELLO/ROM identification, byte-matched screen, brightness, and portrait
   startup commands, plus stored media play/image/delete/list/capacity and
-  streamed uploads with progress callbacks. Transport and media commands have
-  fake-I/O tests; no physical panel is touched.
+  streamed uploads with progress callbacks. It also transfers overlay color
+  frames and visibility masks with bounded acknowledgment handling. Transport,
+  media, and overlay commands have fake-I/O tests; no physical panel is touched.
 - `lumi-settings`: generic JSON persistence with schema guards, process locks,
   atomic writes, backups, and corrupt-file recovery.
 - `lumi-sensors`: initial Linux `/proc` and `sysfs` CPU, memory, frequency,
@@ -42,7 +43,7 @@ only qualified application and the panel's only production owner.
   apply timings, and idle ticks. It still needs the Rust panel session as its
   executor and secure upload descriptor pinning.
 
-Current automated validation: **65 Rust tests pass** and strict workspace
+Current automated validation: **66 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 
