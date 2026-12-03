@@ -174,6 +174,6 @@ physical action needed for every remaining gate. The full roadmap is incomplete.
   wheel/sdist; verify byte-identical runtime payloads and static audit.
 - [x] Build and inspect the standard Arch rc20 candidate and confirm the
   package contains no private media or backup.
-- [ ] Merge the audited change and install it while preserving current settings.
+- [x] Merge the audited change and install it while preserving current settings.
 
 See [default setup and restore evidence](reviews/DEFAULT_SETUP_2026-12-02.md).

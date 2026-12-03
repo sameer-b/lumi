@@ -23,12 +23,12 @@ audit PRs, automatic merges and staged native installs with rollback.
 | #44 | Protected installation cleanup and bounded ACK/fallback diagnostics |
 | #45 | Local favorites/tags and editor keyboard nudging/reordering/undo |
 
-The active installation is the local native **0.2.0rc19-1** pacman candidate.
-Its **113 runtime resources** match the audited wheel and pacman reports 283
-files with zero alterations. [Guard qualification](reviews/PACKAGE_GUARD_2026-12-02.md)
-records 581 desktop/archive tests plus the separately passing private-installer
-smoke, 524 core tests with 58 expected skips, actual package-owned refusals and
-native upgrade/downgrade/re-upgrade. The original [native migration](reviews/ARCH_NATIVE_2026-12-02.md)
+The active installation is the local native **0.2.0rc20-1** pacman candidate.
+Pacman reports 290 files with zero alterations. The rc19
+[guard qualification](reviews/PACKAGE_GUARD_2026-12-02.md) records 581
+desktop/archive tests plus the separately passing private-installer smoke, 524
+core tests with 58 expected skips, actual package-owned refusals and native
+upgrade/downgrade/re-upgrade. The original [native migration](reviews/ARCH_NATIVE_2026-12-02.md)
 retained its environments/settings for rollback; they are not active. Earlier
 cleanup reduced those environments from about 14G to 2.3G. See the historical
 [organization evidence](reviews/ORGANIZATION_2026-12-01.md).
@@ -155,5 +155,6 @@ selected video and settings are kept in a separate private backup, never in
 public source or the package. A 72-file archive passed a fresh-home restore
 rehearsal with payload hashes checked and the video path relocated. Python
 3.9/3.11 qualification, static checks, and a clean official Arch chroot build
-pass. The native rc20 installation remains for this change. See
+pass. The native rc20 installation preserved settings and restored the running
+Face/video. See
 [default setup and restore evidence](reviews/DEFAULT_SETUP_2026-12-02.md).
