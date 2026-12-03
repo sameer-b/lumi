@@ -7,6 +7,7 @@ use serde_json::{Map, Value};
 use std::fmt;
 
 pub mod bundle;
+pub mod compile;
 pub mod editor;
 pub mod font_catalog;
 pub mod library;
