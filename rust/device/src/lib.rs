@@ -629,6 +629,22 @@ impl<T: PanelIo> RevCPanel<T> {
         self.push_overlay_with_timing(frame, OverlayTiming::Conservative)
     }
 
+    /// Hide the persistent overlay using the nonempty corner-pixel mask.
+    ///
+    /// Empty masks can leave the panel ignoring subsequent overlay frames.
+    ///
+    /// # Errors
+    /// Returns transport or reply-drain errors.
+    pub fn clear_overlay(&mut self) -> io::Result<()> {
+        let payload = [0, 0, 0, 0, 1, 0xEF, 0x69];
+        self.command(0xD0, 7, &[], 0)?;
+        for packet in bulk_packets(&payload) {
+            self.io.write_all(&packet)?;
+        }
+        let _ = self.read_text(Duration::from_secs(1), true)?;
+        Ok(())
+    }
+
     /// Transfer with a caller-selected settle profile. Use `Rom89TwoInch` only
     /// when the selected device configuration confirms the 2.1-inch 480x480
     /// panel; resolution alone also matches other models.
@@ -1337,5 +1353,19 @@ mod tests {
         assert_eq!(&fake.writes[4][..249], &frame[..249]);
         assert_eq!(fake.writes[4][249], 0);
         assert_eq!(fake.writes[4 + packets], command_packet(0xCF, 1, &[], 0));
+    }
+
+    #[test]
+    fn clearing_overlay_preserves_nonempty_mask_workaround() {
+        let fake = FakeIo {
+            reads: VecDeque::from([padded_reply(b"chs_2.1.89", 23)]),
+            ..FakeIo::default()
+        };
+        let mut panel = RevCPanel::connect(fake, 480, 480).unwrap();
+        panel.clear_overlay().unwrap();
+        let fake = panel.into_inner();
+        assert_eq!(fake.writes[1], command_packet(0xD0, 7, &[], 0));
+        assert_eq!(&fake.writes[2][..7], &[0, 0, 0, 0, 1, 0xEF, 0x69]);
+        assert!(fake.writes[2][7..].iter().all(|byte| *byte == 0));
     }
 }

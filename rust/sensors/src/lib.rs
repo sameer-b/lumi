@@ -242,12 +242,18 @@ pub fn parse_cpu_ticks(contents: &str) -> Option<(u64, u64)> {
     let values: Vec<u64> = line
         .split_whitespace()
         .skip(1)
-        .filter_map(|value| value.parse().ok())
-        .collect();
+        .map(str::parse)
+        .collect::<Result<_, _>>()
+        .ok()?;
     if values.len() < 4 {
         return None;
     }
-    let total = values.iter().copied().sum::<u64>();
+    // Linux includes guest ticks in user/nice already. Match psutil by
+    // excluding those counters rather than counting virtual CPU work twice.
+    let total = values
+        .iter()
+        .take(8)
+        .try_fold(0_u64, |sum, value| sum.checked_add(*value))?;
     let idle = values[3].saturating_add(values.get(4).copied().unwrap_or(0));
     Some((total.saturating_sub(idle), total))
 }
@@ -257,7 +263,11 @@ pub fn parse_cpu_ticks(contents: &str) -> Option<(u64, u64)> {
 pub fn cpu_load(previous: (u64, u64), current: (u64, u64)) -> Option<f64> {
     let total = current.1.checked_sub(previous.1)?;
     let busy = current.0.checked_sub(previous.0)?;
-    (total > 0).then(|| clamp01(busy as f64 / total as f64) * 100.0)
+    Some(if total == 0 {
+        0.0
+    } else {
+        (clamp01(busy as f64 / total as f64) * 1000.0).round_ties_even() / 10.0
+    })
 }
 
 #[must_use]
@@ -450,6 +460,17 @@ mod tests {
         let before = parse_cpu_ticks("cpu 10 0 10 70 10 0 0 0\n").unwrap();
         let after = parse_cpu_ticks("cpu 20 0 20 130 10 0 0 0\n").unwrap();
         assert_eq!(cpu_load(before, after), Some(25.0));
+    }
+
+    #[test]
+    fn cpu_load_excludes_guest_ticks_rejects_malformed_input_and_rounds_like_psutil() {
+        let before = parse_cpu_ticks("cpu 10 0 10 70 10 0 0 0 5 0\n").unwrap();
+        let after = parse_cpu_ticks("cpu 20 0 20 130 10 0 0 0 15 0\n").unwrap();
+        assert_eq!(cpu_load(before, after), Some(25.0));
+        assert_eq!(cpu_load((0, 0), (1, 3)), Some(33.3));
+        assert_eq!(cpu_load((10, 20), (10, 20)), Some(0.0));
+        assert!(parse_cpu_ticks("cpu 10 broken 10 70 10\n").is_none());
+        assert!(parse_cpu_ticks("cpu 18446744073709551615 1 1 1\n").is_none());
     }
 
     #[test]

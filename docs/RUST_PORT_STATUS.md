@@ -11,7 +11,9 @@ only qualified application and the panel's only production owner.
   normalization, group/design expansion, editor state and undo, font catalog,
   Face library operations, asset persistence, and bounded `.lumiface` import / export.
 - `lumi-renderer`: render-plan compilation and pure Rust text, plate, bar, and
-  image rendering, with bounded font and decoded-image caches.
+  image rendering, with bounded font and decoded-image caches. A frame-refresh
+  policy skips unchanged frames, reestablishes every 60 ticks, retains the last
+  frame when a changed Face exceeds 350 mask records, and retries failed sends.
 - `lumi-protocol`: serial command packet, 249-byte bulk packet, BGRA, RGB565,
   brightness, and overlay alpha-mask encoders.
 - `lumi-device`: Linux serial-port enumeration and awake/dormant panel ID
@@ -49,7 +51,7 @@ only qualified application and the panel's only production owner.
   executor. Queued uploads pin nonempty regular inputs before acceptance and
   retain their descriptor until execution completes, even after client exit.
 
-Current automated validation: **73 Rust tests pass** and strict workspace
+Current automated validation: **77 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 
@@ -62,7 +64,8 @@ the existing Python test suite or exercise the physical panel.
   but does not assert exact pixel equality. Exact preview / overlay parity is
   still an exit gate.
 - The renderer has no production preview GUI, clipping / mask golden harness,
-  frame-diff scheduler, or on-panel visual qualification.
+  clock-boundary scheduler, or on-panel visual qualification. Its frame-refresh
+  policy is tested but is not wired into a running panel session.
 - The Rust settings store is generic and is not connected to Lumi's individual
   overlay setting schemas, default paths, or restore workflow. State validators
   still need exhaustive Unicode printability and Python ISO timestamp fixtures.
