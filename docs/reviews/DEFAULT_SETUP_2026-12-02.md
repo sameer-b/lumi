@@ -38,7 +38,14 @@ the default Face, setup guide and both backup/restore scripts; a package listing
 confirmed it contains no personal archive or video. `namcap` reported only the
 known dynamic-import dependency notices and static `ffmpeg`/`systemd` dependency
 notices; `checkpkg` was skipped because Lumi is not in the configured repos.
-The existing installed rc19 remains intact pending the audited merge and
-controlled native rc20 upgrade. Official Arch repository inclusion, hosted CI
-restoration, and remaining physical lifecycle checks remain separate adoption
-gates.
+The merged rc20 package was installed natively. The owner returned healthy,
+reported the same Face ID and active media, advanced overlay frames, and had no
+stage failures. All saved configuration hashes and current/previous installation
+pointers matched the pre-upgrade snapshot; `pacman -Qkk lumi` reported 290 files
+with zero alterations. The transaction briefly failed at the sudo credential
+boundary before pacman made any changes; rc19 was restarted and verified healthy,
+then rc20 was installed through an authenticated terminal and verified. PR #59
+is merged. Package SHA256:
+`bbaf94e56730a349d4451430b4de6acb6df0aaef39bdf7e6aaf49831c36c6883`.
+Official Arch repository inclusion, hosted CI restoration, and remaining
+physical lifecycle checks remain separate adoption gates.
