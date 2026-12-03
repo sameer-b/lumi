@@ -6,6 +6,10 @@
 use serde_json::{Map, Value};
 use std::fmt;
 
+pub mod editor;
+pub mod font_catalog;
+pub mod library;
+
 pub const CURRENT_SCHEMA: u64 = 7;
 pub const MAX_MANIFEST_BYTES: usize = 256 * 1024;
 
@@ -83,10 +87,12 @@ impl FaceDocument {
         validate_widget_list(&expanded, version, &assets)?;
         validate_group_members(object, version, &assets)?;
 
-        Ok(Self {
+        let document = Self {
             raw,
             schema_version: version,
-        })
+        };
+        document.normalized_options(None)?;
+        Ok(document)
     }
 
     #[must_use]
@@ -297,7 +303,7 @@ fn normalize_font_options(
         .as_str()
         .unwrap_or_default()
         .to_owned();
-    if selector.len() > 80 {
+    if selector.chars().count() > 80 {
         return Err(invalid("Choose a font from the font picker."));
     }
     let default_style = if let Some(asset) = selector.strip_prefix("asset:") {
@@ -553,7 +559,7 @@ fn validate_defaults(
         let selector = value
             .as_str()
             .ok_or_else(|| invalid("Choose a font from the font picker."))?;
-        if selector.len() > 80
+        if selector.chars().count() > 80
             || !(selector == "face"
                 || selector.starts_with("builtin:")
                 || selector.starts_with("asset:"))
@@ -675,7 +681,7 @@ fn validate_assets(
             )?;
         }
         if let Some(notice) = asset.get("notice") {
-            validate_text_value(notice, "Asset notices must be bounded text.", 8192, true)?;
+            validate_notice(notice)?;
         }
     }
     if total > 32 * 1024 * 1024 {
@@ -711,7 +717,9 @@ fn validate_design(document: &Map<String, Value>, version: u64) -> Result<(), Fa
             "variables" => {
                 for value in map.values() {
                     if let Some(text) = value.as_str() {
-                        if text.is_empty() || text.len() > 80 || text.chars().any(char::is_control)
+                        if text.is_empty()
+                            || text.chars().count() > 80
+                            || text.chars().any(char::is_control)
                         {
                             return Err(invalid(
                                 "Text variables must contain 1–80 printable characters.",
@@ -1217,13 +1225,29 @@ fn validate_text_value(
             "{label} must be printable text, at most {maximum} characters."
         ))
     })?;
-    if text.len() > maximum
+    if text.chars().count() > maximum
         || (!empty && text.is_empty())
         || text.chars().any(|ch| (ch as u32) < 32)
     {
         return Err(invalid(format!(
             "{label} must be printable text, at most {maximum} characters."
         )));
+    }
+    Ok(())
+}
+
+fn validate_notice(value: &Value) -> Result<(), FaceError> {
+    let text = value.as_str().ok_or_else(|| {
+        invalid("Asset notices must be bounded printable text, at most 8192 characters.")
+    })?;
+    if text.chars().count() > 8192
+        || text
+            .chars()
+            .any(|character| (character as u32) < 32 && !matches!(character, '\n' | '\r' | '\t'))
+    {
+        return Err(invalid(
+            "Asset notices must be bounded printable text, at most 8192 characters.",
+        ));
     }
     Ok(())
 }
@@ -1348,7 +1372,9 @@ fn required_text<'a>(
             "{key} must be printable text, at most {limit} characters."
         ))
     })?;
-    if value.len() > limit || (!empty && value.is_empty()) || value.chars().any(|ch| ch < '\u{20}')
+    if value.chars().count() > limit
+        || (!empty && value.is_empty())
+        || value.chars().any(|ch| ch < '\u{20}')
     {
         return Err(invalid(format!(
             "{key} must be printable text, at most {limit} characters."
@@ -1425,6 +1451,13 @@ mod tests {
     fn enforces_manifest_byte_limit() {
         let source = format!("{}{}", " ".repeat(MAX_MANIFEST_BYTES), "{}");
         assert!(FaceDocument::parse(&source).is_err());
+    }
+
+    #[test]
+    fn text_limits_match_unicode_character_count() {
+        let mut value: Value = serde_json::from_str(BUILTINS[4]).unwrap();
+        value["name"] = Value::String("界".repeat(64));
+        assert!(FaceDocument::from_value(value).is_ok());
     }
 
     #[test]
