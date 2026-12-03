@@ -15,7 +15,7 @@ from string import Formatter
 from PIL import Image, ImageDraw
 
 from lumi.layouts import Layout
-from lumi import face_assets
+from lumi import defaults, face_assets
 from lumi.face_assets import FaceError
 from lumi.cache import ByteCache
 from lumi.log import logger
@@ -29,7 +29,7 @@ MAX_BYTES = face_assets.MAX_MANIFEST
 MASK_BUDGET = 350
 BUILTIN_DIR = Path(__file__).with_name("face_data")
 USER_DIR = Path.home() / ".config/lumi/faces"
-DEFAULT_FACE_ID = "builtin:minimal-clock"
+DEFAULT_FACE_ID = defaults.FACE_ID
 SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,47}\Z")
 BACKGROUND_DEFAULTS = {"backing_enabled": False, "backing_color": "#0C0E16", "backing_opacity": 100}
 # Accepted only to migrate rc3 settings/bundles; never exported or rendered full-panel.

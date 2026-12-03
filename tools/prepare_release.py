@@ -34,7 +34,7 @@ def audit(directory, tag, commit, checks_url):
         metadata = BytesParser().parsebytes(wheel.read(next(n for n in names if n.endswith('.dist-info/METADATA'))))
         if metadata['Name'] != 'lumi' or metadata['Version'] != version or runtime_version(wheel.read('lumi/__init__.py')) != version:
             raise ValueError('Tag, wheel metadata and runtime versions must match.')
-        required = {'lumi/face_data/minimal-clock.json', 'lumi/community.py', 'lumi/face_editor_ui.py', 'lumi/asset_check.py', 'lumi/font_catalog.py', 'lumi/font_picker.py', 'lumi/font_data/catalog.json'}
+        required = {'lumi/defaults.py', 'lumi/face_data/default-performance.json', 'lumi/face_data/minimal-clock.json', 'lumi/community.py', 'lumi/face_editor_ui.py', 'lumi/asset_check.py', 'lumi/font_catalog.py', 'lumi/font_picker.py', 'lumi/font_data/catalog.json'}
         if not required <= set(names) or not any(n.endswith('/licenses/LICENSE') for n in names):
             raise ValueError('Wheel is missing required assets or license.')
         catalog = json.loads(wheel.read('lumi/font_data/catalog.json'))['fonts']
@@ -59,7 +59,7 @@ def audit(directory, tag, commit, checks_url):
             root = members[0].split('/')[0] + '/'
             required_source = {'install.sh', 'uninstall.sh', 'lumi.service', '99-lumi.rules', 'LICENSE',
                 'pyproject.toml', 'docs/RELEASING.md', f'docs/releases/{version}.md', 'community/catalog.json',
-                'community/README.md', 'tools/build_catalog.py', 'tools/prepare_release.py'}
+                'community/README.md', 'tools/build_catalog.py', 'tools/prepare_release.py', 'tools/restore_setup.py'}
             if not {root + name for name in required_source} <= set(members):
                 raise ValueError('Source archive lacks release/install/audit files.')
             for name in names:

@@ -146,3 +146,14 @@ named requirement against current source, artifacts and runtime state. The
 software batch is delivered, but the complete roadmap remains open at hosted
 publication, remaining physical/power qualification and official Arch adoption.
 No new disruptive test or external maintainer outreach is scheduled.
+
+## Personalized fresh-install defaults and private restore (December 2)
+
+The rc20 change captures the current Face and brightness as first-install
+defaults, while existing configuration remains authoritative on upgrade. The
+selected video and settings are kept in a separate private backup, never in
+public source or the package. A 72-file archive passed a fresh-home restore
+rehearsal with payload hashes checked and the video path relocated. Python
+3.9/3.11 qualification and static checks pass. The refreshed Arch package recipe
+and native rc20 installation are the remaining steps for this change. See
+[default setup and restore evidence](reviews/DEFAULT_SETUP_2026-12-02.md).

@@ -3,6 +3,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 from typing import Optional
 
+from lumi.defaults import BRIGHTNESS
 from lumi.storage import ConfigError, SCHEMA_VERSION, Store
 
 STATE_DIR = Path.home() / ".config" / "lumi"
@@ -90,12 +91,12 @@ def clear_last() -> None:
     _playback_store().write(None, reset_backup=True)
 
 
-def load_brightness(default: int = 50) -> int:
+def load_brightness(default: int = BRIGHTNESS) -> int:
     return Store(BRIGHTNESS_FILE, _brightness, lambda: _brightness(default), plain_integer=True).read()
 
 
 def save_brightness(level: int) -> None:
-    Store(BRIGHTNESS_FILE, _brightness, lambda: 50, plain_integer=True).write(level)
+    Store(BRIGHTNESS_FILE, _brightness, lambda: BRIGHTNESS, plain_integer=True).write(level)
 
 
 def log_upload(device_name: str) -> None:

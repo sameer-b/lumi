@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0rc20 — ready-to-use performance defaults
+
+- Start fresh installations with the maintainer's current clock/telemetry layout,
+  Oxanium font, neon accent, 12-hour time, fastest-core GHz and per-text plates.
+- Use 100% brightness by default and retain the current legacy readout positions.
+- Keep existing settings and corruption-recovery behavior; reset defaults uses
+  the same new Performance Face. Personal media remains outside public packages.
+- Supply a standalone verified personal-setup restore utility for OS reinstalls.
+
 ## 0.2.0rc19 — package-aware installation commands
 
 - Refuse private-environment install/rollback from a package-managed or
