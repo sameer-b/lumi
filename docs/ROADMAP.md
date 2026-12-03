@@ -43,6 +43,10 @@ disconnects recover predictably without competing device owners.
 
 ## 3. Faces and sharing — software implemented
 
+The proposed full Rust rewrite is a separate migration, not a prerequisite for
+Face improvements. See the [Rust port plan](RUST_PORT_PLAN.md) for the parity
+inventory, sequence, risks and release gates.
+
 - [x] Define a versioned declarative JSON overlay face with metadata, compatibility,
   sensor roles, and generated sample previews.
 - [x] Add bundled static image/font assets with bounded decoding, path validation,
