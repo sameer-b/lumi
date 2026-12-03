@@ -27,10 +27,11 @@ only qualified application and the panel's only production owner.
   that owns accepted work independently of client connections. It also binds
   a private Unix socket after taking the exclusive service lock and includes a
   client loop for streamed progress, final results, API mismatch, and timeout
-  handling. The daemon accept loop, request dispatch, upload descriptor, and
-  panel operations are not implemented yet.
+  handling, plus a v1-compatible metrics snapshot serializer with channel and
+  response-size limits. The daemon accept loop, request dispatch, upload
+  descriptor, and panel operations are not implemented yet.
 
-Current automated validation: **54 Rust tests pass** and strict workspace
+Current automated validation: **55 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 

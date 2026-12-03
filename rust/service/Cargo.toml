@@ -9,6 +9,7 @@ description = "Versioned Lumi local control API contract"
 [dependencies]
 fs2 = "0.4"
 serde_json = "1"
+lumi-sensors = { path = "../sensors" }
 
 [lints]
 workspace = true

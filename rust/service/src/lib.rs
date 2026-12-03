@@ -134,6 +134,101 @@ pub fn default_control_path() -> PathBuf {
     }
 }
 
+/// Serialize the v1 metrics endpoint with the Python service's input and size limits.
+///
+/// # Errors
+/// Returns a protocol error if parameters are invalid, channel metadata is
+/// unusable, or even an empty-history response exceeds the 60 KB wire budget.
+pub fn wire_metrics(
+    hub: Option<&mut lumi_sensors::hub::SensorHub>,
+    params: &Value,
+    now: f64,
+) -> Result<Value, ProtocolError> {
+    let Some(object) = params.as_object() else {
+        return Err(ProtocolError(
+            "Metrics requests need at most 64 printable channel IDs.".into(),
+        ));
+    };
+    let keys: Vec<String> = match object.get("keys") {
+        None => Vec::new(),
+        Some(Value::Array(values)) if values.len() <= 64 => {
+            let mut keys = Vec::with_capacity(values.len());
+            for value in values {
+                let Some(key) = value.as_str() else {
+                    return Err(ProtocolError(
+                        "Metrics requests need at most 64 printable channel IDs.".into(),
+                    ));
+                };
+                if key.is_empty()
+                    || key.chars().count() > 256
+                    || !key.chars().all(|ch| !ch.is_control())
+                {
+                    return Err(ProtocolError(
+                        "Metrics requests need at most 64 printable channel IDs.".into(),
+                    ));
+                }
+                keys.push(key.to_owned());
+            }
+            keys
+        }
+        _ => {
+            return Err(ProtocolError(
+                "Metrics requests need at most 64 printable channel IDs.".into(),
+            ));
+        }
+    };
+    if object.keys().any(|key| key != "keys") {
+        return Err(ProtocolError(
+            "Metrics requests need at most 64 printable channel IDs.".into(),
+        ));
+    }
+    let Some(hub) = hub else {
+        return Ok(json!({"available": false, "samples": {}}));
+    };
+    let samples = hub.snapshot(&keys, true, now);
+    let mut history_limit = lumi_sensors::HISTORY;
+    loop {
+        let mut encoded_samples = Map::new();
+        for (key, sample) in &samples {
+            let history: Vec<f64> = sample
+                .history
+                .iter()
+                .rev()
+                .take(history_limit)
+                .copied()
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect();
+            encoded_samples.insert(
+                key.clone(),
+                json!({
+                    "value": sample.value,
+                    "unit": sample.unit,
+                    "rate": sample.rate,
+                    "text": sample.text,
+                    "age_s": sample.age_seconds,
+                    "stale": sample.stale,
+                    "history": history,
+                }),
+            );
+        }
+        let result = json!({"available": true, "samples": encoded_samples});
+        let size = serde_json::to_vec(&result)
+            .map_err(|error| ProtocolError(error.to_string()))?
+            .len();
+        if size < 60_000 {
+            return Ok(result);
+        }
+        if history_limit == 0 {
+            return Err(ProtocolError(
+                "Metrics response is too large; request fewer channels.".into(),
+            ));
+        }
+        history_limit /= 2;
+    }
+}
+
 /// Send one API request and consume progress events until the final result.
 ///
 /// The callback receives the event name and positional argument array used by
@@ -607,5 +702,39 @@ mod tests {
         server.join().unwrap();
         drop(owner);
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn metrics_endpoint_matches_wire_shape_and_validates_channel_requests() {
+        let unavailable = wire_metrics(None, &json!({"keys":["clock.time"]}), 1.0).unwrap();
+        assert_eq!(unavailable, json!({"available":false,"samples":{}}));
+
+        let mut hub = lumi_sensors::hub::default_hub();
+        let response = wire_metrics(
+            Some(&mut hub),
+            &json!({"keys":["clock.time", "clock.second"]}),
+            1.0,
+        )
+        .unwrap();
+        assert_eq!(response["available"], true);
+        assert!(response["samples"]["clock.time"]["text"].is_string());
+        assert_eq!(response["samples"]["clock.time"]["unit"], "");
+        assert_eq!(
+            response["samples"]["clock.time"]["history"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+        assert!(
+            wire_metrics(
+                Some(&mut hub),
+                &json!({"keys":["clock.time"], "extra":true}),
+                1.0
+            )
+            .is_err()
+        );
+        assert!(wire_metrics(Some(&mut hub), &json!({"keys":["clock.time\n"]}), 1.0).is_err());
+        assert!(wire_metrics(Some(&mut hub), &json!({"keys":vec!["x"; 65]}), 1.0).is_err());
     }
 }
