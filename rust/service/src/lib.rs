@@ -6,12 +6,12 @@
 use fs2::FileExt;
 use serde_json::{Map, Value, json};
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, BufRead, Write};
+use std::io::{self, BufRead, BufReader, Write};
 use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
-use std::os::unix::net::UnixListener;
+use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 pub const API_VERSION: u64 = 1;
 pub const MAX_MESSAGE: usize = 65_536;
@@ -131,6 +131,74 @@ pub fn default_control_path() -> PathBuf {
             || PathBuf::from(".cache/lumi/control.sock"),
             |home| PathBuf::from(home).join(".cache/lumi/control.sock"),
         )
+    }
+}
+
+/// Send one API request and consume progress events until the final result.
+///
+/// The callback receives the event name and positional argument array used by
+/// the Python `ServiceClient`. This returns only after the terminal response.
+///
+/// # Errors
+/// Returns a protocol error for socket failures, invalid responses, API
+/// mismatches, or an operation error returned by the service.
+pub fn client_request<F>(
+    path: impl AsRef<Path>,
+    request: &Value,
+    timeout: Duration,
+    mut on_event: F,
+) -> Result<Value, ProtocolError>
+where
+    F: FnMut(&str, &[Value]),
+{
+    let mut stream = UnixStream::connect(path).map_err(|error| ProtocolError(error.to_string()))?;
+    stream
+        .set_read_timeout(Some(timeout))
+        .map_err(|error| ProtocolError(error.to_string()))?;
+    stream
+        .set_write_timeout(Some(timeout))
+        .map_err(|error| ProtocolError(error.to_string()))?;
+    stream
+        .write_all(&encode(request)?)
+        .map_err(|error| ProtocolError(error.to_string()))?;
+    let mut reader = BufReader::new(stream);
+    loop {
+        let line = read_record(&mut reader).map_err(|error| {
+            if error.kind() == io::ErrorKind::TimedOut || error.kind() == io::ErrorKind::WouldBlock {
+                ProtocolError("Service request timed out; it may still be running. Check status before retrying.".into())
+            } else {
+                ProtocolError("Service disconnected or sent an invalid response. Check status before retrying.".into())
+            }
+        })?;
+        let response: Value = serde_json::from_slice(&line)
+            .map_err(|_| ProtocolError("Service returned an invalid response.".into()))?;
+        let object = response
+            .as_object()
+            .ok_or_else(|| ProtocolError("Service returned an invalid response.".into()))?;
+        if object.get("version").and_then(Value::as_u64) != Some(API_VERSION) {
+            return Err(ProtocolError(
+                "Service API mismatch; update and restart the service.".into(),
+            ));
+        }
+        if let Some(event) = object.get("event") {
+            let event = event
+                .as_str()
+                .ok_or_else(|| ProtocolError("Service returned an invalid response.".into()))?;
+            let args = object
+                .get("args")
+                .and_then(Value::as_array)
+                .map_or(&[][..], Vec::as_slice);
+            on_event(event, args);
+            continue;
+        }
+        if object.get("ok").and_then(Value::as_bool) != Some(true) {
+            let message = object
+                .get("error")
+                .and_then(Value::as_str)
+                .unwrap_or("Service operation failed.");
+            return Err(ProtocolError(message.to_owned()));
+        }
+        return Ok(object.get("result").cloned().unwrap_or(Value::Null));
     }
 }
 
@@ -491,6 +559,53 @@ mod tests {
         assert!(path.exists());
         drop(owner);
         assert!(!path.exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn client_streams_progress_then_returns_the_final_result() {
+        use std::time::{SystemTime, UNIX_EPOCH};
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root =
+            std::env::temp_dir().join(format!("lumi-client-{}-{unique}", std::process::id()));
+        let path = root.join("control.sock");
+        let owner = ControlSocket::bind(&path).unwrap();
+        let listener = owner.listener.try_clone().unwrap();
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let request = read_record(&mut reader).unwrap();
+            let parsed: Value = serde_json::from_slice(&request).unwrap();
+            assert_eq!(parsed["version"], API_VERSION);
+            assert_eq!(parsed["operation"], "apply_face");
+            let mut stream = stream;
+            write_record(
+                &mut stream,
+                &progress("apply_progress", &json!(["rendering"])),
+            )
+            .unwrap();
+            write_record(&mut stream, &success(&json!({"state":"ready"}))).unwrap();
+        });
+        let mut events = Vec::new();
+        let result = client_request(
+            &path,
+            &json!({"operation":"apply_face", "params":{}}),
+            Duration::from_secs(2),
+            |event, args| {
+                events.push((event.to_owned(), args.to_vec()));
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            events,
+            vec![("apply_progress".to_owned(), vec![json!("rendering")])]
+        );
+        assert_eq!(result, json!({"state":"ready"}));
+        server.join().unwrap();
+        drop(owner);
         fs::remove_dir_all(root).unwrap();
     }
 }
