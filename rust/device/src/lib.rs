@@ -25,6 +25,20 @@ pub trait PanelIo: Read + Write + Send {
     fn flush_output(&mut self) -> io::Result<()> {
         self.flush()
     }
+    /// Read bytes already available without waiting for the configured serial timeout.
+    ///
+    /// # Errors
+    /// Returns an I/O error when the transport read fails.
+    fn read_available(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        self.read(buffer)
+    }
+    /// Return bytes still waiting in the host output queue.
+    ///
+    /// # Errors
+    /// Returns an I/O error when the transport cannot query its output queue.
+    fn output_pending(&self) -> io::Result<u32> {
+        Ok(0)
+    }
 }
 
 pub struct SerialPanelIo {
@@ -161,6 +175,35 @@ impl PanelIo for SerialPanelIo {
         self.port
             .clear(ClearBuffer::Input)
             .map_err(|error| io::Error::other(error.to_string()))
+    }
+    fn read_available(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        let available = self
+            .port
+            .bytes_to_read()
+            .map_err(|error| io::Error::other(error.to_string()))? as usize;
+        if available == 0 {
+            return Ok(0);
+        }
+        let len = available.min(buffer.len());
+        self.port.read(&mut buffer[..len])
+    }
+    fn output_pending(&self) -> io::Result<u32> {
+        self.port
+            .bytes_to_write()
+            .map_err(|error| io::Error::other(error.to_string()))
+    }
+    fn flush_output(&mut self) -> io::Result<()> {
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while self.output_pending()? > 0 {
+            if Instant::now() >= deadline {
+                return Err(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    "Panel output buffer did not drain",
+                ));
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        Ok(())
     }
 }
 
@@ -335,6 +378,256 @@ impl<T: PanelIo> RevCPanel<T> {
         self.command(0x84, 1, &[], 0)
     }
 
+    /// Drain a bounded UTF-8 text acknowledgment, retaining a quiet tail.
+    ///
+    /// # Errors
+    /// Returns an I/O error for transport failure or replies larger than 64 KiB.
+    pub fn read_text(&mut self, timeout: Duration, flush_input: bool) -> io::Result<String> {
+        if timeout > Duration::from_secs(30) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "reply window must not exceed 30 seconds",
+            ));
+        }
+        if flush_input {
+            self.io.clear_input()?;
+        }
+        let start = Instant::now();
+        let mut deadline = start + timeout;
+        let hard_end = deadline + Duration::from_secs(1);
+        let mut raw = Vec::new();
+        let mut buffer = [0_u8; 4096];
+        while Instant::now() < deadline {
+            let count = self.io.read_available(&mut buffer)?;
+            if count > 0 {
+                if raw.len() + count > 64 * 1024 {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        "Panel reply exceeded 64 KiB",
+                    ));
+                }
+                raw.extend_from_slice(&buffer[..count]);
+                deadline = hard_end.min(deadline.max(Instant::now() + Duration::from_millis(300)));
+            } else {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        }
+        if deadline == hard_end {
+            return Err(io::Error::new(
+                io::ErrorKind::TimedOut,
+                "Panel replies did not settle within the bounded drain",
+            ));
+        }
+        Ok(String::from_utf8_lossy(&raw)
+            .trim_end_matches(['\0', ' '])
+            .trim_end()
+            .to_owned())
+    }
+
+    /// Stop video and media playback, polling for the firmware stop acknowledgment.
+    ///
+    /// # Errors
+    /// Returns an I/O error when command writes or reply reads fail.
+    pub fn stop_media(&mut self, max_tries: usize) -> io::Result<bool> {
+        self.command(121, 1, &[], 0)?;
+        for _ in 0..max_tries {
+            self.command(150, 1, &[], 0)?;
+            if self
+                .read_text(Duration::from_millis(1500), true)?
+                .contains("media_stop")
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// Play a stored looping video from the panel's media filesystem.
+    ///
+    /// # Errors
+    /// Returns an I/O error for an invalid path or serial protocol failure.
+    pub fn play_video(&mut self, path: &str, stop_first: bool) -> io::Result<bool> {
+        if stop_first {
+            self.stop_media(20)?;
+        }
+        let bytes = ascii_path(path)?;
+        self.command(
+            120,
+            u32::try_from(bytes.len()).map_err(|_| invalid_path())?,
+            &bytes,
+            1,
+        )?;
+        Ok(self
+            .read_text(Duration::from_secs(5), true)?
+            .contains("play_video_success"))
+    }
+
+    /// Show a stored image, allowing the decoder 500 ms to release after video stop.
+    ///
+    /// # Errors
+    /// Returns an I/O error for an invalid path or serial protocol failure.
+    pub fn play_image(&mut self, path: &str, stop_first: bool) -> io::Result<bool> {
+        if stop_first {
+            self.stop_media(20)?;
+            std::thread::sleep(Duration::from_millis(500));
+        }
+        let bytes = ascii_path(path)?;
+        self.command(
+            140,
+            u32::try_from(bytes.len()).map_err(|_| invalid_path())?,
+            &bytes,
+            0,
+        )?;
+        Ok(self
+            .read_text(Duration::from_secs(5), true)?
+            .contains("play_img_ok"))
+    }
+
+    /// Delete one stored media path. The panel firmware provides no delete acknowledgment.
+    ///
+    /// # Errors
+    /// Returns an I/O error for an invalid path or serial protocol failure.
+    pub fn delete_file(&mut self, path: &str) -> io::Result<()> {
+        self.io.clear_input()?;
+        let bytes = ascii_path(path)?;
+        self.command(
+            102,
+            u32::try_from(bytes.len()).map_err(|_| invalid_path())?,
+            &bytes,
+            0,
+        )?;
+        let _ = self.read_text(Duration::from_secs(1), true)?;
+        Ok(())
+    }
+
+    /// List panel directory entries from its bounded text listing response.
+    ///
+    /// # Errors
+    /// Returns an I/O error for an invalid path or serial protocol failure.
+    pub fn list_directory(&mut self, path: &str) -> io::Result<(Vec<String>, Vec<String>)> {
+        let bytes = ascii_path(path)?;
+        self.command(
+            101,
+            u32::try_from(bytes.len()).map_err(|_| invalid_path())?,
+            &bytes,
+            0,
+        )?;
+        let response = self.read_text(Duration::from_secs(2), true)?;
+        let response = response.split('\0').next().unwrap_or_default();
+        let Some(rest) = response.strip_prefix("result:") else {
+            return Ok((Vec::new(), Vec::new()));
+        };
+        if rest.starts_with("nodir") {
+            return Ok((Vec::new(), Vec::new()));
+        }
+        let Some(rest) = rest.strip_prefix("dir:") else {
+            return Ok((Vec::new(), Vec::new()));
+        };
+        let (directories, files) = rest.split_once("file:").unwrap_or((rest, ""));
+        Ok((split_listing(directories), split_listing(files)))
+    }
+
+    /// Query the panel's storage capacity response.
+    ///
+    /// # Errors
+    /// Returns an I/O error when command or response I/O fails.
+    pub fn capacity(&mut self) -> io::Result<Vec<Capacity>> {
+        self.command(100, 1, &[], 0)?;
+        let response = self.read_text(Duration::from_secs(2), true)?;
+        let numbers: Vec<u64> = response
+            .replace('\0', "")
+            .split('-')
+            .filter_map(|part| part.trim().parse().ok())
+            .collect();
+        Ok(numbers
+            .chunks_exact(3)
+            .map(|values| Capacity {
+                total_kb: values[0],
+                used_kb: values[1],
+                free_kb: values[2],
+            })
+            .collect())
+    }
+
+    /// Create and stream a panel file in 254,976-byte blocks using 249-byte payload writes.
+    ///
+    /// # Errors
+    /// Returns an I/O error for invalid panel paths, short input, oversized files,
+    /// or failed panel communication.
+    pub fn upload<R, F>(
+        &mut self,
+        path: &str,
+        size: u64,
+        mut input: R,
+        play: bool,
+        image: bool,
+        mut progress: F,
+    ) -> io::Result<Option<String>>
+    where
+        R: Read,
+        F: FnMut(&str, f64),
+    {
+        if size > u64::from(u32::MAX) {
+            return Err(invalid_path());
+        }
+        let path_bytes = ascii_path(path)?;
+        if path_bytes.len() > 236 {
+            return Err(invalid_path());
+        }
+        let mut payload = path_bytes.clone();
+        payload.extend_from_slice(
+            &u32::try_from(size)
+                .map_err(|_| invalid_path())?
+                .to_le_bytes(),
+        );
+        let _ = self.stop_media(20)?;
+        progress("Uploading…", 0.0);
+        self.command(
+            111,
+            u32::try_from(path_bytes.len()).map_err(|_| invalid_path())?,
+            &payload,
+            0,
+        )?;
+        if !self
+            .read_text(Duration::from_secs(3), true)?
+            .contains("create_success")
+        {
+            return Ok(None);
+        }
+        let mut remaining = size;
+        let mut sent = 0_u64;
+        let mut block = vec![0; 254_976];
+        while remaining > 0 {
+            let target =
+                usize::try_from(remaining.min(block.len() as u64)).map_err(|_| invalid_path())?;
+            input.read_exact(&mut block[..target])?;
+            for packet in lumi_protocol::bulk_packets(&block[..target]) {
+                self.io.write_all(&packet)?;
+            }
+            let target_u64 = u64::try_from(target).map_err(|_| invalid_path())?;
+            sent += target_u64;
+            remaining -= target_u64;
+            let sent_progress = f64::from(u32::try_from(sent).map_err(|_| invalid_path())?);
+            let total_progress = f64::from(u32::try_from(size).map_err(|_| invalid_path())?);
+            progress("Uploading…", sent_progress / total_progress);
+        }
+        self.io.flush_output()?;
+        let _ = self.read_text(Duration::from_secs(5), true)?;
+        if play {
+            progress("Starting playback…", -1.0);
+            let command = if image { 140 } else { 120 };
+            let sub = u8::from(!image);
+            self.command(
+                command,
+                u32::try_from(path_bytes.len()).map_err(|_| invalid_path())?,
+                &path_bytes,
+                sub,
+            )?;
+            let _ = self.read_text(Duration::from_secs(5), true)?;
+        }
+        Ok(Some(path.to_owned()))
+    }
+
     pub fn into_inner(self) -> T {
         self.io
     }
@@ -350,6 +643,32 @@ impl<T: PanelIo> RevCPanel<T> {
         debug_assert_eq!(packet.len(), COMMAND_BYTES);
         self.io.write_all(&packet)
     }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Capacity {
+    pub total_kb: u64,
+    pub used_kb: u64,
+    pub free_kb: u64,
+}
+
+fn invalid_path() -> io::Error {
+    io::Error::new(
+        io::ErrorKind::InvalidInput,
+        "Panel paths must be ASCII and fit the protocol packet.",
+    )
+}
+fn ascii_path(path: &str) -> io::Result<Vec<u8>> {
+    if !path.is_ascii() {
+        return Err(invalid_path());
+    }
+    Ok(path.as_bytes().to_vec())
+}
+fn split_listing(text: &str) -> Vec<String> {
+    text.split('/')
+        .filter(|part| !part.is_empty())
+        .map(str::to_owned)
+        .collect()
 }
 
 fn read_up_to<T: Read>(reader: &mut T, max_bytes: usize, timeout: Duration) -> io::Result<Vec<u8>> {
@@ -381,6 +700,8 @@ mod tests {
     #[derive(Default)]
     struct FakeIo {
         reads: VecDeque<Vec<u8>>,
+        active_read: Option<Vec<u8>>,
+        response_ready: bool,
         writes: Vec<Vec<u8>>,
     }
 
@@ -392,14 +713,18 @@ mod tests {
     }
     impl Read for FakeIo {
         fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-            let Some(mut data) = self.reads.pop_front() else {
+            if self.active_read.is_none() && self.response_ready {
+                self.active_read = self.reads.pop_front();
+                self.response_ready = false;
+            }
+            let Some(mut data) = self.active_read.take() else {
                 return Ok(0);
             };
             let count = buffer.len().min(data.len());
             buffer[..count].copy_from_slice(&data[..count]);
             if count < data.len() {
                 data.drain(..count);
-                self.reads.push_front(data);
+                self.active_read = Some(data);
             }
             Ok(count)
         }
@@ -407,6 +732,7 @@ mod tests {
     impl Write for FakeIo {
         fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
             self.writes.push(bytes.to_vec());
+            self.response_ready = true;
             Ok(bytes.len())
         }
         fn flush(&mut self) -> io::Result<()> {
@@ -422,7 +748,7 @@ mod tests {
                 padded_reply(b"chs_2.1.89", 23),
                 padded_reply(b"media_stop", 1024),
             ]),
-            writes: Vec::new(),
+            ..FakeIo::default()
         };
         let mut panel = RevCPanel::connect(fake, 480, 480).unwrap();
         assert_eq!(panel.rom_version, 89);
@@ -444,6 +770,7 @@ mod tests {
                 padded_reply(b"media_stop", 1024),
             ]),
             writes: Vec::new(),
+            ..FakeIo::default()
         };
         let mut panel = RevCPanel::connect(fake, 480, 480).unwrap();
         assert!(matches!(
@@ -472,5 +799,105 @@ mod tests {
         assert!(is_awake_panel(&port(Some(0x1D6B), Some(0x0106), None)));
         assert!(is_awake_panel(&port(Some(0x0525), Some(0xA4A7), None)));
         assert!(!is_awake_panel(&port(Some(0x1A86), Some(0xCA21), None)));
+    }
+
+    #[test]
+    fn media_stop_then_video_play_uses_confirmed_commands_and_acknowledgments() {
+        let fake = FakeIo {
+            reads: VecDeque::from([
+                padded_reply(b"chs_2.1.89", 23),
+                b"media_stop".to_vec(),
+                b"play_video_success".to_vec(),
+            ]),
+            ..FakeIo::default()
+        };
+        let mut panel = RevCPanel::connect(fake, 480, 480).unwrap();
+        assert!(
+            panel
+                .play_video("/mnt/SDCARD/video/clip.mp4", true)
+                .unwrap()
+        );
+        let fake = panel.into_inner();
+        assert_eq!(fake.writes[1], command_packet(121, 1, &[], 0));
+        assert_eq!(fake.writes[2], command_packet(150, 1, &[], 0));
+        assert_eq!(
+            fake.writes[3],
+            command_packet(120, 26, b"/mnt/SDCARD/video/clip.mp4", 1)
+        );
+    }
+
+    #[test]
+    fn panel_listing_and_capacity_responses_keep_the_python_data_shapes() {
+        let fake = FakeIo {
+            reads: VecDeque::from([
+                padded_reply(b"chs_2.1.89", 23),
+                b"result:dir:themes/cache/file:loop.mp4/clock.mp4/".to_vec(),
+                b"1024-512-512-2048-1024-1024".to_vec(),
+            ]),
+            ..FakeIo::default()
+        };
+        let mut panel = RevCPanel::connect(fake, 480, 480).unwrap();
+        let (directories, files) = panel.list_directory("/mnt/SDCARD/video").unwrap();
+        assert_eq!(directories, ["themes", "cache"]);
+        assert_eq!(files, ["loop.mp4", "clock.mp4"]);
+        assert_eq!(
+            panel.capacity().unwrap(),
+            [
+                Capacity {
+                    total_kb: 1024,
+                    used_kb: 512,
+                    free_kb: 512
+                },
+                Capacity {
+                    total_kb: 2048,
+                    used_kb: 1024,
+                    free_kb: 1024
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn upload_streams_249_byte_payload_packets_and_reports_progress() {
+        let fake = FakeIo {
+            reads: VecDeque::from([
+                padded_reply(b"chs_2.1.89", 23),
+                b"media_stop".to_vec(),
+                b"create_success".to_vec(),
+                b"file_rev_done".to_vec(),
+                b"play_video_success".to_vec(),
+            ]),
+            ..FakeIo::default()
+        };
+        let mut panel = RevCPanel::connect(fake, 480, 480).unwrap();
+        let mut progress = Vec::new();
+        assert_eq!(
+            panel
+                .upload(
+                    "/mnt/SDCARD/video/x.mp4",
+                    3,
+                    &b"abc"[..],
+                    true,
+                    false,
+                    |stage, value| progress.push((stage.to_owned(), value))
+                )
+                .unwrap()
+                .as_deref(),
+            Some("/mnt/SDCARD/video/x.mp4")
+        );
+        let fake = panel.into_inner();
+        assert_eq!(fake.writes[1], command_packet(121, 1, &[], 0));
+        assert_eq!(fake.writes[2], command_packet(150, 1, &[], 0));
+        assert_eq!(
+            fake.writes[3],
+            command_packet(111, 23, b"/mnt/SDCARD/video/x.mp4\x03\x00\x00\x00", 0)
+        );
+        assert_eq!(&fake.writes[4][..3], b"abc");
+        assert_eq!(
+            fake.writes[5],
+            command_packet(120, 23, b"/mnt/SDCARD/video/x.mp4", 1)
+        );
+        assert_eq!(progress.first().unwrap().1, 0.0);
+        assert_eq!(progress.last().unwrap().1, -1.0);
     }
 }
