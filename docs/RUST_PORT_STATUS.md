@@ -25,7 +25,9 @@ only qualified application and the panel's only production owner.
   Transport, recovery lookup, media, overlay, and bitmap commands have tests;
   no physical panel is touched.
 - `lumi-settings`: generic JSON persistence with schema guards, process locks,
-  atomic writes, backups, and corrupt-file recovery.
+  atomic writes, backups, and corrupt-file recovery. A state facade now reads
+  and writes playback, legacy brightness, upload history, and application
+  timestamp files at explicitly supplied paths.
 - `lumi-sensors`: initial Linux `/proc` and `sysfs` CPU, memory, frequency,
   temperature, and clock sampling, plus a deterministic scheduler core matching
   SensorHub provider cadence, active update intervals, preview leases, stale
@@ -44,9 +46,10 @@ only qualified application and the panel's only production owner.
   response-size limits. Its generic local owner loop handles `ping`, metrics,
   performance, shutdown policy, bounded operation dispatch, progress delivery,
   apply timings, and idle ticks. It still needs the Rust panel session as its
-  executor and secure upload descriptor pinning.
+  executor. Queued uploads pin nonempty regular inputs before acceptance and
+  retain their descriptor until execution completes, even after client exit.
 
-Current automated validation: **69 Rust tests pass** and strict workspace
+Current automated validation: **73 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 
@@ -61,7 +64,8 @@ the existing Python test suite or exercise the physical panel.
 - The renderer has no production preview GUI, clipping / mask golden harness,
   frame-diff scheduler, or on-panel visual qualification.
 - The Rust settings store is generic and is not connected to Lumi's individual
-  setting schemas, migrations, paths, or restore workflow.
+  overlay setting schemas, default paths, or restore workflow. State validators
+  still need exhaustive Unicode printability and Python ISO timestamp fixtures.
 - The Rust SensorHub runner is not yet wired into the daemon or renderer.
   Native providers are not yet composed with lm-sensors, NVIDIA,
   psutil-equivalent disk/swap readings, or all existing aliases. Preview UI
@@ -72,8 +76,9 @@ the existing Python test suite or exercise the physical panel.
   Reconnect sequencing is not ported, and the generic service executor is not
   connected to this crate.
 - The Rust service loop has only a generic executor contract; no Rust panel
-  session currently implements the operations. Upload descriptor pinning,
-  applied timestamps, CLI, and desktop GUI are also missing.
+  session currently implements the operations. Applied timestamps are persisted
+  by the settings facade but are not wired into operation results. CLI and
+  desktop GUI are also missing.
 - Media inspection, GIF handling, crop / orientation behavior, cache parity,
   and H.264 encoding are not ported. The current implementation requires
   FFmpeg with `libx264`; a fully Rust-owned encoder that meets panel playback

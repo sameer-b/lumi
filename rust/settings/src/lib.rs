@@ -1,5 +1,7 @@
 //! Atomic, process-locked JSON settings with schema guards and backup recovery.
 
+pub mod state;
+
 use fs2::FileExt;
 use serde_json::Value;
 use std::fs::{self, File, OpenOptions};

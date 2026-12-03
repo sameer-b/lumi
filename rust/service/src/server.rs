@@ -109,6 +109,7 @@ where
     while !stopping.load(Ordering::Acquire) {
         match queue.receive_timeout(Duration::from_secs(1)) {
             Ok(queued) => {
+                let _input_file = queued.input_file;
                 let queue_ms = queued.enqueued_at.elapsed().as_secs_f64() * 1000.0;
                 let operation_started = Instant::now();
                 let operation = queued.request.operation.clone();
@@ -321,6 +322,7 @@ fn handle_connection<M, P>(
                     Err("Panel operation queue is full; try again shortly.".into())
                 }
                 Err(crate::EnqueueError::Stopped) => Err("Panel service is stopping.".into()),
+                Err(crate::EnqueueError::InvalidInput(message)) => Err(message),
             }
         }
     };

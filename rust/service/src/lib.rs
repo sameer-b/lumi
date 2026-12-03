@@ -10,6 +10,8 @@ use serde_json::{Map, Value, json};
 use std::collections::VecDeque;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufRead, BufReader, Write};
+use std::os::fd::AsRawFd;
+use std::os::unix::fs::OpenOptionsExt;
 use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
@@ -312,6 +314,8 @@ pub struct QueuedRequest {
     pub request: Request,
     pub enqueued_at: Instant,
     pub progress: ProgressSender,
+    // Retain the descriptor through execution, independently of the client.
+    pub(crate) input_file: Option<File>,
 }
 
 struct ProgressState {
@@ -420,10 +424,11 @@ pub struct OperationSubmitter {
     sender: SyncSender<QueuedRequest>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EnqueueError {
     Full,
     Stopped,
+    InvalidInput(String),
 }
 
 impl OperationQueue {
@@ -476,12 +481,14 @@ impl OperationSubmitter {
     /// # Errors
     /// Returns `Full` immediately when all 32 slots are occupied, or `Stopped`
     /// if the service worker has gone away.
-    pub fn enqueue(&self, request: Request) -> Result<ProgressReceiver, EnqueueError> {
+    pub fn enqueue(&self, mut request: Request) -> Result<ProgressReceiver, EnqueueError> {
+        let input_file = pin_upload(&mut request).map_err(EnqueueError::InvalidInput)?;
         let (progress, receiver) = ProgressSender::channel();
         let queued = QueuedRequest {
             request,
             enqueued_at: Instant::now(),
             progress,
+            input_file,
         };
         self.sender
             .try_send(queued)
@@ -491,6 +498,39 @@ impl OperationSubmitter {
                 TrySendError::Disconnected(_) => EnqueueError::Stopped,
             })
     }
+}
+
+fn pin_upload(request: &mut Request) -> Result<Option<File>, String> {
+    if request.operation != "upload" || !request.params.contains_key("path") {
+        return Ok(None);
+    }
+    let source = request.params["path"]
+        .as_str()
+        .ok_or_else(|| "Upload path must be a file name.".to_owned())?
+        .to_owned();
+    let prepare = || -> io::Result<File> {
+        let file = OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_NONBLOCK | libc::O_CLOEXEC)
+            .open(&source)?;
+        let metadata = file.metadata()?;
+        if !metadata.is_file() || metadata.len() == 0 || metadata.len() > MAX_UPLOAD_BYTES {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Upload input must be a nonempty regular file of at most 512 MiB.",
+            ));
+        }
+        Ok(file)
+    };
+    let file = prepare().map_err(|error| format!("Could not prepare upload input: {error}"))?;
+    request
+        .params
+        .insert("source_path".into(), Value::String(source));
+    request.params.insert(
+        "path".into(),
+        Value::String(format!("/proc/self/fd/{}", file.as_raw_fd())),
+    );
+    Ok(Some(file))
 }
 
 impl Default for OperationQueue {
@@ -802,6 +842,77 @@ mod tests {
         assert!(path.exists());
         drop(owner);
         assert!(!path.exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn queued_upload_keeps_original_file_after_path_replacement_and_client_exit() {
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!("lumi-upload-{unique}"));
+        fs::create_dir_all(&root).unwrap();
+        let source = root.join("input.mp4");
+        fs::write(&source, b"original media").unwrap();
+        let queue = OperationQueue::new();
+        let receiver = queue
+            .enqueue(Request {
+                operation: "upload".into(),
+                params: json!({"path": source, "source_path": "untrusted"})
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+            })
+            .unwrap();
+        drop(receiver);
+        fs::rename(&source, root.join("old.mp4")).unwrap();
+        fs::write(&source, b"replacement").unwrap();
+        let queued = queue.receive().unwrap();
+        assert_eq!(
+            queued.request.params["source_path"],
+            source.to_string_lossy().as_ref()
+        );
+        let pinned = queued.request.params["path"].as_str().unwrap().to_owned();
+        assert_eq!(fs::read(&pinned).unwrap(), b"original media");
+        drop(queued);
+        assert!(!Path::new(&pinned).exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn upload_rejects_empty_oversized_and_nonregular_inputs_before_queueing() {
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!("lumi-upload-invalid-{unique}"));
+        fs::create_dir_all(&root).unwrap();
+        let source = root.join("input.mp4");
+        let file = File::create(&source).unwrap();
+        let queue = OperationQueue::new();
+        let request = |path: &Path| Request {
+            operation: "upload".into(),
+            params: json!({"path": path}).as_object().unwrap().clone(),
+        };
+        assert!(matches!(
+            queue.enqueue(request(&source)),
+            Err(EnqueueError::InvalidInput(_))
+        ));
+        file.set_len(MAX_UPLOAD_BYTES + 1).unwrap();
+        assert!(matches!(
+            queue.enqueue(request(&source)),
+            Err(EnqueueError::InvalidInput(_))
+        ));
+        assert!(matches!(
+            queue.enqueue(request(&root)),
+            Err(EnqueueError::InvalidInput(_))
+        ));
+        assert!(matches!(
+            queue.receive_timeout(Duration::ZERO),
+            Err(mpsc::RecvTimeoutError::Timeout)
+        ));
+        drop(file);
         fs::remove_dir_all(root).unwrap();
     }
 
