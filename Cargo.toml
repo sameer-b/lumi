@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["rust/face-core", "rust/renderer", "rust/settings"]
+members = ["rust/face-core", "rust/renderer", "rust/settings", "rust/sensors"]
 
 [workspace.package]
 edition = "2024"
