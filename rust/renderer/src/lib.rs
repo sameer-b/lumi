@@ -167,6 +167,22 @@ pub fn render(
     FaceRenderer::default().render(face, metrics, assets, width, height)
 }
 
+/// Render a Face and encode its color and visibility buffers for the panel protocol.
+///
+/// # Errors
+/// Returns an error if rendering fails or the pixel buffer exceeds protocol limits.
+pub fn render_overlay(
+    face: &CompiledFace,
+    metrics: &RenderMetrics,
+    assets: &RenderAssets,
+    width: u32,
+    height: u32,
+) -> Result<lumi_protocol::EncodedOverlay, RenderError> {
+    let rgba = render(face, metrics, assets, width, height)?;
+    lumi_protocol::encode_overlay(&rgba, width, height, 65_000)
+        .map_err(|error| invalid(error.to_string()))
+}
+
 struct Surface {
     width: u32,
     height: u32,
@@ -884,6 +900,10 @@ mod tests {
             &rendered[(240 * 480 + 240) * 4..(240 * 480 + 240) * 4 + 4],
             &[0, 0, 0, 0]
         );
+        let encoded = render_overlay(&compiled, &metrics, &default_assets(), 480, 480).unwrap();
+        assert_eq!(encoded.bgra.len(), 480 * 480 * 4);
+        assert_ne!(encoded.mask.len(), 0);
+        assert_eq!(encoded.mask.len() % 5, 0);
     }
 
     #[test]

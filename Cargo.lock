@@ -385,12 +385,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumi-protocol"
+version = "0.1.0"
+
+[[package]]
 name = "lumi-renderer"
 version = "0.1.0"
 dependencies = [
  "fontdue",
  "image",
  "lumi-face-core",
+ "lumi-protocol",
  "serde_json",
  "sha2",
 ]
