@@ -18,6 +18,7 @@ pub struct FaceLibrary {
     builtin_dir: PathBuf,
     user_dir: PathBuf,
     asset_dir: PathBuf,
+    artwork_dir: PathBuf,
 }
 
 #[derive(Debug, Default)]
@@ -32,10 +33,12 @@ impl FaceLibrary {
         let builtin_dir = builtin_dir.into();
         let user_dir = user_dir.into();
         let asset_dir = user_dir.with_file_name("face-assets");
+        let artwork_dir = builtin_dir.join("artwork");
         Self {
             builtin_dir,
             user_dir,
             asset_dir,
+            artwork_dir,
         }
     }
 
@@ -43,6 +46,13 @@ impl FaceLibrary {
     #[must_use]
     pub fn with_asset_dir(mut self, asset_dir: impl Into<PathBuf>) -> Self {
         self.asset_dir = asset_dir.into();
+        self
+    }
+
+    /// Set the directory containing checksum-named packaged Face artwork.
+    #[must_use]
+    pub fn with_artwork_dir(mut self, artwork_dir: impl Into<PathBuf>) -> Self {
+        self.artwork_dir = artwork_dir.into();
         self
     }
 
@@ -106,6 +116,18 @@ impl FaceLibrary {
     /// # Errors
     /// Returns an error if the ID conflicts or the library cannot write the document.
     pub fn save_new(&self, face: &FaceDocument) -> Result<String, FaceError> {
+        self.save_new_with_assets(face, &BTreeMap::new())
+    }
+
+    /// Add a user Face and materialize any supplied bundled assets.
+    ///
+    /// # Errors
+    /// Returns an error if the ID conflicts, an asset cannot be verified, or writing fails.
+    pub fn save_new_with_assets(
+        &self,
+        face: &FaceDocument,
+        supplied: &BTreeMap<String, Vec<u8>>,
+    ) -> Result<String, FaceError> {
         self.with_library_lock(|| {
             let destination = self.user_dir.join(format!("{}.json", face.id()));
             if destination.exists() || destination.symlink_metadata().is_ok() {
@@ -113,6 +135,7 @@ impl FaceLibrary {
                     "A face already uses this ID. Change the Face ID to save a separate copy.",
                 ));
             }
+            self.materialize_assets(face, supplied)?;
             self.persist(face, &destination)?;
             Ok(format!("user:{}", face.id()))
         })
@@ -124,17 +147,13 @@ impl FaceLibrary {
     /// Returns an error if parsing, validation, identity checks, or the write fails.
     pub fn import_json(&self, path: &Path) -> Result<String, FaceError> {
         let face = read_definition(path)?;
-        for asset in face
-            .as_value()
-            .get("assets")
-            .and_then(Value::as_object)
-            .into_iter()
-            .flatten()
-            .map(|(_, asset)| asset)
-        {
-            self.read_asset(asset)?;
-        }
-        self.save_new(&face)
+        self.with_library_lock(|| {
+            let destination = self.user_dir.join(format!("{}.json", face.id()));
+            Self::check_import_destination(&face, &destination)?;
+            self.materialize_assets(&face, &BTreeMap::new())?;
+            self.persist(&face, &destination)?;
+            Ok(format!("user:{}", face.id()))
+        })
     }
 
     /// Import a `.lumiface` bundle and materialize validated assets before adding its Face.
@@ -145,11 +164,7 @@ impl FaceLibrary {
         let bundle = crate::bundle::read_bundle(path)?;
         self.with_library_lock(|| {
             let destination = self.user_dir.join(format!("{}.json", bundle.face.id()));
-            if destination.exists() || destination.symlink_metadata().is_ok() {
-                return Err(invalid(
-                    "A face already uses this ID. Change the Face ID to import a separate face.",
-                ));
-            }
+            Self::check_import_destination(&bundle.face, &destination)?;
             let assets = bundle
                 .face
                 .as_value()
@@ -205,6 +220,7 @@ impl FaceLibrary {
                 value["name"] = Value::String(copy_name);
             }
             let copy = FaceDocument::from_value(value)?;
+            self.materialize_assets(&copy, &BTreeMap::new())?;
             self.persist(&copy, &self.user_dir.join(format!("{slug}.json")))?;
             Ok(format!("user:{slug}"))
         })
@@ -241,6 +257,20 @@ impl FaceLibrary {
         expected: &FaceDocument,
         candidate: &FaceDocument,
     ) -> Result<String, FaceError> {
+        self.replace_user_with_assets(id, expected, candidate, &BTreeMap::new())
+    }
+
+    /// Replace a user Face while supplying updated or newly added asset bytes.
+    ///
+    /// # Errors
+    /// Returns an error for stale/missing sources, invalid assets, or failed writes.
+    pub fn replace_user_with_assets(
+        &self,
+        id: &str,
+        expected: &FaceDocument,
+        candidate: &FaceDocument,
+        supplied: &BTreeMap<String, Vec<u8>>,
+    ) -> Result<String, FaceError> {
         let Some(slug) = id.strip_prefix("user:") else {
             return Err(invalid(
                 "Only user-created Faces can be overwritten; save a copy instead.",
@@ -258,6 +288,7 @@ impl FaceLibrary {
             if read_definition(&destination)? != *expected {
                 return Err(invalid("This Face changed since you opened it. Reopen it or save a copy to keep your edits."));
             }
+            self.materialize_assets(candidate, supplied)?;
             self.persist(candidate, &destination)?;
             Ok(id.to_owned())
         })
@@ -320,7 +351,111 @@ impl FaceLibrary {
                 "Bundled asset checksum changed; import the original .lumiface again.",
             ));
         }
+        crate::bundle::validate_asset_blob(manifest["kind"].as_str().unwrap_or_default(), &data)?;
         Ok(data)
+    }
+
+    fn materialize_assets(
+        &self,
+        face: &FaceDocument,
+        supplied: &BTreeMap<String, Vec<u8>>,
+    ) -> Result<(), FaceError> {
+        let Some(manifest) = face.as_value().get("assets").and_then(Value::as_object) else {
+            return Ok(());
+        };
+        for (name, asset) in manifest {
+            let data = if let Some(data) = supplied.get(name) {
+                data.clone()
+            } else {
+                let digest = asset["sha256"].as_str().unwrap_or_default();
+                match fs::symlink_metadata(self.asset_dir.join(digest)) {
+                    Ok(_) => self.read_asset(asset)?,
+                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                        self.read_packaged_asset(asset)?
+                    }
+                    Err(error) => return Err(io_error(error)),
+                }
+            };
+            self.install_asset(asset, &data)?;
+        }
+        Ok(())
+    }
+
+    fn read_packaged_asset(&self, manifest: &Value) -> Result<Vec<u8>, FaceError> {
+        let digest = manifest
+            .get("sha256")
+            .and_then(Value::as_str)
+            .ok_or_else(|| invalid("Assets require a SHA-256 digest."))?;
+        if manifest["kind"] == "image" {
+            let path = self.artwork_dir.join(format!("{digest}.png"));
+            let metadata = fs::symlink_metadata(&path).map_err(|_| {
+                invalid("A bundled asset is missing; import the original .lumiface again.")
+            })?;
+            if metadata.file_type().is_symlink()
+                || !metadata.is_file()
+                || metadata.len() > 16 * 1024 * 1024
+            {
+                return Err(invalid(
+                    "Packaged artwork changed; reinstall Lumi to repair it.",
+                ));
+            }
+            let bytes = fs::read(path).map_err(io_error)?;
+            Self::verify_asset_bytes(manifest, &bytes)?;
+            crate::bundle::validate_asset_blob("image", &bytes)?;
+            return Ok(bytes);
+        }
+        if manifest["kind"] == "font" {
+            for id in [
+                "inter",
+                "roboto",
+                "opensans",
+                "jetbrainsmono",
+                "firacode",
+                "ibmplexmono",
+                "sourcecodepro",
+                "robotomono",
+                "atkinsonhyperlegible",
+                "spacegrotesk",
+                "orbitron",
+                "oxanium",
+            ] {
+                if let Some(bytes) = crate::font_catalog::bytes(id) {
+                    let packaged_digest = crate::font_catalog::asset_description(id, "font")
+                        .and_then(|asset| asset["sha256"].as_str().map(str::to_owned));
+                    if packaged_digest.as_deref() == Some(digest) {
+                        Self::verify_asset_bytes(manifest, bytes)?;
+                        return Ok(bytes.to_vec());
+                    }
+                }
+            }
+        }
+        Err(invalid(
+            "A bundled asset is missing; import the original .lumiface again.",
+        ))
+    }
+
+    fn verify_asset_bytes(manifest: &Value, data: &[u8]) -> Result<(), FaceError> {
+        if manifest["bytes"].as_u64() != u64::try_from(data.len()).ok()
+            || format!("{:x}", sha2::Sha256::digest(data))
+                != manifest["sha256"].as_str().unwrap_or_default()
+        {
+            return Err(invalid("Asset checksum/size mismatch."));
+        }
+        Ok(())
+    }
+
+    fn check_import_destination(face: &FaceDocument, path: &Path) -> Result<(), FaceError> {
+        match fs::symlink_metadata(path) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(io_error(error)),
+            Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
+                Err(invalid("Select a regular JSON face file."))
+            }
+            Ok(_) if read_definition(path)? != *face => Err(invalid(
+                "A different face already uses this ID. Change the JSON id to import a separate face.",
+            )),
+            Ok(_) => Ok(()),
+        }
     }
 
     fn install_asset(&self, manifest: &Value, data: &[u8]) -> Result<(), FaceError> {
@@ -572,6 +707,29 @@ mod tests {
         assert_eq!(round_trip.assets, blobs);
         fs::remove_file(incoming).unwrap();
         fs::remove_file(outgoing).unwrap();
+        fs::remove_dir_all(user.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn saving_a_face_with_a_selected_builtin_font_materializes_the_font() {
+        let (builtin, user) = roots();
+        let asset_root = user.with_file_name("asset-store");
+        let source = FaceDocument::parse(include_str!(
+            "../../../src/lumi/face_data/default-performance.json"
+        ))
+        .unwrap();
+        let edited = crate::editor::FaceEditor::new(&source, None, None).unwrap();
+        let face = FaceDocument::from_value(edited.document().clone()).unwrap();
+        let library = FaceLibrary::new(&builtin, &user).with_asset_dir(&asset_root);
+        let id = library.save_new(&face).unwrap();
+        let digest = face.as_value()["assets"]["lumi-oxanium"]["sha256"]
+            .as_str()
+            .unwrap();
+        assert!(asset_root.join(digest).is_file());
+        let exported = user.with_file_name("saved-face.lumiface");
+        library.export_bundle(&id, &exported).unwrap();
+        assert_eq!(crate::bundle::read_bundle(&exported).unwrap().face, face);
+        fs::remove_file(exported).unwrap();
         fs::remove_dir_all(user.parent().unwrap()).unwrap();
     }
 
