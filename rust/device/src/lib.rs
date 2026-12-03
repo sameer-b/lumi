@@ -647,6 +647,61 @@ impl<T: PanelIo> RevCPanel<T> {
         })
     }
 
+    /// Display one full panel-sized BGRA frame using the rev C bitmap commands.
+    /// The frame must already be rotated into the panel's expected orientation.
+    ///
+    /// # Errors
+    /// Returns an I/O error for unsupported dimensions, serial failures, or
+    /// firmware status reads that fail.
+    pub fn display_full_bgra(&mut self, bgra: &[u8]) -> io::Result<()> {
+        let pixels = usize::from(self.width)
+            .checked_mul(usize::from(self.height))
+            .ok_or_else(invalid_bitmap)?;
+        if !matches!(
+            self.sub_revision,
+            SubRevision::Rev2Inch | SubRevision::Rev5Inch | SubRevision::Rev8Inch
+        ) || bgra.len() != pixels.checked_mul(4).ok_or_else(invalid_bitmap)?
+        {
+            return Err(invalid_bitmap());
+        }
+        let display_code = match self.sub_revision {
+            SubRevision::Rev2Inch => [0x0E, 0x10],
+            SubRevision::Rev5Inch => [0x17, 0x70],
+            SubRevision::Rev8Inch => [0x38, 0x40],
+            SubRevision::Unknown => return Err(invalid_bitmap()),
+        };
+        self.command(0x86, 1, &[], 0)?;
+        self.io.write_all(&[0x2C; COMMAND_BYTES])?;
+
+        let pixels_per_command = u32::from(self.width)
+            .checked_mul(u32::from(self.width))
+            .ok_or_else(invalid_bitmap)?
+            / 64;
+        let mut bitmap_command = [0_u8; COMMAND_BYTES];
+        bitmap_command[..6].copy_from_slice(&[
+            0xC8,
+            0xEF,
+            0x69,
+            0,
+            display_code[0],
+            display_code[1],
+        ]);
+        bitmap_command[6..8].copy_from_slice(
+            &u16::try_from(pixels_per_command)
+                .map_err(|_| invalid_bitmap())?
+                .to_be_bytes(),
+        );
+        self.io.write_all(&bitmap_command)?;
+        for packet in bulk_packets(bgra) {
+            self.io.write_all(&packet)?;
+        }
+        self.io.flush_output()?;
+        let _ = read_up_to(&mut self.io, 1024, SERIAL_TIMEOUT)?;
+        self.command(0xCF, 1, &[], 0)?;
+        let _ = read_up_to(&mut self.io, 1024, SERIAL_TIMEOUT)?;
+        Ok(())
+    }
+
     fn read_overlay_ack(
         &mut self,
         timeout: Duration,
@@ -834,6 +889,13 @@ fn invalid_overlay() -> io::Error {
     io::Error::new(
         io::ErrorKind::InvalidInput,
         "Overlay payload exceeds the panel protocol bounds.",
+    )
+}
+
+fn invalid_bitmap() -> io::Error {
+    io::Error::new(
+        io::ErrorKind::InvalidInput,
+        "Full panel image must be BGRA at a supported panel resolution.",
     )
 }
 
@@ -1134,5 +1196,31 @@ mod tests {
             &fake.writes[mask_command + 1][..7],
             &[0, 0, 0, 0, 1, 0xEF, 0x69]
         );
+    }
+
+    #[test]
+    fn full_bitmap_transfer_matches_rev_c_command_order_and_chunking() {
+        let fake = FakeIo {
+            reads: VecDeque::from([
+                padded_reply(b"chs_2.1.89", 23),
+                b"bitmap_done".to_vec(),
+                b"status".to_vec(),
+            ]),
+            ..FakeIo::default()
+        };
+        let mut panel = RevCPanel::connect(fake, 480, 480).unwrap();
+        let frame = vec![0x5A; 480 * 480 * 4];
+        panel.display_full_bgra(&frame).unwrap();
+        let fake = panel.into_inner();
+        let packets = frame.len().div_ceil(249);
+        assert_eq!(fake.writes[1], command_packet(0x86, 1, &[], 0));
+        assert_eq!(fake.writes[2], [0x2C; COMMAND_BYTES]);
+        assert_eq!(
+            &fake.writes[3][..8],
+            &[0xC8, 0xEF, 0x69, 0, 0x0E, 0x10, 0x0E, 0x10]
+        );
+        assert_eq!(&fake.writes[4][..249], &frame[..249]);
+        assert_eq!(fake.writes[4][249], 0);
+        assert_eq!(fake.writes[4 + packets], command_packet(0xCF, 1, &[], 0));
     }
 }
