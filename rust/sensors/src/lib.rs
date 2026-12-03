@@ -35,7 +35,7 @@ pub struct Sample {
 }
 
 impl Sample {
-    fn new(key: &str, value: f64, unit: &str, rate: f64, text: Option<String>) -> Self {
+    pub(crate) fn new(key: &str, value: f64, unit: &str, rate: f64, text: Option<String>) -> Self {
         Self {
             key: key.to_owned(),
             value,

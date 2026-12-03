@@ -1,6 +1,8 @@
 //! Deterministic `SensorHub` scheduling and freshness rules.
 
 use crate::Sample;
+use crate::SensorSampler;
+use chrono::{Local, Timelike};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const PREVIEW_LEASE_SECONDS: f64 = 5.0;
@@ -22,6 +24,117 @@ pub trait SensorProvider: Send {
     fn available(&self) -> bool {
         true
     }
+}
+
+/// Native `/proc` and `sysfs` metrics exposed through the shared hub contract.
+impl SensorProvider for SensorSampler {
+    fn supports(&self, key: &str) -> bool {
+        matches!(
+            key,
+            "cpu.load" | "mem.load" | "mem.used" | "cpu.freq" | "cpu.temp" | "gpu.temp"
+        ) || key.strip_prefix("cpu.freq.core").is_some_and(|index| {
+            !index.is_empty() && index.bytes().all(|byte| byte.is_ascii_digit())
+        }) || key.starts_with("temp.")
+    }
+
+    fn poll(&mut self) -> BTreeMap<String, Sample> {
+        SensorSampler::poll(self)
+            .iter()
+            .filter(|(key, _)| !key.starts_with("clock."))
+            .map(|(key, sample)| (key.clone(), sample.clone()))
+            .collect()
+    }
+}
+
+/// Wall-clock provider kept separate so clock previews never trigger hardware reads.
+pub struct ClockProvider;
+
+impl SensorProvider for ClockProvider {
+    fn supports(&self, key: &str) -> bool {
+        key.starts_with("clock.")
+    }
+    fn is_clock(&self) -> bool {
+        true
+    }
+    fn poll(&mut self) -> BTreeMap<String, Sample> {
+        let now = Local::now();
+        let second_fraction =
+            f64::from(now.second()) + f64::from(now.timestamp_subsec_micros()) / 1_000_000.0;
+        BTreeMap::from([
+            (
+                "clock.time".into(),
+                Sample::new(
+                    "clock.time",
+                    0.0,
+                    "",
+                    0.0,
+                    Some(now.format("%H:%M").to_string()),
+                ),
+            ),
+            (
+                "clock.date".into(),
+                Sample::new(
+                    "clock.date",
+                    0.0,
+                    "",
+                    0.0,
+                    Some(now.format("%b %d").to_string()),
+                ),
+            ),
+            (
+                "clock.hms".into(),
+                Sample::new(
+                    "clock.hms",
+                    f64::from(now.hour() * 10_000 + now.minute() * 100 + now.second()),
+                    "",
+                    0.0,
+                    None,
+                ),
+            ),
+            (
+                "clock.second".into(),
+                Sample::new(
+                    "clock.second",
+                    f64::from(now.second()),
+                    "",
+                    second_fraction / 60.0,
+                    None,
+                ),
+            ),
+            (
+                "clock.minute".into(),
+                Sample::new(
+                    "clock.minute",
+                    f64::from(now.minute()),
+                    "",
+                    (f64::from(now.minute()) * 60.0 + second_fraction) / 3600.0,
+                    None,
+                ),
+            ),
+            (
+                "clock.hour".into(),
+                Sample::new(
+                    "clock.hour",
+                    f64::from(now.hour() % 12),
+                    "",
+                    (f64::from(now.hour() % 12)
+                        + f64::from(now.minute()) / 60.0
+                        + second_fraction / 3600.0)
+                        / 12.0,
+                    None,
+                ),
+            ),
+        ])
+    }
+}
+
+/// Create the default native sampler and low-cost clock provider set.
+#[must_use]
+pub fn default_hub() -> SensorHub {
+    SensorHub::new(vec![
+        Box::new(SensorSampler::default()),
+        Box::new(ClockProvider),
+    ])
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -423,5 +536,26 @@ mod tests {
         hub.activate(["cpu.load"], None, 0.0).unwrap();
         hub.poll_due(0.0);
         assert!(hub.snapshot(&["cpu.load"], false, 21.0).is_empty());
+    }
+
+    #[test]
+    fn default_clock_is_independent_of_native_hardware_provider() {
+        let native = SensorSampler::default();
+        assert!(native.supports("cpu.load"));
+        assert!(native.supports("cpu.freq.core7"));
+        assert!(native.supports("temp.coretemp.Package"));
+        assert!(!native.supports("clock.time"));
+        assert!(!native.supports("disk.load"));
+
+        let mut clock = ClockProvider;
+        let samples = clock.poll();
+        assert_eq!(samples.len(), 6);
+        assert!(
+            samples["clock.time"]
+                .text
+                .as_deref()
+                .is_some_and(|text| text.len() == 5)
+        );
+        assert_eq!(samples["clock.second"].unit, "");
     }
 }

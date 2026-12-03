@@ -19,7 +19,8 @@ only qualified application and the panel's only production owner.
 - `lumi-sensors`: initial Linux `/proc` and `sysfs` CPU, memory, frequency,
   temperature, and clock sampling, plus a deterministic scheduler core matching
   SensorHub provider cadence, active update intervals, preview leases, stale
-  cutoffs, provider precedence, and history behavior.
+  cutoffs, provider precedence, and history behavior. Native Linux sampling and
+  a low-cost clock-only provider now implement the scheduler interface.
 - `lumi-service`: version 1 control API wire contract, bounded newline JSON
   framing, current operation validation, special endpoint parameter rules,
   response/progress envelopes, error bounds, and a FIFO 32-operation queue
@@ -29,7 +30,7 @@ only qualified application and the panel's only production owner.
   handling. The daemon accept loop, request dispatch, upload descriptor, and
   panel operations are not implemented yet.
 
-Current automated validation: **53 Rust tests pass** and strict workspace
+Current automated validation: **54 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 
