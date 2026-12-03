@@ -32,7 +32,15 @@ impl SensorProvider for SensorSampler {
     fn supports(&self, key: &str) -> bool {
         matches!(
             key,
-            "cpu.load" | "mem.load" | "mem.used" | "cpu.freq" | "cpu.temp" | "gpu.temp"
+            "cpu.load"
+                | "mem.load"
+                | "mem.used"
+                | "cpu.freq"
+                | "cpu.temp"
+                | "gpu.temp"
+                | "disk.used"
+                | "disk.load"
+                | "swap.load"
         ) || key.strip_prefix("cpu.freq.core").is_some_and(|index| {
             !index.is_empty() && index.bytes().all(|byte| byte.is_ascii_digit())
         }) || key.starts_with("temp.")
@@ -561,7 +569,7 @@ mod tests {
         assert!(native.supports("cpu.freq.core7"));
         assert!(native.supports("temp.coretemp.Package"));
         assert!(!native.supports("clock.time"));
-        assert!(!native.supports("disk.load"));
+        assert!(native.supports("disk.load"));
 
         let mut clock = ClockProvider;
         let samples = clock.poll();

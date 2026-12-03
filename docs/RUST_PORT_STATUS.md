@@ -16,9 +16,10 @@ only qualified application and the panel's only production owner.
   frame when a changed Face exceeds 350 mask records, and retries failed sends.
 - `lumi-protocol`: serial command packet, 249-byte bulk packet, BGRA, RGB565,
   brightness, and overlay alpha-mask encoders.
-- `lumi-platform`: safe Rust interfaces for Linux USB reset and monotonic time.
-  Two documented FFI calls are isolated in this leaf crate; the rest of the
-  workspace retains its unsafe-code ban. Non-USB reset rejection is tested.
+- `lumi-platform`: safe Rust interfaces for Linux USB reset, monotonic time,
+  and filesystem block counters. Documented FFI calls are isolated in this leaf
+  crate; the rest of the workspace retains its unsafe-code ban. Non-USB reset
+  rejection is tested.
 - `lumi-device`: Linux serial-port enumeration and awake/dormant panel ID
   detection, wake-up polling, exclusive 115200 baud RTS/CTS serial opening,
   HELLO/ROM identification, byte-matched screen, brightness, and portrait
@@ -37,13 +38,14 @@ only qualified application and the panel's only production owner.
   and writes playback, legacy brightness, upload history, and application
   timestamp files at explicitly supplied paths.
 - `lumi-sensors`: initial Linux `/proc` and `sysfs` CPU, memory, frequency,
-  temperature, and clock sampling, plus a deterministic scheduler core matching
+  temperature, disk/swap, and clock sampling, plus a deterministic scheduler
+  core matching
   SensorHub provider cadence, active update intervals, preview leases, stale
   cutoffs, provider precedence, and history behavior. Native Linux sampling and
   a low-cost clock-only provider implement the scheduler interface, with a
   shared background runner that activates lazily, wakes on requests, and joins
   cleanly on shutdown. The optional NVIDIA UUID/temperature provider uses the
-  existing three-second external cadence contract, bounded subprocess output,
+  existing three-second process timeout, bounded subprocess output,
   and the first valid GPU as the generic temperature alias.
 - `lumi-service`: version 1 control API wire contract, bounded newline JSON
   framing, current operation validation, special endpoint parameter rules,
@@ -62,7 +64,7 @@ only qualified application and the panel's only production owner.
   explicit wake, shutdown policy, status, and five-second reconnect delays.
   This core is not yet the complete operation executor or restore pipeline.
 
-Current automated validation: **87 Rust tests pass** and strict workspace
+Current automated validation: **90 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 
@@ -83,9 +85,8 @@ the existing Python test suite or exercise the physical panel.
   identifiers use a Rust Unicode 16 printability table captured from the Python
   reference, including private-use and separator rejection.
 - The Rust SensorHub runner is not yet wired into the daemon or renderer.
-  Native providers are not yet composed with lm-sensors,
-  psutil-equivalent disk/swap readings, or all existing aliases. Preview UI
-  flow remains.
+  Native providers are not yet composed with lm-sensors or all existing aliases.
+  Preview UI flow remains.
 - USB reset/cooldown recovery and startup retry are implemented through the
   isolated Linux syscall boundary, but have not been tested on the physical
   panel. ACK and timing logic also has only fake-I/O coverage. Full restoration

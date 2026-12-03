@@ -58,6 +58,7 @@ pub struct SensorPaths {
     pub proc_cpuinfo: PathBuf,
     pub cpu_root: PathBuf,
     pub hwmon_root: PathBuf,
+    pub disk_root: PathBuf,
 }
 
 impl Default for SensorPaths {
@@ -68,6 +69,7 @@ impl Default for SensorPaths {
             proc_cpuinfo: "/proc/cpuinfo".into(),
             cpu_root: "/sys/devices/system/cpu".into(),
             hwmon_root: "/sys/class/hwmon".into(),
+            disk_root: "/".into(),
         }
     }
 }
@@ -173,6 +175,12 @@ impl SensorSampler {
             }
         }
         if let Ok(contents) = fs::read_to_string(&self.paths.proc_meminfo) {
+            if let Some(percent) = parse_swap(&contents) {
+                fresh.insert(
+                    "swap.load".into(),
+                    Sample::new("swap.load", percent, "%", 0.0, None),
+                );
+            }
             if let Some((total, used)) = parse_memory(&contents) {
                 let percent = used * 100.0 / total;
                 fresh.insert(
@@ -188,6 +196,18 @@ impl SensorSampler {
                         percent / 100.0,
                         None,
                     ),
+                );
+            }
+        }
+        if let Ok(space) = lumi_platform::filesystem_space(&self.paths.disk_root) {
+            if let Some((used_gb, percent)) = disk_metrics(space) {
+                fresh.insert(
+                    "disk.used".into(),
+                    Sample::new("disk.used", used_gb, "GB", percent / 100.0, None),
+                );
+                fresh.insert(
+                    "disk.load".into(),
+                    Sample::new("disk.load", percent, "%", percent / 100.0, None),
                 );
             }
         }
@@ -286,6 +306,43 @@ pub fn parse_memory(contents: &str) -> Option<(f64, f64)> {
             + fields.get("Cached").copied().unwrap_or(0.0)
     });
     (total > 0.0).then_some((total, (total - available).max(0.0)))
+}
+
+fn parse_swap(contents: &str) -> Option<f64> {
+    let field = |key: &str| {
+        contents.lines().find_map(|line| {
+            let (name, rest) = line.split_once(':')?;
+            (name == key)
+                .then(|| rest.split_whitespace().next()?.parse::<f64>().ok())
+                .flatten()
+        })
+    };
+    let total = field("SwapTotal")?;
+    let free = field("SwapFree")?;
+    if !total.is_finite() || !free.is_finite() || total < 0.0 || free < 0.0 {
+        return None;
+    }
+    Some(if total == 0.0 {
+        0.0
+    } else {
+        (((total - free).max(0.0) / total) * 1000.0).round_ties_even() / 10.0
+    })
+}
+
+#[allow(clippy::cast_precision_loss)] // Filesystem counters are converted to display-only percentages/GB.
+fn disk_metrics(space: lumi_platform::FilesystemSpace) -> Option<(f64, f64)> {
+    let used = space
+        .blocks
+        .checked_sub(space.free_blocks)?
+        .checked_mul(space.fragment_size)?;
+    let available = space.available_blocks.checked_mul(space.fragment_size)?;
+    let denominator = used.checked_add(available)?;
+    let percent = if denominator == 0 {
+        0.0
+    } else {
+        (used as f64 / denominator as f64 * 1000.0).round_ties_even() / 10.0
+    };
+    Some((used as f64 / 1_073_741_824.0, percent))
 }
 
 fn cpu_frequencies(paths: &SensorPaths) -> Option<Vec<(usize, f64)>> {
@@ -481,6 +538,36 @@ mod tests {
     }
 
     #[test]
+    fn disk_percent_excludes_reserved_blocks_from_user_capacity() {
+        let space = lumi_platform::FilesystemSpace {
+            blocks: 100,
+            free_blocks: 50,
+            available_blocks: 40,
+            fragment_size: 1_073_741_824,
+        };
+        assert_eq!(disk_metrics(space), Some((50.0, 55.6)));
+        assert!(
+            disk_metrics(lumi_platform::FilesystemSpace {
+                blocks: u64::MAX,
+                free_blocks: 0,
+                ..space
+            })
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn swap_percent_handles_disabled_and_unavailable_swap() {
+        assert_eq!(
+            parse_swap("SwapTotal: 1000 kB\nSwapFree: 750 kB\n"),
+            Some(25.0)
+        );
+        assert_eq!(parse_swap("SwapTotal: 0 kB\nSwapFree: 0 kB\n"), Some(0.0));
+        assert_eq!(parse_swap("SwapTotal: NaN kB\nSwapFree: 750 kB\n"), None);
+        assert_eq!(parse_swap("MemTotal: 1000 kB\n"), None);
+    }
+
+    #[test]
     fn clamps_temperature_and_usage_rates() {
         assert_eq!(clamp01(-2.0), 0.0);
         assert_eq!(clamp01(1.5), 1.0);
@@ -501,6 +588,7 @@ mod tests {
             proc_cpuinfo: root.join("cpuinfo"),
             cpu_root,
             hwmon_root: root.join("hwmon"),
+            disk_root: root.clone(),
         };
         fs::create_dir_all(&root).unwrap();
         fs::write(&paths.proc_stat, "cpu 10 0 10 70 10 0 0 0\n").unwrap();

@@ -448,6 +448,7 @@ name = "lumi-sensors"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "lumi-platform",
 ]
 
 [[package]]
