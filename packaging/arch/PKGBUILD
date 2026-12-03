@@ -2,7 +2,7 @@
 # Maintainer: Lumi contributors <https://github.com/sameer-b/lumi>
 # Qualification candidate, not an accepted Arch Linux package.
 pkgname=lumi
-pkgver=0.2.0rc19
+pkgver=0.2.0rc20
 pkgrel=1
 pkgdesc='Driver, desktop editor and sensor overlays for revision C USB LCD panels'
 arch=('any')
@@ -13,14 +13,15 @@ depends=('python' 'python-pyserial' 'python-pillow' 'python-numpy'
 makedepends=('python-build' 'python-installer' 'python-setuptools' 'python-wheel')
 checkdepends=('python-pytest' 'desktop-file-utils' 'ttf-dejavu')
 optdepends=('lm_sensors: additional hardware temperature metrics')
-_commit=e8d047c46829c053281e7e4d2f61b5b06e576f96
+_commit=365cf380ae9f1e356c9985c6e464302a12dcb106
 source=("lumi-$pkgver-$_commit.tar.gz::https://codeload.github.com/sameer-b/lumi/tar.gz/$_commit"
-        'lumi.desktop' 'lumi.service' '70-lumi.rules' 'INSTALL-ARCH.md')
-sha256sums=('b4336789fcada33ea045eb4492b557b22a791de4608d13b289e0527fda629efd'
+        'lumi.desktop' 'lumi.service' '70-lumi.rules' 'INSTALL-ARCH.md' 'DEFAULT-SETUP.md')
+sha256sums=('0d63ab1c15daa3aa36ead5fb64b99595110a121c3f1e71a00303d575bf50bb63'
             'b0c12e328f7faea72fd7ac180b592087f87e700e2fa7ae01d1afdbdde8db0288'
             '6d064f9745bb236eeeab081ba5ea20b050af13281dfa14eb2bf47a05917b4e53'
             '958bebf039898c958fb0a8c24f254cbfac456f100fc93fabb6e6462964f6c9cb'
-            '3298413fed8ae944b638b2ef3f571b49c5fbda7d5c43043a3d1958c2cfefc785')
+            '92acca757f4514adaaf22c894f09eaa585bcf26f2b5f4a1203fef13835b5de1a'
+            'a568224fa544a91450cceb98d9669d3005c706dce005ca02e92c28d612994a45')
 
 build() {
   cd "lumi-$_commit"
@@ -50,5 +51,7 @@ package() {
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 src/lumi/font_data/*-OFL.txt -t "$pkgdir/usr/share/licenses/$pkgname/"
   install -Dm644 "$srcdir/INSTALL-ARCH.md" -t "$pkgdir/usr/share/doc/$pkgname/"
+  install -Dm644 "$srcdir/DEFAULT-SETUP.md" -t "$pkgdir/usr/share/doc/$pkgname/"
+  install -Dm755 tools/backup_setup.py tools/restore_setup.py -t "$pkgdir/usr/share/doc/$pkgname/"
   install -Dm644 README.md -t "$pkgdir/usr/share/doc/$pkgname/"
 }

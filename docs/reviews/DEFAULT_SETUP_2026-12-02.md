@@ -32,8 +32,13 @@
 
 ## Remaining
 
-The updated Arch recipe must be built in a clean official core/extra chroot,
-checked for contents and lint, merged, and installed as rc20. Current saved
-settings and the running display must remain intact through that upgrade.
-Official Arch repository inclusion, hosted CI restoration, and remaining
-physical lifecycle checks remain separate adoption gates.
+The updated recipe built successfully with `extra-x86_64-build` in a clean
+official core/extra chroot: 590 passed, 1 expected skip. The package contains
+the default Face, setup guide and both backup/restore scripts; a package listing
+confirmed it contains no personal archive or video. `namcap` reported only the
+known dynamic-import dependency notices and static `ffmpeg`/`systemd` dependency
+notices; `checkpkg` was skipped because Lumi is not in the configured repos.
+The existing installed rc19 remains intact pending the audited merge and
+controlled native rc20 upgrade. Official Arch repository inclusion, hosted CI
+restoration, and remaining physical lifecycle checks remain separate adoption
+gates.

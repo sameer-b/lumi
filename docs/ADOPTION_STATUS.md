@@ -154,6 +154,6 @@ defaults, while existing configuration remains authoritative on upgrade. The
 selected video and settings are kept in a separate private backup, never in
 public source or the package. A 72-file archive passed a fresh-home restore
 rehearsal with payload hashes checked and the video path relocated. Python
-3.9/3.11 qualification and static checks pass. The refreshed Arch package recipe
-and native rc20 installation are the remaining steps for this change. See
+3.9/3.11 qualification, static checks, and a clean official Arch chroot build
+pass. The native rc20 installation remains for this change. See
 [default setup and restore evidence](reviews/DEFAULT_SETUP_2026-12-02.md).
