@@ -20,10 +20,11 @@ only qualified application and the panel's only production owner.
   temperature, and clock sampling.
 - `lumi-service`: version 1 control API wire contract, bounded newline JSON
   framing, current operation validation, special endpoint parameter rules,
-  response/progress envelopes, and error bounds. This does not yet own a Unix
-  socket, service loop, queue, upload descriptor, or panel operation.
+  response/progress envelopes, error bounds, and a FIFO 32-operation queue
+  that owns accepted work independently of client connections. This does not
+  yet own a Unix socket, service loop, upload descriptor, or panel operation.
 
-Current automated validation: **47 Rust tests pass** and strict workspace
+Current automated validation: **48 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 

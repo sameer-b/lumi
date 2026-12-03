@@ -5,6 +5,8 @@
 
 use serde_json::{Map, Value, json};
 use std::io::{self, BufRead, Write};
+use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
+use std::time::Instant;
 
 pub const API_VERSION: u64 = 1;
 pub const MAX_MESSAGE: usize = 65_536;
@@ -34,6 +36,75 @@ pub const OPERATIONS: &[&str] = &[
 pub struct Request {
     pub operation: String,
     pub params: Map<String, Value>,
+}
+
+/// An accepted request remains owned by the service if its client disconnects.
+#[derive(Debug)]
+pub struct QueuedRequest {
+    pub request: Request,
+    pub enqueued_at: Instant,
+}
+
+/// Bounded FIFO matching the production service's capacity of 32 operations.
+pub struct OperationQueue {
+    sender: SyncSender<QueuedRequest>,
+    receiver: Receiver<QueuedRequest>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EnqueueError {
+    Full,
+    Stopped,
+}
+
+impl OperationQueue {
+    #[must_use]
+    pub fn new() -> Self {
+        let (sender, receiver) = mpsc::sync_channel(QUEUE_CAPACITY);
+        Self { sender, receiver }
+    }
+
+    /// Transfer ownership of a validated request into the service queue.
+    ///
+    /// # Errors
+    /// Returns `Full` immediately when all 32 slots are occupied, or `Stopped`
+    /// if the service worker has gone away.
+    pub fn enqueue(&self, request: Request) -> Result<(), EnqueueError> {
+        let queued = QueuedRequest {
+            request,
+            enqueued_at: Instant::now(),
+        };
+        self.sender.try_send(queued).map_err(|error| match error {
+            TrySendError::Full(_) => EnqueueError::Full,
+            TrySendError::Disconnected(_) => EnqueueError::Stopped,
+        })
+    }
+
+    /// Wait for the next accepted operation. Only the service owner should call this.
+    ///
+    /// # Errors
+    /// Returns `RecvError` if all senders have been dropped.
+    pub fn receive(&self) -> Result<QueuedRequest, mpsc::RecvError> {
+        self.receiver.recv()
+    }
+
+    /// Wait up to `timeout` for an operation while retaining FIFO order.
+    ///
+    /// # Errors
+    /// Returns `Timeout` if the interval elapsed, or `Disconnected` if all
+    /// senders have been dropped.
+    pub fn receive_timeout(
+        &self,
+        timeout: std::time::Duration,
+    ) -> Result<QueuedRequest, mpsc::RecvTimeoutError> {
+        self.receiver.recv_timeout(timeout)
+    }
+}
+
+impl Default for OperationQueue {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -197,6 +268,11 @@ pub fn write_record<W: Write>(writer: &mut W, value: &Value) -> Result<(), Proto
 mod tests {
     use super::*;
 
+    fn request(operation: &str) -> Request {
+        Request::parse_line(format!("{{\"version\":1,\"operation\":\"{operation}\"}}\n").as_bytes())
+            .unwrap()
+    }
+
     #[test]
     fn parses_current_request_shapes_and_defaults() {
         let req = Request::parse_line(br#"{"version":1,"operation":"status"}"#).unwrap_err();
@@ -265,5 +341,24 @@ mod tests {
         }
         assert!(Request::parse_line(b"{\"version\":2,\"operation\":\"status\"}\n").is_err());
         assert!(Request::parse_line(b"{\"version\":1,\"operation\":\"arbitrary\"}\n").is_err());
+    }
+
+    #[test]
+    fn queue_is_bounded_fifo_and_owns_accepted_work_after_client_exit() {
+        let queue = OperationQueue::new();
+        for _ in 0..QUEUE_CAPACITY {
+            queue.enqueue(request("status")).unwrap();
+        }
+        assert_eq!(
+            queue.enqueue(request("apply_face")),
+            Err(EnqueueError::Full)
+        );
+        for _ in 0..QUEUE_CAPACITY {
+            assert_eq!(queue.receive().unwrap().request.operation, "status");
+        }
+        // There is no client handle in the queue: dropping a client cannot
+        // cancel work after enqueue has transferred ownership to the daemon.
+        queue.enqueue(request("apply_face")).unwrap();
+        assert_eq!(queue.receive().unwrap().request.operation, "apply_face");
     }
 }
