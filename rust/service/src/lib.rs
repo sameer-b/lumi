@@ -3,6 +3,8 @@
 //! This intentionally implements the current Python service's newline JSON
 //! protocol before taking ownership of sockets or panel operations.
 
+pub mod server;
+
 use fs2::FileExt;
 use serde_json::{Map, Value, json};
 use std::collections::VecDeque;
@@ -413,6 +415,11 @@ pub struct OperationQueue {
     receiver: Receiver<QueuedRequest>,
 }
 
+#[derive(Clone)]
+pub struct OperationSubmitter {
+    sender: SyncSender<QueuedRequest>,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EnqueueError {
     Full,
@@ -432,19 +439,14 @@ impl OperationQueue {
     /// Returns `Full` immediately when all 32 slots are occupied, or `Stopped`
     /// if the service worker has gone away.
     pub fn enqueue(&self, request: Request) -> Result<ProgressReceiver, EnqueueError> {
-        let (progress, receiver) = ProgressSender::channel();
-        let queued = QueuedRequest {
-            request,
-            enqueued_at: Instant::now(),
-            progress,
-        };
-        self.sender
-            .try_send(queued)
-            .map(|()| receiver)
-            .map_err(|error| match error {
-                TrySendError::Full(_) => EnqueueError::Full,
-                TrySendError::Disconnected(_) => EnqueueError::Stopped,
-            })
+        self.submitter().enqueue(request)
+    }
+
+    #[must_use]
+    pub fn submitter(&self) -> OperationSubmitter {
+        OperationSubmitter {
+            sender: self.sender.clone(),
+        }
     }
 
     /// Wait for the next accepted operation. Only the service owner should call this.
@@ -465,6 +467,29 @@ impl OperationQueue {
         timeout: std::time::Duration,
     ) -> Result<QueuedRequest, mpsc::RecvTimeoutError> {
         self.receiver.recv_timeout(timeout)
+    }
+}
+
+impl OperationSubmitter {
+    /// Transfer ownership of a validated request into the service queue.
+    ///
+    /// # Errors
+    /// Returns `Full` immediately when all 32 slots are occupied, or `Stopped`
+    /// if the service worker has gone away.
+    pub fn enqueue(&self, request: Request) -> Result<ProgressReceiver, EnqueueError> {
+        let (progress, receiver) = ProgressSender::channel();
+        let queued = QueuedRequest {
+            request,
+            enqueued_at: Instant::now(),
+            progress,
+        };
+        self.sender
+            .try_send(queued)
+            .map(|()| receiver)
+            .map_err(|error| match error {
+                TrySendError::Full(_) => EnqueueError::Full,
+                TrySendError::Disconnected(_) => EnqueueError::Stopped,
+            })
     }
 }
 

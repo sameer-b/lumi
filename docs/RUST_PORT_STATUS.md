@@ -31,10 +31,12 @@ only qualified application and the panel's only production owner.
   a private Unix socket after taking the exclusive service lock and includes a
   client loop for streamed progress, final results, API mismatch, and timeout
   handling, plus a v1-compatible metrics snapshot serializer with channel and
-  response-size limits. The daemon accept loop, request dispatch, upload
-  descriptor, and panel operations are not implemented yet.
+  response-size limits. Its generic local owner loop handles `ping`, metrics,
+  performance, shutdown policy, bounded operation dispatch, progress delivery,
+  apply timings, and idle ticks. It still needs the Rust panel session as its
+  executor and secure upload descriptor pinning.
 
-Current automated validation: **57 Rust tests pass** and strict workspace
+Current automated validation: **58 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 
@@ -58,9 +60,9 @@ the existing Python test suite or exercise the physical panel.
   discovery / wake-up, command sequencing, ACK deadlines, retries, USB reset,
   one-owner enforcement, and known-ROM89 timing profile are not ported or
   hardware-tested.
-- The Rust service crate currently implements only the API contract. There is
-  no Rust Unix-socket owner, bounded execution queue, upload descriptor pinning,
-  service loop, application feedback / timestamps, CLI, or desktop GUI yet.
+- The Rust service loop has only a generic executor contract; no Rust panel
+  session currently implements the operations. Upload descriptor pinning,
+  applied timestamps, CLI, and desktop GUI are also missing.
 - Media inspection, GIF handling, crop / orientation behavior, cache parity,
   and H.264 encoding are not ported. The current implementation requires
   FFmpeg with `libx264`; a fully Rust-owned encoder that meets panel playback
@@ -77,9 +79,8 @@ the existing Python test suite or exercise the physical panel.
    payloads; fix visual deltas before declaring renderer parity.
 2. Wire the SensorHub scheduler to a background worker, providers, and stable
    service snapshots, then port missing aliases and disk/swap metrics.
-3. Implement a Rust local-owner socket service using this wire contract, with
-   the Python service's bounded queue, progress behavior, upload pinning, and
-   shutdown semantics; test it against fake clients / panel operations.
+3. Implement the Rust panel session and connect it to the generic service
+   executor, including upload descriptor pinning and applied-state timestamps.
 4. Prototype serial transport with a fake
    panel. Preserve the one-owner rule and prove byte-identical command flows
    before testing hardware.
