@@ -201,8 +201,10 @@ def test_first_run_returns_normalized_settings(tmp_path, monkeypatch):
     monkeypatch.setattr(overlay, "STATE_DIR", tmp_path)
     monkeypatch.setattr(overlay, "CONFIG_FILE", tmp_path / "overlay.json")
     cfg = overlay.load_config()
-    assert cfg["stats"] == overlay.stat_settings({})
-    assert cfg["layout"] == cfg["preset"] == "clock"
+    from lumi import defaults
+    assert cfg["stats"] == defaults.LEGACY_STATS
+    assert cfg["layout"] == cfg["preset"] == "face"
+    assert cfg["face"]["id"] == defaults.FACE_ID
     assert overlay.CONFIG_FILE.exists()
 
 

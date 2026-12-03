@@ -161,3 +161,19 @@ corrected standalone-script harness command and retained initial failure logs.
 The [December 2 readiness audit](reviews/READINESS_2026-12-02.md) maps the named
 requirements to source/test/runtime evidence and lists the concrete external or
 physical action needed for every remaining gate. The full roadmap is incomplete.
+
+## Personalized fresh-install defaults and private restore
+
+- [x] Capture the active Face and brightness as first-install defaults without
+  overwriting existing users' saved settings.
+- [x] Keep private media/settings out of public source and package; add
+  checksummed backup and safe restore utilities.
+- [x] Restore all 72 archived files into an isolated fresh home and verify
+  payload hashes plus relocated video path.
+- [x] Run Python 3.9 core and Python 3.11 desktop profiles on rebuilt rc20
+  wheel/sdist; verify byte-identical runtime payloads and static audit.
+- [x] Build and inspect the standard Arch rc20 candidate and confirm the
+  package contains no private media or backup.
+- [ ] Merge the audited change and install it while preserving current settings.
+
+See [default setup and restore evidence](reviews/DEFAULT_SETUP_2026-12-02.md).

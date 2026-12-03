@@ -42,7 +42,7 @@ def owner():
 def test_builtin_faces_are_packaged_renderable_and_within_mask_budget():
     catalog, errors = faces.catalog()
     builtins = {key: value for key, value in catalog.items() if key.startswith("builtin:")}
-    assert set(builtins) == {"builtin:minimal-clock", "builtin:telemetry", "builtin:compact-stats",
+    assert set(builtins) == {"builtin:default-performance", "builtin:minimal-clock", "builtin:telemetry", "builtin:compact-stats",
                              "builtin:glass-glacier", "builtin:glass-midnight", "builtin:glass-orchid",
                              "builtin:rgb-spectrum", "builtin:rgb-pulse", "builtin:rgb-arcade",
                              "builtin:color-sunrise", "builtin:color-lagoon", "builtin:color-confetti",

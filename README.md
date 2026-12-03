@@ -435,3 +435,8 @@ removes verified inactive builds while keeping current, rollback, running
 Python/Lumi environments and one extra newest inactive build. `--keep N` changes
 extra retention. Settings/media stay outside cleanup; unknown directories and
 pending activation recovery are preserved. Cleanup is explicit, never automatic.
+
+Fresh installations include the [Performance default setup](docs/DEFAULT_SETUP.md).
+Existing configurations are preserved; use the packaged personal backup tool
+before reinstalling the OS. Private video stays in personal backups; see
+[backup and restore instructions](docs/DEFAULT_SETUP.md).

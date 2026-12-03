@@ -20,7 +20,7 @@ environment and is intentionally skipped here. Pacman lifecycle tests qualify
 this installation method separately.
 
 Install a verified local candidate with `sudo pacman -U /path/to/lumi-*.pkg.tar.zst`.
-The package does not enable/start Lumi. For a fresh installation:
+The package does not enable/start Lumi. Fresh settings begin with the bundled Performance Face and 100% brightness. Saved user settings always take precedence. See `DEFAULT-SETUP.md` under `/usr/share/doc/lumi/` for the personal backup/restore tool. For a fresh installation:
 
 ```sh
 /usr/bin/lumi doctor --desktop --no-device
@@ -89,6 +89,8 @@ existing `uucp` group as an explicit administrative option. Membership grants
 access to other serial devices as well; administrators should choose the access
 policy appropriate to their machine. The package does not add group members,
 enable lingering or modify local `/etc` overrides.
+
+Use `python3 /usr/share/doc/lumi/backup_setup.py` to save settings, user Faces/assets, brightness and the selected local video before reinstalling the OS. Copy the generated archive and SHA256 sidecar to external storage; neither the archive nor video is shipped in the package.
 
 The application and included font assets retain their GPL/OFL licensing. Files
 authored in this packaging directory are available under the included 0BSD

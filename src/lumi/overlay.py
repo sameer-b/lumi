@@ -31,7 +31,7 @@ from typing import Optional
 import numpy as np
 from PIL import Image
 
-from lumi import layouts
+from lumi import defaults, layouts
 from lumi.cache import ByteCache
 from lumi.log import logger
 from lumi.performance import count, measure, timed
@@ -160,7 +160,11 @@ def _normalize_config(user):
 
 
 def _config_store():
-    return Store(CONFIG_FILE, _normalize_config, lambda: _normalize_config(DEFAULT_CONFIG))
+    # Keep the historical recovery fallback for an existing corrupt config.
+    # The personalized profile is only the default of an absent config file.
+    fresh = not CONFIG_FILE.exists() and not CONFIG_FILE.is_symlink()
+    return Store(CONFIG_FILE, _normalize_config,
+                 lambda: _normalize_config(defaults.initial_overlay() if fresh else DEFAULT_CONFIG))
 
 
 def load_config() -> dict:

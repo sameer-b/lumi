@@ -1,0 +1,150 @@
+{
+  "assets": {},
+  "author": "Lumi contributors",
+  "defaults": {
+    "backing_enabled": false,
+    "backing_color": "#000000",
+    "backing_opacity": 90,
+    "accent": "#8DFF5C",
+    "frequency_unit": "GHz",
+    "sources": {},
+    "font_family": "builtin:oxanium",
+    "font_style": "Regular",
+    "time_format": "12h"
+  },
+  "description": "Lumi default: an Oxanium clock and fastest-core GHz, CPU/GPU temperatures and CPU/RAM load, each with its own rounded text background.",
+  "id": "default-performance",
+  "layout": {
+    "interval": 2,
+    "widgets": [
+      {
+        "backing_override": true,
+        "color": "#DCE6FF",
+        "data": "clock.time",
+        "plate": {
+          "alpha": 204,
+          "border_color": "#FFFFFF",
+          "border_width": 0,
+          "color": "#000000",
+          "pad": 16,
+          "radius": 24
+        },
+        "pos": [
+          240,
+          50
+        ],
+        "size": 52,
+        "type": "text"
+      },
+      {
+        "backing_override": true,
+        "color": "$accent",
+        "data": "cpu.freq",
+        "format": "{frequency}",
+        "plate": {
+          "alpha": 204,
+          "border_color": "#FFFFFF",
+          "border_width": 0,
+          "color": "#000000",
+          "pad": 24,
+          "radius": 32
+        },
+        "pos": [
+          240,
+          140
+        ],
+        "size": 52,
+        "type": "text"
+      },
+      {
+        "backing_override": true,
+        "color": "#FF78AE",
+        "data": "cpu.temp",
+        "format": "CPU {value:.0f}{unit}",
+        "plate": {
+          "alpha": 204,
+          "border_color": "#FFFFFF",
+          "border_width": 0,
+          "color": "#000000",
+          "pad": 12,
+          "radius": 20
+        },
+        "pos": [
+          140,
+          330
+        ],
+        "size": 36,
+        "type": "text"
+      },
+      {
+        "backing_override": true,
+        "color": "#6AE3FF",
+        "data": "gpu.temp",
+        "format": "GPU {value:.0f}{unit}",
+        "plate": {
+          "alpha": 204,
+          "border_color": "#FFFFFF",
+          "border_width": 0,
+          "color": "#000000",
+          "pad": 12,
+          "radius": 16
+        },
+        "pos": [
+          340,
+          330
+        ],
+        "size": 36,
+        "type": "text"
+      },
+      {
+        "backing_override": true,
+        "color": "#FF78AE",
+        "data": "cpu.load",
+        "format": "CPU {value:.0f}{unit}",
+        "plate": {
+          "alpha": 204,
+          "border_color": "#FFFFFF",
+          "border_width": 0,
+          "color": "#000000",
+          "pad": 12,
+          "radius": 16
+        },
+        "pos": [
+          140,
+          390
+        ],
+        "size": 24,
+        "type": "text"
+      },
+      {
+        "backing_override": true,
+        "color": "#6AE3FF",
+        "data": "mem.load",
+        "format": "RAM {value:.0f}{unit}",
+        "plate": {
+          "alpha": 204,
+          "border_color": "#FFFFFF",
+          "border_width": 0,
+          "color": "#000000",
+          "pad": 12,
+          "radius": 16
+        },
+        "pos": [
+          340,
+          390
+        ],
+        "size": 24,
+        "type": "text"
+      }
+    ]
+  },
+  "license": "GPL-3.0-or-later",
+  "name": "Performance",
+  "panel": {
+    "height": 480,
+    "shape": "round",
+    "width": 480
+  },
+  "schema_version": 7,
+  "version": "1.0"
+}
