@@ -17,7 +17,9 @@ only qualified application and the panel's only production owner.
 - `lumi-settings`: generic JSON persistence with schema guards, process locks,
   atomic writes, backups, and corrupt-file recovery.
 - `lumi-sensors`: initial Linux `/proc` and `sysfs` CPU, memory, frequency,
-  temperature, and clock sampling.
+  temperature, and clock sampling, plus a deterministic scheduler core matching
+  SensorHub provider cadence, active update intervals, preview leases, stale
+  cutoffs, provider precedence, and history behavior.
 - `lumi-service`: version 1 control API wire contract, bounded newline JSON
   framing, current operation validation, special endpoint parameter rules,
   response/progress envelopes, error bounds, and a FIFO 32-operation queue
@@ -27,7 +29,7 @@ only qualified application and the panel's only production owner.
   handling. The daemon accept loop, request dispatch, upload descriptor, and
   panel operations are not implemented yet.
 
-Current automated validation: **50 Rust tests pass** and strict workspace
+Current automated validation: **53 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 
@@ -43,9 +45,10 @@ the existing Python test suite or exercise the physical panel.
   frame-diff scheduler, or on-panel visual qualification.
 - The Rust settings store is generic and is not connected to Lumi's individual
   setting schemas, migrations, paths, or restore workflow.
-- The Rust sensor sampler is not yet the SensorHub replacement. It does not
-  reproduce provider scheduling, preview leases, stale ages, history filtering,
-  NVIDIA sampling, all sensor aliases, or disk and swap readings.
+- The Rust SensorHub scheduler is a deterministic core only; the daemon has not
+  wired it into a background worker or renderer. Native providers are not yet
+  composed with lm-sensors, NVIDIA, psutil-equivalent disk/swap readings, or all
+  existing aliases. Wire snapshot serialization and preview UI flow remain.
 - Protocol encoding has unit coverage, but the serial connection lifecycle,
   discovery / wake-up, command sequencing, ACK deadlines, retries, USB reset,
   one-owner enforcement, and known-ROM89 timing profile are not ported or
@@ -67,8 +70,8 @@ the existing Python test suite or exercise the physical panel.
 1. Turn the 17-Face Python/Rust image comparison into a reproducible fixture
    tool. Check geometry, text metrics, per-channel pixels, masks, and protocol
    payloads; fix visual deltas before declaring renderer parity.
-2. Port SensorHub scheduling / staleness rules and expose stable snapshots to
-   the service boundary.
+2. Wire the SensorHub scheduler to a background worker, providers, and stable
+   service snapshots, then port missing aliases and disk/swap metrics.
 3. Implement a Rust local-owner socket service using this wire contract, with
    the Python service's bounded queue, progress behavior, upload pinning, and
    shutdown semantics; test it against fake clients / panel operations.
