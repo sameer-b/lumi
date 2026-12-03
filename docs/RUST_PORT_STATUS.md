@@ -20,8 +20,10 @@ only qualified application and the panel's only production owner.
   startup commands, plus stored media play/image/delete/list/capacity and
   streamed uploads with progress callbacks. It also transfers overlay color
   frames and visibility masks with bounded acknowledgment handling and sends
-  full panel-sized BGRA bitmap frames. Transport, media, overlay, and bitmap
-  commands have fake-I/O tests; no physical panel is touched.
+  full panel-sized BGRA bitmap frames. It classifies recoverable Linux I/O
+  failures and safely resolves a serial port to its supported USB device node.
+  Transport, recovery lookup, media, overlay, and bitmap commands have tests;
+  no physical panel is touched.
 - `lumi-settings`: generic JSON persistence with schema guards, process locks,
   atomic writes, backups, and corrupt-file recovery.
 - `lumi-sensors`: initial Linux `/proc` and `sysfs` CPU, memory, frequency,
@@ -44,7 +46,7 @@ only qualified application and the panel's only production owner.
   apply timings, and idle ticks. It still needs the Rust panel session as its
   executor and secure upload descriptor pinning.
 
-Current automated validation: **67 Rust tests pass** and strict workspace
+Current automated validation: **69 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 
@@ -64,10 +66,11 @@ the existing Python test suite or exercise the physical panel.
   Native providers are not yet composed with lm-sensors, NVIDIA,
   psutil-equivalent disk/swap readings, or all existing aliases. Preview UI
   flow remains.
-- The serial layer currently covers discovery, wake-up, initial handshake, and
-  core display commands. USB reset/cooldown recovery, ACK parity for media and
-  overlays, reconnect sequencing, and ROM89 timing are not ported or hardware
-  tested. The generic service executor is not connected to this crate.
+- USB reset/cooldown recovery is not ported: the existing workspace forbids
+  unsafe Rust, and the Linux USB reset ioctl has no safe standard-library API.
+  ACK and timing logic has fake-I/O coverage but has not been hardware tested.
+  Reconnect sequencing is not ported, and the generic service executor is not
+  connected to this crate.
 - The Rust service loop has only a generic executor contract; no Rust panel
   session currently implements the operations. Upload descriptor pinning,
   applied timestamps, CLI, and desktop GUI are also missing.

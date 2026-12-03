@@ -5,11 +5,14 @@ use lumi_protocol::{
     orientation_options_packet,
 };
 use serialport::{ClearBuffer, FlowControl, SerialPort};
+use std::fs;
 use std::io::{self, Read, Write};
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 const HELLO_RETRIES: usize = 5;
 const SERIAL_TIMEOUT: Duration = Duration::from_secs(1);
+const PANEL_USB_IDS: [(&str, &str); 3] = [("1d6b", "0121"), ("1d6b", "0106"), ("0525", "a4a7")];
 
 pub trait PanelIo: Read + Write + Send {
     /// Discard pending input bytes before a protocol handshake.
@@ -96,6 +99,69 @@ pub fn find_awake_panel() -> io::Result<Option<String>> {
         .into_iter()
         .find(is_awake_panel)
         .map(|port| port.path))
+}
+
+/// Return whether a serial transport error warrants a guarded USB reset.
+/// Busy, permission, and invalid-configuration failures are deliberately excluded.
+#[must_use]
+pub fn is_recoverable_io(error: &io::Error) -> bool {
+    error.kind() == io::ErrorKind::TimedOut
+        || error.kind() == io::ErrorKind::BrokenPipe
+        // Linux errno values used by the pyserial recovery policy: EIO, ENODEV, EPIPE.
+        || matches!(error.raw_os_error(), Some(5 | 19 | 32))
+}
+
+/// Find the USB device node belonging to this serial port, rejecting unrelated USB IDs.
+///
+/// # Errors
+/// Returns an I/O error if the serial path or sysfs ancestry cannot be resolved.
+pub fn panel_usb_node(com_port: impl AsRef<Path>) -> io::Result<Option<PathBuf>> {
+    panel_usb_node_under(
+        com_port,
+        Path::new("/sys/class/tty"),
+        Path::new("/dev/bus/usb"),
+    )
+}
+
+fn panel_usb_node_under(
+    com_port: impl AsRef<Path>,
+    sys_tty_root: &Path,
+    usb_dev_root: &Path,
+) -> io::Result<Option<PathBuf>> {
+    let resolved_port = fs::canonicalize(com_port)?;
+    let tty_name = resolved_port.file_name().ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "serial path has no device name",
+        )
+    })?;
+    let device = fs::canonicalize(sys_tty_root.join(tty_name).join("device"))?;
+    for parent in device.ancestors() {
+        let vendor_path = parent.join("idVendor");
+        if !vendor_path.is_file() {
+            continue;
+        }
+        let vendor = fs::read_to_string(vendor_path)?.trim().to_ascii_lowercase();
+        let product = fs::read_to_string(parent.join("idProduct"))?
+            .trim()
+            .to_ascii_lowercase();
+        if !PANEL_USB_IDS.contains(&(vendor.as_str(), product.as_str())) {
+            return Ok(None);
+        }
+        let bus = parse_usb_number(&parent.join("busnum"))?;
+        let device_number = parse_usb_number(&parent.join("devnum"))?;
+        return Ok(Some(
+            usb_dev_root.join(format!("{bus:03}/{device_number:03}")),
+        ));
+    }
+    Ok(None)
+}
+
+fn parse_usb_number(path: &Path) -> io::Result<u16> {
+    fs::read_to_string(path)?
+        .trim()
+        .parse()
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
 }
 
 fn is_awake_panel(port: &SerialDeviceInfo) -> bool {
@@ -1060,6 +1126,55 @@ mod tests {
         assert!(is_awake_panel(&port(Some(0x1D6B), Some(0x0106), None)));
         assert!(is_awake_panel(&port(Some(0x0525), Some(0xA4A7), None)));
         assert!(!is_awake_panel(&port(Some(0x1A86), Some(0xCA21), None)));
+    }
+
+    #[test]
+    fn recovery_classifies_only_transport_failures() {
+        assert!(is_recoverable_io(&io::Error::from(io::ErrorKind::TimedOut)));
+        assert!(is_recoverable_io(&io::Error::from(
+            io::ErrorKind::BrokenPipe
+        )));
+        assert!(is_recoverable_io(&io::Error::from_raw_os_error(5)));
+        assert!(is_recoverable_io(&io::Error::from_raw_os_error(19)));
+        assert!(!is_recoverable_io(&io::Error::from(
+            io::ErrorKind::PermissionDenied
+        )));
+        assert!(!is_recoverable_io(&io::Error::from(
+            io::ErrorKind::AddrInUse
+        )));
+    }
+
+    #[test]
+    fn usb_node_lookup_is_bound_to_serial_ancestry_and_supported_ids() {
+        use std::os::unix::fs::symlink;
+        let root = std::env::temp_dir().join(format!("lumi-device-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let sys = root.join("sys");
+        let tty_root = sys.join("class/tty");
+        let usb = sys.join("devices/usb1/1-2");
+        let interface = usb.join("1-2:1.0/ttyACM0/device");
+        fs::create_dir_all(&interface).unwrap();
+        fs::write(usb.join("idVendor"), "1d6b\n").unwrap();
+        fs::write(usb.join("idProduct"), "0121\n").unwrap();
+        fs::write(usb.join("busnum"), "1\n").unwrap();
+        fs::write(usb.join("devnum"), "3\n").unwrap();
+        fs::create_dir_all(tty_root.join("ttyACM0")).unwrap();
+        symlink(&interface, tty_root.join("ttyACM0/device")).unwrap();
+        let port = root.join("dev/ttyACM0");
+        fs::create_dir_all(port.parent().unwrap()).unwrap();
+        fs::write(&port, "").unwrap();
+        let dev_root = root.join("dev/bus/usb");
+
+        assert_eq!(
+            panel_usb_node_under(&port, &tty_root, &dev_root).unwrap(),
+            Some(dev_root.join("001/003"))
+        );
+        fs::write(usb.join("idProduct"), "0001\n").unwrap();
+        assert_eq!(
+            panel_usb_node_under(&port, &tty_root, &dev_root).unwrap(),
+            None
+        );
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
