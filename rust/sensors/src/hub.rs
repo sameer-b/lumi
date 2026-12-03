@@ -135,6 +135,7 @@ pub fn default_hub() -> SensorHub {
     SensorHub::new(vec![
         Box::new(SensorSampler::default()),
         Box::new(ClockProvider),
+        Box::new(crate::external::NvidiaProvider::default()),
     ])
 }
 

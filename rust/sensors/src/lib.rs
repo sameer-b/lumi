@@ -1,5 +1,6 @@
 //! Linux `/proc` and `sysfs` telemetry provider for Lumi overlays.
 
+pub mod external;
 pub mod hub;
 pub mod runtime;
 
