@@ -4,6 +4,7 @@ use crate::Sample;
 use crate::SensorSampler;
 use chrono::{Local, Timelike};
 use std::collections::{BTreeMap, BTreeSet};
+use std::time::Duration;
 
 pub const PREVIEW_LEASE_SECONDS: f64 = 5.0;
 pub const MAX_CHANNELS: usize = 1024;
@@ -333,6 +334,20 @@ impl SensorHub {
             }
         }
         result
+    }
+
+    /// Return the scheduler's next poll or preview-expiry wake delay.
+    pub fn next_wake_delay(&mut self, now: f64) -> Option<Duration> {
+        self.expire_previews(now);
+        let mut deadlines: Vec<f64> = (0..self.providers.len())
+            .filter(|index| self.is_needed(*index, now))
+            .map(|index| self.providers[index].due_at)
+            .collect();
+        deadlines.extend(self.preview_expiry.values().copied());
+        deadlines
+            .into_iter()
+            .reduce(f64::min)
+            .map(|deadline| Duration::from_secs_f64((deadline - now).max(0.05)))
     }
 
     fn is_needed(&self, index: usize, now: f64) -> bool {

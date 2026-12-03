@@ -1,6 +1,7 @@
 //! Linux `/proc` and `sysfs` telemetry provider for Lumi overlays.
 
 pub mod hub;
+pub mod runtime;
 
 use chrono::{Local, Timelike};
 use std::collections::{BTreeMap, VecDeque};

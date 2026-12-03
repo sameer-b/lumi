@@ -20,7 +20,9 @@ only qualified application and the panel's only production owner.
   temperature, and clock sampling, plus a deterministic scheduler core matching
   SensorHub provider cadence, active update intervals, preview leases, stale
   cutoffs, provider precedence, and history behavior. Native Linux sampling and
-  a low-cost clock-only provider now implement the scheduler interface.
+  a low-cost clock-only provider implement the scheduler interface, with a
+  shared background runner that activates lazily, wakes on requests, and joins
+  cleanly on shutdown.
 - `lumi-service`: version 1 control API wire contract, bounded newline JSON
   framing, current operation validation, special endpoint parameter rules,
   response/progress envelopes, error bounds, and a FIFO 32-operation queue
@@ -31,7 +33,7 @@ only qualified application and the panel's only production owner.
   response-size limits. The daemon accept loop, request dispatch, upload
   descriptor, and panel operations are not implemented yet.
 
-Current automated validation: **55 Rust tests pass** and strict workspace
+Current automated validation: **56 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 
@@ -47,10 +49,10 @@ the existing Python test suite or exercise the physical panel.
   frame-diff scheduler, or on-panel visual qualification.
 - The Rust settings store is generic and is not connected to Lumi's individual
   setting schemas, migrations, paths, or restore workflow.
-- The Rust SensorHub scheduler is a deterministic core only; the daemon has not
-  wired it into a background worker or renderer. Native providers are not yet
-  composed with lm-sensors, NVIDIA, psutil-equivalent disk/swap readings, or all
-  existing aliases. Wire snapshot serialization and preview UI flow remain.
+- The Rust SensorHub runner is not yet wired into the daemon or renderer.
+  Native providers are not yet composed with lm-sensors, NVIDIA,
+  psutil-equivalent disk/swap readings, or all existing aliases. Preview UI
+  flow remains.
 - Protocol encoding has unit coverage, but the serial connection lifecycle,
   discovery / wake-up, command sequencing, ACK deadlines, retries, USB reset,
   one-owner enforcement, and known-ROM89 timing profile are not ported or
