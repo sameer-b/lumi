@@ -411,6 +411,7 @@ dependencies = [
 name = "lumi-service"
 version = "0.1.0"
 dependencies = [
+ "fs2",
  "serde_json",
 ]
 

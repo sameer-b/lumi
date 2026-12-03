@@ -7,6 +7,7 @@ rust-version.workspace = true
 description = "Versioned Lumi local control API contract"
 
 [dependencies]
+fs2 = "0.4"
 serde_json = "1"
 
 [lints]

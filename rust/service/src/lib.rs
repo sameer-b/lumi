@@ -3,8 +3,13 @@
 //! This intentionally implements the current Python service's newline JSON
 //! protocol before taking ownership of sockets or panel operations.
 
+use fs2::FileExt;
 use serde_json::{Map, Value, json};
+use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufRead, Write};
+use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
+use std::os::unix::net::UnixListener;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
 use std::time::Instant;
 
@@ -31,6 +36,103 @@ pub const OPERATIONS: &[&str] = &[
     "apply_face",
     "performance",
 ];
+
+/// The single local owner of Lumi's Unix control socket.
+///
+/// Acquiring the private service lock precedes stale-socket removal and bind,
+/// so a second daemon cannot disturb the live owner.
+pub struct ControlSocket {
+    pub listener: UnixListener,
+    path: PathBuf,
+    _lock: File,
+}
+
+impl ControlSocket {
+    /// Bind an owner socket after validating its private runtime directory.
+    ///
+    /// # Errors
+    /// Returns an I/O error if the directory is insecure, another service owns
+    /// the lock, or socket setup fails.
+    pub fn bind(path: impl AsRef<Path>) -> io::Result<Self> {
+        let path = path.as_ref().to_path_buf();
+        let parent = path.parent().ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "control socket path has no parent",
+            )
+        })?;
+        fs::create_dir_all(parent)?;
+        fs::set_permissions(parent, fs::Permissions::from_mode(0o700))?;
+        let metadata = fs::metadata(parent)?;
+        if metadata.uid() != current_uid()? || metadata.mode() & 0o077 != 0 {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                format!(
+                    "service directory must be owned by this user and private: {}",
+                    parent.display()
+                ),
+            ));
+        }
+        let lock_path = parent.join("service.lock");
+        let lock = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(lock_path)?;
+        lock.try_lock_exclusive().map_err(|_| {
+            io::Error::new(
+                io::ErrorKind::AddrInUse,
+                "a Lumi service already owns this control socket",
+            )
+        })?;
+        match fs::symlink_metadata(&path) {
+            Ok(existing) if existing.file_type().is_socket() => fs::remove_file(&path)?,
+            Ok(_) => {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "refusing to replace a non-socket control path",
+                ));
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+        }
+        let listener = UnixListener::bind(&path)?;
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600))?;
+        Ok(Self {
+            listener,
+            path,
+            _lock: lock,
+        })
+    }
+}
+
+fn current_uid() -> io::Result<u32> {
+    let status = fs::read_to_string("/proc/self/status")?;
+    let uid = status
+        .lines()
+        .find_map(|line| line.strip_prefix("Uid:"))
+        .and_then(|value| value.split_whitespace().next())
+        .and_then(|value| value.parse().ok());
+    uid.ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "could not read process uid"))
+}
+
+impl Drop for ControlSocket {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.path);
+    }
+}
+
+/// Resolve the current Python service's default XDG runtime control path.
+#[must_use]
+pub fn default_control_path() -> PathBuf {
+    if let Some(runtime) = std::env::var_os("XDG_RUNTIME_DIR") {
+        PathBuf::from(runtime).join("lumi/control.sock")
+    } else {
+        std::env::var_os("HOME").map_or_else(
+            || PathBuf::from(".cache/lumi/control.sock"),
+            |home| PathBuf::from(home).join(".cache/lumi/control.sock"),
+        )
+    }
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Request {
@@ -360,5 +462,35 @@ mod tests {
         // cancel work after enqueue has transferred ownership to the daemon.
         queue.enqueue(request("apply_face")).unwrap();
         assert_eq!(queue.receive().unwrap().request.operation, "apply_face");
+    }
+
+    #[test]
+    fn control_socket_is_private_single_owner_and_cleans_up_on_drop() {
+        use std::os::unix::fs::PermissionsExt;
+        use std::time::{SystemTime, UNIX_EPOCH};
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root =
+            std::env::temp_dir().join(format!("lumi-service-{}-{unique}", std::process::id()));
+        let path = root.join("control.sock");
+        let owner = ControlSocket::bind(&path).unwrap();
+        assert_eq!(
+            fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+        assert_eq!(
+            fs::metadata(&root).unwrap().permissions().mode() & 0o777,
+            0o700
+        );
+        let Err(second) = ControlSocket::bind(&path) else {
+            panic!("second owner unexpectedly acquired the lock")
+        };
+        assert_eq!(second.kind(), io::ErrorKind::AddrInUse);
+        assert!(path.exists());
+        drop(owner);
+        assert!(!path.exists());
+        fs::remove_dir_all(root).unwrap();
     }
 }
