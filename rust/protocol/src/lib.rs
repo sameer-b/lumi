@@ -206,6 +206,14 @@ pub fn orientation_options_packet() -> [u8; COMMAND_BYTES] {
     packet
 }
 
+/// HELLO handshake packet, including its protocol-specific C5D3 trailer.
+#[must_use]
+pub fn hello_packet() -> [u8; COMMAND_BYTES] {
+    let mut packet = [0_u8; COMMAND_BYTES];
+    packet[..12].copy_from_slice(&[0x01, 0xEF, 0x69, 0, 0, 0, 1, 0, 0, 0, 0xC5, 0xD3]);
+    packet
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -218,6 +226,16 @@ mod tests {
             &[0xCA, 0xEF, 0x69, 1, 2, 3, 4, 7, 0, 0, 0xAA, 0xBB]
         );
         assert!(packet[12..].iter().all(|value| *value == 0));
+    }
+
+    #[test]
+    fn hello_packet_matches_the_12_byte_handshake_header() {
+        let packet = hello_packet();
+        assert_eq!(
+            &packet[..12],
+            &[0x01, 0xEF, 0x69, 0, 0, 0, 1, 0, 0, 0, 0xC5, 0xD3]
+        );
+        assert!(packet[12..].iter().all(|byte| *byte == 0));
     }
 
     #[test]
