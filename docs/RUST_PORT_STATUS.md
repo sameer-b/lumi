@@ -26,14 +26,15 @@ only qualified application and the panel's only production owner.
 - `lumi-service`: version 1 control API wire contract, bounded newline JSON
   framing, current operation validation, special endpoint parameter rules,
   response/progress envelopes, error bounds, and a FIFO 32-operation queue
-  that owns accepted work independently of client connections. It also binds
+  whose bounded per-request progress streams keep accepted work owned
+  independently of client connections. It also binds
   a private Unix socket after taking the exclusive service lock and includes a
   client loop for streamed progress, final results, API mismatch, and timeout
   handling, plus a v1-compatible metrics snapshot serializer with channel and
   response-size limits. The daemon accept loop, request dispatch, upload
   descriptor, and panel operations are not implemented yet.
 
-Current automated validation: **56 Rust tests pass** and strict workspace
+Current automated validation: **57 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 

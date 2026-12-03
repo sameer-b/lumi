@@ -5,12 +5,14 @@
 
 use fs2::FileExt;
 use serde_json::{Map, Value, json};
+use std::collections::VecDeque;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufRead, BufReader, Write};
 use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 pub const API_VERSION: u64 = 1;
@@ -304,10 +306,105 @@ pub struct Request {
 }
 
 /// An accepted request remains owned by the service if its client disconnects.
-#[derive(Debug)]
 pub struct QueuedRequest {
     pub request: Request,
     pub enqueued_at: Instant,
+    pub progress: ProgressSender,
+}
+
+struct ProgressState {
+    events: VecDeque<Value>,
+    closed: bool,
+}
+
+/// Producer handle for bounded progress associated with one accepted operation.
+#[derive(Clone)]
+pub struct ProgressSender {
+    shared: Arc<(Mutex<ProgressState>, Condvar)>,
+}
+
+/// Consumer handle held by the request connection while waiting for completion.
+pub struct ProgressReceiver {
+    shared: Arc<(Mutex<ProgressState>, Condvar)>,
+}
+
+impl ProgressSender {
+    fn channel() -> (Self, ProgressReceiver) {
+        let shared = Arc::new((
+            Mutex::new(ProgressState {
+                events: VecDeque::new(),
+                closed: false,
+            }),
+            Condvar::new(),
+        ));
+        (
+            Self {
+                shared: Arc::clone(&shared),
+            },
+            ProgressReceiver { shared },
+        )
+    }
+
+    /// Publish progress, dropping the oldest buffered item when the client is slow.
+    pub fn publish(&self, message: Value) {
+        self.send(message, false);
+    }
+
+    /// Publish the final successful result and close the stream.
+    pub fn complete(&self, result: &Value) {
+        self.send(success(result), true);
+    }
+
+    /// Publish a bounded error response and close the stream.
+    pub fn fail(&self, message: &str) {
+        self.send(failure(message), true);
+    }
+
+    fn send(&self, message: Value, close: bool) {
+        let (lock, wake) = &*self.shared;
+        let mut state = lock
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if state.closed {
+            return;
+        }
+        if state.events.len() == 128 {
+            state.events.pop_front();
+        }
+        state.events.push_back(message);
+        state.closed = close;
+        wake.notify_all();
+    }
+}
+
+impl ProgressReceiver {
+    /// Receive the next progress or final message, waiting up to the given duration.
+    pub fn receive_timeout(&self, timeout: Duration) -> Option<Value> {
+        let (lock, wake) = &*self.shared;
+        let deadline = Instant::now() + timeout;
+        let mut state = lock
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        loop {
+            if let Some(message) = state.events.pop_front() {
+                return Some(message);
+            }
+            if state.closed {
+                return None;
+            }
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                return None;
+            }
+            let (next, result) = wake
+                .wait_timeout(state, remaining)
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            state = next;
+            if result.timed_out() && state.events.is_empty() {
+                return None;
+            }
+        }
+    }
 }
 
 /// Bounded FIFO matching the production service's capacity of 32 operations.
@@ -334,15 +431,20 @@ impl OperationQueue {
     /// # Errors
     /// Returns `Full` immediately when all 32 slots are occupied, or `Stopped`
     /// if the service worker has gone away.
-    pub fn enqueue(&self, request: Request) -> Result<(), EnqueueError> {
+    pub fn enqueue(&self, request: Request) -> Result<ProgressReceiver, EnqueueError> {
+        let (progress, receiver) = ProgressSender::channel();
         let queued = QueuedRequest {
             request,
             enqueued_at: Instant::now(),
+            progress,
         };
-        self.sender.try_send(queued).map_err(|error| match error {
-            TrySendError::Full(_) => EnqueueError::Full,
-            TrySendError::Disconnected(_) => EnqueueError::Stopped,
-        })
+        self.sender
+            .try_send(queued)
+            .map(|()| receiver)
+            .map_err(|error| match error {
+                TrySendError::Full(_) => EnqueueError::Full,
+                TrySendError::Disconnected(_) => EnqueueError::Stopped,
+            })
     }
 
     /// Wait for the next accepted operation. Only the service owner should call this.
@@ -614,17 +716,38 @@ mod tests {
         for _ in 0..QUEUE_CAPACITY {
             queue.enqueue(request("status")).unwrap();
         }
-        assert_eq!(
+        assert!(matches!(
             queue.enqueue(request("apply_face")),
             Err(EnqueueError::Full)
-        );
+        ));
         for _ in 0..QUEUE_CAPACITY {
             assert_eq!(queue.receive().unwrap().request.operation, "status");
         }
         // There is no client handle in the queue: dropping a client cannot
         // cancel work after enqueue has transferred ownership to the daemon.
-        queue.enqueue(request("apply_face")).unwrap();
-        assert_eq!(queue.receive().unwrap().request.operation, "apply_face");
+        let disconnected_client = queue.enqueue(request("apply_face")).unwrap();
+        drop(disconnected_client);
+        let accepted = queue.receive().unwrap();
+        assert_eq!(accepted.request.operation, "apply_face");
+        accepted.progress.complete(&json!({"state":"ready"}));
+    }
+
+    #[test]
+    fn progress_stream_is_bounded_and_delivers_terminal_response() {
+        let (sender, receiver) = ProgressSender::channel();
+        for value in 0..128 {
+            sender.publish(json!({"event":"tick", "args":[value]}));
+        }
+        sender.complete(&json!({"done":true}));
+        let first = receiver.receive_timeout(Duration::from_millis(1)).unwrap();
+        assert_eq!(first["args"][0], 1);
+        for _ in 0..126 {
+            receiver.receive_timeout(Duration::from_millis(1)).unwrap();
+        }
+        let final_message = receiver.receive_timeout(Duration::from_millis(1)).unwrap();
+        assert_eq!(final_message["ok"], true);
+        assert_eq!(final_message["result"]["done"], true);
+        assert!(receiver.receive_timeout(Duration::from_millis(1)).is_none());
     }
 
     #[test]
