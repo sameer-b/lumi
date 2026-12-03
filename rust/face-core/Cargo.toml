@@ -8,8 +8,11 @@ description = "Rust Face format compatibility core for Lumi"
 
 [dependencies]
 fs2 = "0.4"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 serde_json = "1"
 sha2 = "0.10"
+ttf-parser = "0.25"
+zip = { version = "2", default-features = false, features = ["deflate"] }
 
 [lints]
 workspace = true

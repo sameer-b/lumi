@@ -3,6 +3,7 @@
 use crate::{FaceDocument, FaceError, MAX_MANIFEST_BYTES};
 use fs2::FileExt;
 use serde_json::Value;
+use sha2::Digest;
 use std::collections::{BTreeMap, btree_map::Entry};
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
@@ -12,9 +13,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, Clone)]
+#[allow(clippy::struct_field_names)]
 pub struct FaceLibrary {
     builtin_dir: PathBuf,
     user_dir: PathBuf,
+    asset_dir: PathBuf,
 }
 
 #[derive(Debug, Default)]
@@ -26,10 +29,21 @@ pub struct Catalog {
 impl FaceLibrary {
     #[must_use]
     pub fn new(builtin_dir: impl Into<PathBuf>, user_dir: impl Into<PathBuf>) -> Self {
+        let builtin_dir = builtin_dir.into();
+        let user_dir = user_dir.into();
+        let asset_dir = user_dir.with_file_name("face-assets");
         Self {
-            builtin_dir: builtin_dir.into(),
-            user_dir: user_dir.into(),
+            builtin_dir,
+            user_dir,
+            asset_dir,
         }
+    }
+
+    /// Set the content-addressed user asset directory.
+    #[must_use]
+    pub fn with_asset_dir(mut self, asset_dir: impl Into<PathBuf>) -> Self {
+        self.asset_dir = asset_dir.into();
+        self
     }
 
     /// Read both bundled and user Faces, reporting invalid entries without hiding valid ones.
@@ -110,7 +124,49 @@ impl FaceLibrary {
     /// Returns an error if parsing, validation, identity checks, or the write fails.
     pub fn import_json(&self, path: &Path) -> Result<String, FaceError> {
         let face = read_definition(path)?;
+        for asset in face
+            .as_value()
+            .get("assets")
+            .and_then(Value::as_object)
+            .into_iter()
+            .flatten()
+            .map(|(_, asset)| asset)
+        {
+            self.read_asset(asset)?;
+        }
         self.save_new(&face)
+    }
+
+    /// Import a `.lumiface` bundle and materialize validated assets before adding its Face.
+    ///
+    /// # Errors
+    /// Returns an error if the bundle is invalid, conflicts with the library, or storage fails.
+    pub fn import_bundle(&self, path: &Path) -> Result<String, FaceError> {
+        let bundle = crate::bundle::read_bundle(path)?;
+        self.with_library_lock(|| {
+            let destination = self.user_dir.join(format!("{}.json", bundle.face.id()));
+            if destination.exists() || destination.symlink_metadata().is_ok() {
+                return Err(invalid(
+                    "A face already uses this ID. Change the Face ID to import a separate face.",
+                ));
+            }
+            let assets = bundle
+                .face
+                .as_value()
+                .get("assets")
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default();
+            for (name, asset) in &assets {
+                let bytes = bundle
+                    .assets
+                    .get(name)
+                    .ok_or_else(|| invalid(format!("Asset checksum/size mismatch: {name}")))?;
+                self.install_asset(asset, bytes)?;
+            }
+            self.persist(&bundle.face, &destination)?;
+            Ok(format!("user:{}", bundle.face.id()))
+        })
     }
 
     /// Create and store a separately named copy of a catalog Face.
@@ -224,6 +280,72 @@ impl FaceLibrary {
             ));
         }
         atomic_write(path, &pretty_json(&face)?)
+    }
+
+    /// Export a Face and its stored assets as a `.lumiface` bundle.
+    ///
+    /// # Errors
+    /// Returns an error if lookup/assets fail validation or the destination cannot be written.
+    pub fn export_bundle(&self, id: &str, path: &Path) -> Result<(), FaceError> {
+        let face = self.get(id)?;
+        let mut assets = BTreeMap::new();
+        if let Some(manifest) = face.as_value().get("assets").and_then(Value::as_object) {
+            for (name, asset) in manifest {
+                assets.insert(name.clone(), self.read_asset(asset)?);
+            }
+        }
+        crate::bundle::write_bundle(path, &face, &assets, None)
+    }
+
+    fn read_asset(&self, manifest: &Value) -> Result<Vec<u8>, FaceError> {
+        let digest = manifest
+            .get("sha256")
+            .and_then(Value::as_str)
+            .ok_or_else(|| invalid("Assets require a SHA-256 digest."))?;
+        let path = self.asset_dir.join(digest);
+        let metadata = fs::symlink_metadata(&path).map_err(|_| {
+            invalid("A bundled asset is missing; import the original .lumiface again.")
+        })?;
+        if metadata.file_type().is_symlink()
+            || !metadata.is_file()
+            || metadata.len() != manifest["bytes"].as_u64().unwrap_or_default()
+        {
+            return Err(invalid(
+                "Bundled asset size changed; import the original .lumiface again.",
+            ));
+        }
+        let data = fs::read(path).map_err(io_error)?;
+        if format!("{:x}", sha2::Sha256::digest(&data)) != digest {
+            return Err(invalid(
+                "Bundled asset checksum changed; import the original .lumiface again.",
+            ));
+        }
+        Ok(data)
+    }
+
+    fn install_asset(&self, manifest: &Value, data: &[u8]) -> Result<(), FaceError> {
+        let digest = manifest
+            .get("sha256")
+            .and_then(Value::as_str)
+            .ok_or_else(|| invalid("Assets require a SHA-256 digest."))?;
+        if manifest["bytes"].as_u64() != u64::try_from(data.len()).ok()
+            || format!("{:x}", sha2::Sha256::digest(data)) != digest
+        {
+            return Err(invalid("Asset checksum/size mismatch."));
+        }
+        crate::bundle::validate_asset_blob(manifest["kind"].as_str().unwrap_or_default(), data)?;
+        let destination = self.asset_dir.join(digest);
+        if destination.exists() || destination.symlink_metadata().is_ok() {
+            let stored = self.read_asset(manifest)?;
+            if stored == data {
+                return Ok(());
+            }
+            return Err(invalid(
+                "Bundled asset checksum changed; import the original .lumiface again.",
+            ));
+        }
+        fs::create_dir_all(&self.asset_dir).map_err(io_error)?;
+        atomic_write(&destination, data)
     }
 
     fn persist(&self, face: &FaceDocument, path: &Path) -> Result<(), FaceError> {
@@ -417,6 +539,40 @@ mod tests {
                 .is_err()
         );
         fs::remove_dir_all(builtin.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn imports_and_reexports_bundled_font_assets() {
+        let (builtin, user) = roots();
+        let asset_root = user.with_file_name("asset-store");
+        let incoming = user.with_file_name("incoming.lumiface");
+        let outgoing = user.with_file_name("outgoing.lumiface");
+        let mut value: Value = serde_json::from_str(include_str!(
+            "../../../src/lumi/face_data/default-performance.json"
+        ))
+        .unwrap();
+        value["id"] = Value::String("portable-font-test".into());
+        value["defaults"]["font_family"] = Value::String("asset:lumi-oxanium".into());
+        value["assets"] = Value::Object(serde_json::Map::from_iter([(
+            "lumi-oxanium".into(),
+            crate::font_catalog::asset_description("oxanium", "lumi-oxanium").unwrap(),
+        )]));
+        let face = FaceDocument::from_value(value).unwrap();
+        let mut blobs = BTreeMap::new();
+        blobs.insert(
+            "lumi-oxanium".into(),
+            crate::font_catalog::bytes("oxanium").unwrap().to_vec(),
+        );
+        crate::bundle::write_bundle(&incoming, &face, &blobs, None).unwrap();
+        let library = FaceLibrary::new(&builtin, &user).with_asset_dir(&asset_root);
+        let id = library.import_bundle(&incoming).unwrap();
+        library.export_bundle(&id, &outgoing).unwrap();
+        let round_trip = crate::bundle::read_bundle(&outgoing).unwrap();
+        assert_eq!(round_trip.face, face);
+        assert_eq!(round_trip.assets, blobs);
+        fs::remove_file(incoming).unwrap();
+        fs::remove_file(outgoing).unwrap();
+        fs::remove_dir_all(user.parent().unwrap()).unwrap();
     }
 
     #[test]
