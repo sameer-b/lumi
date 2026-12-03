@@ -402,6 +402,8 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 name = "lumi-device"
 version = "0.1.0"
 dependencies = [
+ "fs2",
+ "lumi-platform",
  "lumi-protocol",
  "serialport",
 ]
@@ -416,6 +418,13 @@ dependencies = [
  "sha2",
  "ttf-parser",
  "zip",
+]
+
+[[package]]
+name = "lumi-platform"
+version = "0.1.0"
+dependencies = [
+ "libc",
 ]
 
 [[package]]
@@ -447,7 +456,9 @@ version = "0.1.0"
 dependencies = [
  "fs2",
  "libc",
+ "lumi-device",
  "lumi-sensors",
+ "lumi-settings",
  "serde_json",
 ]
 

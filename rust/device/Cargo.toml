@@ -8,6 +8,8 @@ description = "Rust rev C panel serial connection and lifecycle"
 
 [dependencies]
 lumi-protocol = { path = "../protocol" }
+lumi-platform = { path = "../platform" }
+fs2 = "0.4"
 serialport = { version = "4.10.1", default-features = false }
 
 [lints]

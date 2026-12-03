@@ -4,6 +4,7 @@
 //! protocol before taking ownership of sockets or panel operations.
 
 pub mod server;
+pub mod session;
 
 use fs2::FileExt;
 use serde_json::{Map, Value, json};
@@ -875,8 +876,16 @@ mod tests {
         );
         let pinned = queued.request.params["path"].as_str().unwrap().to_owned();
         assert_eq!(fs::read(&pinned).unwrap(), b"original media");
+        let original = fs::metadata(&pinned).unwrap();
         drop(queued);
-        assert!(!Path::new(&pinned).exists());
+        // Parallel tests may immediately reuse the numeric descriptor. Check
+        // the inode identity rather than assuming the fd path stays absent.
+        if let Ok(current) = fs::metadata(&pinned) {
+            assert_ne!(
+                (current.dev(), current.ino()),
+                (original.dev(), original.ino())
+            );
+        }
         fs::remove_dir_all(root).unwrap();
     }
 

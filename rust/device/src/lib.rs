@@ -1,5 +1,7 @@
 //! USB-serial connection and core lifecycle for Lumi's rev C panels.
 
+pub mod recovery;
+
 use lumi_protocol::{
     COMMAND_BYTES, EncodedOverlay, brightness_byte, bulk_packets, command_packet, hello_packet,
     orientation_options_packet,
@@ -330,11 +332,32 @@ pub fn connect_auto(
     height: u16,
     brightness: u8,
 ) -> Result<RevCPanel<SerialPanelIo>, DeviceError> {
-    let path = wake_and_find_panel()?.ok_or(DeviceError::NoPanel)?;
-    let io = SerialPanelIo::open(&path)?;
-    let mut panel = RevCPanel::connect(io, width, height)?;
-    panel.initialize(brightness)?;
-    Ok(panel)
+    if brightness > 100 {
+        return Err(DeviceError::InvalidBrightness(brightness));
+    }
+    let mut path = wake_and_find_panel()?.ok_or(DeviceError::NoPanel)?;
+    for attempt in 0..2 {
+        let opened = (|| {
+            let io = SerialPanelIo::open(&path)?;
+            let mut panel = RevCPanel::connect(io, width, height)?;
+            panel.initialize(brightness)?;
+            Ok(panel)
+        })();
+        match opened {
+            Ok(panel) => return Ok(panel),
+            Err(DeviceError::Io(error))
+                if attempt == 0
+                    && is_recoverable_io(&error)
+                    && recovery::reset_panel_usb(&path).unwrap_or(false) =>
+            {
+                // The failed connection has been dropped before resetting.
+                // Re-enumeration can assign a different tty path.
+                path = wake_and_find_panel()?.unwrap_or(path);
+            }
+            Err(error) => return Err(error),
+        }
+    }
+    Err(DeviceError::NoPanel)
 }
 
 impl<T: PanelIo> RevCPanel<T> {

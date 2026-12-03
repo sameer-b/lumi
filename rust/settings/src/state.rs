@@ -1,5 +1,6 @@
 //! Persistence compatible with the Python playback, brightness, and activity files.
 
+use crate::printable::is_printable;
 use crate::{CURRENT_SCHEMA, SettingsError, SettingsRead, SettingsStore};
 use chrono::{DateTime, SecondsFormat, Utc};
 use serde_json::{Value, json};
@@ -122,7 +123,7 @@ impl StateStore {
     ) -> Result<(), SettingsError> {
         let clean: String = name
             .chars()
-            .map(|ch| if ch.is_control() { ' ' } else { ch })
+            .map(|ch| if is_printable(ch) { ch } else { ' ' })
             .collect();
         let clean: String = clean.trim().chars().take(256).collect();
         self.store("application.json").write(
@@ -222,18 +223,15 @@ fn application(value: &Value) -> Result<Value, String> {
         .get("name")
         .and_then(Value::as_str)
         .is_some_and(|name| {
-            !name.is_empty()
-                && name.chars().count() <= 256
-                && name.chars().all(|ch| !ch.is_control())
+            !name.is_empty() && name.chars().count() <= 256 && name.chars().all(is_printable)
         })
     {
         return Err("Application name must be bounded printable text.".into());
     }
     if let Some(id) = object.get("id").filter(|id| !id.is_null()) {
-        if !id
-            .as_str()
-            .is_some_and(|id| id.chars().count() <= 256 && id.chars().all(|ch| !ch.is_control()))
-        {
+        if !id.as_str().is_some_and(|id| {
+            !id.is_empty() && id.chars().count() <= 256 && id.chars().all(is_printable)
+        }) {
             return Err("Invalid application identifier.".into());
         }
     }
@@ -270,6 +268,29 @@ mod tests {
         assert!(brightness(&json!(true)).is_err());
         assert!(brightness(&json!(50.0)).is_err());
         assert_eq!(uploads(&json!(["b", "a", "b"])).unwrap(), json!(["b", "a"]));
+    }
+
+    #[test]
+    fn application_printability_matches_python_unicode_categories() {
+        for name in ["é漢字", "🌈 Face", "a\u{301}", "ordinary space"] {
+            assert!(application(&json!({"kind":"face", "name":name, "id":"x", "applied_at":"2026-12-03T12:30:00+00:00"})).is_ok());
+        }
+        for name in [
+            "",
+            "x\n",
+            "x\u{a0}",
+            "x\u{200b}",
+            "x\u{e000}",
+            "x\u{2028}",
+            "x\u{378}",
+        ] {
+            assert!(application(&json!({"kind":"face", "name":name, "id":"x", "applied_at":"2026-12-03T12:30:00+00:00"})).is_err());
+        }
+        assert!(application(&json!({"kind":"face", "name":"Face", "id":"", "applied_at":"2026-12-03T12:30:00+00:00"})).is_err());
+        assert!(
+            application(&json!({"kind":"face", "name":"Face", "applied_at":"2026-12-03T12:30:00"}))
+                .is_err()
+        );
     }
 
     #[test]

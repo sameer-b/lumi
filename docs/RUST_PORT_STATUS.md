@@ -16,6 +16,9 @@ only qualified application and the panel's only production owner.
   frame when a changed Face exceeds 350 mask records, and retries failed sends.
 - `lumi-protocol`: serial command packet, 249-byte bulk packet, BGRA, RGB565,
   brightness, and overlay alpha-mask encoders.
+- `lumi-platform`: safe Rust interfaces for Linux USB reset and monotonic time.
+  Two documented FFI calls are isolated in this leaf crate; the rest of the
+  workspace retains its unsafe-code ban. Non-USB reset rejection is tested.
 - `lumi-device`: Linux serial-port enumeration and awake/dormant panel ID
   detection, wake-up polling, exclusive 115200 baud RTS/CTS serial opening,
   HELLO/ROM identification, byte-matched screen, brightness, and portrait
@@ -24,6 +27,9 @@ only qualified application and the panel's only production owner.
   frames and visibility masks with bounded acknowledgment handling and sends
   full panel-sized BGRA bitmap frames. It classifies recoverable Linux I/O
   failures and safely resolves a serial port to its supported USB device node.
+  Recovery uses the Python-compatible shared lock and monotonic cooldown,
+  permits one reset/reopen attempt for recoverable startup failures, and never
+  resets a busy port. Lock contention and cooldown behavior have fake tests.
   Transport, recovery lookup, media, overlay, and bitmap commands have tests;
   no physical panel is touched.
 - `lumi-settings`: generic JSON persistence with schema guards, process locks,
@@ -50,8 +56,11 @@ only qualified application and the panel's only production owner.
   apply timings, and idle ticks. It still needs the Rust panel session as its
   executor. Queued uploads pin nonempty regular inputs before acceptance and
   retain their descriptor until execution completes, even after client exit.
+  A panel session core now ports lazy connection, power/backlight distinctions,
+  explicit wake, shutdown policy, status, and five-second reconnect delays.
+  This core is not yet the complete operation executor or restore pipeline.
 
-Current automated validation: **77 Rust tests pass** and strict workspace
+Current automated validation: **85 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 
@@ -68,16 +77,17 @@ the existing Python test suite or exercise the physical panel.
   policy is tested but is not wired into a running panel session.
 - The Rust settings store is generic and is not connected to Lumi's individual
   overlay setting schemas, default paths, or restore workflow. State validators
-  still need exhaustive Unicode printability and Python ISO timestamp fixtures.
+  still need exhaustive Python ISO timestamp fixtures. Application names and
+  identifiers use a Rust Unicode 16 printability table captured from the Python
+  reference, including private-use and separator rejection.
 - The Rust SensorHub runner is not yet wired into the daemon or renderer.
   Native providers are not yet composed with lm-sensors, NVIDIA,
   psutil-equivalent disk/swap readings, or all existing aliases. Preview UI
   flow remains.
-- USB reset/cooldown recovery is not ported: the existing workspace forbids
-  unsafe Rust, and the Linux USB reset ioctl has no safe standard-library API.
-  ACK and timing logic has fake-I/O coverage but has not been hardware tested.
-  Reconnect sequencing is not ported, and the generic service executor is not
-  connected to this crate.
+- USB reset/cooldown recovery and startup retry are implemented through the
+  isolated Linux syscall boundary, but have not been tested on the physical
+  panel. ACK and timing logic also has only fake-I/O coverage. Full restoration
+  after reconnect remains, and the service executor is not connected to this crate.
 - The Rust service loop has only a generic executor contract; no Rust panel
   session currently implements the operations. Applied timestamps are persisted
   by the settings facade but are not wired into operation results. CLI and

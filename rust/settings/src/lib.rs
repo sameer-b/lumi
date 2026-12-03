@@ -1,5 +1,6 @@
 //! Atomic, process-locked JSON settings with schema guards and backup recovery.
 
+mod printable;
 pub mod state;
 
 use fs2::FileExt;
