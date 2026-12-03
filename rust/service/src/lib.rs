@@ -1,0 +1,269 @@
+//! Wire contract shared by the Lumi control daemon and its local clients.
+//!
+//! This intentionally implements the current Python service's newline JSON
+//! protocol before taking ownership of sockets or panel operations.
+
+use serde_json::{Map, Value, json};
+use std::io::{self, BufRead, Write};
+
+pub const API_VERSION: u64 = 1;
+pub const MAX_MESSAGE: usize = 65_536;
+pub const MAX_ERROR_CHARS: usize = 2_048;
+pub const MAX_UPLOAD_BYTES: u64 = 512 * 1024 * 1024;
+pub const QUEUE_CAPACITY: usize = 32;
+pub const OPERATIONS: &[&str] = &[
+    "status",
+    "connect",
+    "brightness",
+    "screen_on",
+    "screen_off",
+    "power_off",
+    "library",
+    "capacity",
+    "play",
+    "stop",
+    "show_image",
+    "upload",
+    "delete",
+    "configure_overlay",
+    "apply_face",
+    "performance",
+];
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Request {
+    pub operation: String,
+    pub params: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Envelope(pub Value);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ProtocolError(pub String);
+
+impl std::fmt::Display for ProtocolError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+impl std::error::Error for ProtocolError {}
+
+impl Request {
+    /// Parse and validate one newline-terminated API request.
+    ///
+    /// # Errors
+    /// Returns a protocol error for invalid framing, version, operation, or parameters.
+    pub fn parse_line(line: &[u8]) -> Result<Self, ProtocolError> {
+        if line.len() > MAX_MESSAGE {
+            return Err(ProtocolError("Request is incomplete or too large.".into()));
+        }
+        if !line.ends_with(b"\n") {
+            return Err(ProtocolError("Request is incomplete or too large.".into()));
+        }
+        let value: Value =
+            serde_json::from_slice(line).map_err(|_| ProtocolError("Invalid request.".into()))?;
+        let obj = value
+            .as_object()
+            .ok_or_else(|| ProtocolError("Invalid request.".into()))?;
+        if obj.get("version").and_then(Value::as_u64) != Some(API_VERSION) {
+            return Err(ProtocolError(
+                "Unsupported control API version; update the client and service together.".into(),
+            ));
+        }
+        let operation = obj
+            .get("operation")
+            .and_then(Value::as_str)
+            .ok_or_else(|| ProtocolError("Invalid request.".into()))?;
+        let params = match obj.get("params") {
+            None => Map::new(),
+            Some(Value::Object(value)) => value.clone(),
+            _ => return Err(ProtocolError("Invalid request.".into())),
+        };
+        match operation {
+            "shutdown" => validate_shutdown(&params)?,
+            "performance" if !params.is_empty() => {
+                return Err(ProtocolError(
+                    "Performance snapshots do not accept parameters.".into(),
+                ));
+            }
+            "ping" | "metrics" | "performance" => {}
+            op if OPERATIONS.contains(&op) => {}
+            _ => return Err(ProtocolError("Unknown operation.".into())),
+        }
+        Ok(Self {
+            operation: operation.to_owned(),
+            params,
+        })
+    }
+}
+
+fn validate_shutdown(params: &Map<String, Value>) -> Result<(), ProtocolError> {
+    if params.keys().any(|key| key != "power_off")
+        || params.get("power_off").is_some_and(|v| !v.is_boolean())
+    {
+        return Err(ProtocolError(
+            "Shutdown accepts only a boolean power_off option.".into(),
+        ));
+    }
+    Ok(())
+}
+
+/// Encode an object as a bounded versioned JSON line.
+///
+/// # Errors
+/// Returns an error if the value is not an object, cannot be serialized, or exceeds the wire limit.
+pub fn encode(value: &Value) -> Result<Vec<u8>, ProtocolError> {
+    let mut object = value
+        .as_object()
+        .cloned()
+        .ok_or_else(|| ProtocolError("Control message must be an object.".into()))?;
+    object.insert("version".into(), json!(API_VERSION));
+    let mut bytes = serde_json::to_vec(&Value::Object(object))
+        .map_err(|_| ProtocolError("Control message is invalid.".into()))?;
+    bytes.push(b'\n');
+    if bytes.len() > MAX_MESSAGE {
+        return Err(ProtocolError("Control message is too large.".into()));
+    }
+    Ok(bytes)
+}
+
+#[must_use]
+pub fn success(result: &Value) -> Value {
+    json!({"version": API_VERSION, "ok": true, "result": result})
+}
+#[must_use]
+pub fn failure(message: &str) -> Value {
+    let bounded: String = message.chars().take(MAX_ERROR_CHARS).collect();
+    json!({"version": API_VERSION, "ok": false, "error": bounded})
+}
+#[must_use]
+pub fn progress(event: &str, args: &Value) -> Value {
+    json!({"version": API_VERSION, "event": event, "args": args})
+}
+
+/// Read exactly one bounded newline-delimited JSON record. The caller owns the
+/// socket timeout, matching the Python daemon's five-second request timeout.
+///
+/// # Errors
+/// Returns an I/O error for EOF, invalid framing, an oversized record, or an underlying read error.
+pub fn read_record<R: BufRead>(reader: &mut R) -> io::Result<Vec<u8>> {
+    let mut line = Vec::with_capacity(256);
+    loop {
+        let available = reader.fill_buf()?;
+        if available.is_empty() {
+            return if line.is_empty() {
+                Err(io::Error::new(
+                    io::ErrorKind::UnexpectedEof,
+                    "empty control request",
+                ))
+            } else {
+                Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "control record incomplete or too large",
+                ))
+            };
+        }
+        let count = available
+            .iter()
+            .position(|byte| *byte == b'\n')
+            .map_or(available.len(), |i| i + 1);
+        if line.len() + count > MAX_MESSAGE {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "control record incomplete or too large",
+            ));
+        }
+        let done = available[count - 1] == b'\n';
+        line.extend_from_slice(&available[..count]);
+        reader.consume(count);
+        if done {
+            return Ok(line);
+        }
+    }
+}
+
+/// Write one bounded newline-delimited response.
+///
+/// # Errors
+/// Returns a protocol error if encoding fails or the underlying writer rejects the bytes.
+pub fn write_record<W: Write>(writer: &mut W, value: &Value) -> Result<(), ProtocolError> {
+    writer
+        .write_all(&encode(value)?)
+        .map_err(|e| ProtocolError(e.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_current_request_shapes_and_defaults() {
+        let req = Request::parse_line(br#"{"version":1,"operation":"status"}"#).unwrap_err();
+        assert!(req.0.contains("incomplete")); // Protocol requires newline framing.
+        let req = Request::parse_line(
+            b"{\"version\":1,\"operation\":\"apply_face\",\"params\":{\"face_id\":\"x\"}}\n",
+        )
+        .unwrap();
+        assert_eq!(req.operation, "apply_face");
+        assert_eq!(req.params["face_id"], "x");
+        assert!(
+            Request::parse_line(b"{\"version\":1,\"operation\":\"performance\",\"params\":{}}\n")
+                .is_ok()
+        );
+    }
+
+    #[test]
+    fn validates_shutdown_and_performance_parameters() {
+        assert!(
+            Request::parse_line(
+                b"{\"version\":1,\"operation\":\"shutdown\",\"params\":{\"power_off\":false}}\n"
+            )
+            .is_ok()
+        );
+        assert!(
+            Request::parse_line(
+                b"{\"version\":1,\"operation\":\"shutdown\",\"params\":{\"power_off\":0}}\n"
+            )
+            .is_err()
+        );
+        assert!(
+            Request::parse_line(
+                b"{\"version\":1,\"operation\":\"shutdown\",\"params\":{\"other\":true}}\n"
+            )
+            .is_err()
+        );
+        assert!(
+            Request::parse_line(
+                b"{\"version\":1,\"operation\":\"performance\",\"params\":{\"x\":1}}\n"
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn response_framing_and_error_bounds_match_contract() {
+        assert_eq!(
+            encode(&json!({"ok":true,"result":null})).unwrap(),
+            b"{\"ok\":true,\"result\":null,\"version\":1}\n"
+        );
+        assert_eq!(
+            failure(&"x".repeat(MAX_ERROR_CHARS + 1))["error"]
+                .as_str()
+                .unwrap()
+                .len(),
+            MAX_ERROR_CHARS
+        );
+        assert!(encode(&json!({"payload":"x".repeat(MAX_MESSAGE)})).is_err());
+    }
+
+    #[test]
+    fn accepts_special_endpoints_but_rejects_unknown_operations() {
+        for op in ["ping", "metrics", "status", "apply_face", "upload"] {
+            let line = format!("{{\"version\":1,\"operation\":\"{op}\"}}\n");
+            assert!(Request::parse_line(line.as_bytes()).is_ok(), "{op}");
+        }
+        assert!(Request::parse_line(b"{\"version\":2,\"operation\":\"status\"}\n").is_err());
+        assert!(Request::parse_line(b"{\"version\":1,\"operation\":\"arbitrary\"}\n").is_err());
+    }
+}

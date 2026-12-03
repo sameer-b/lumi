@@ -1,0 +1,77 @@
+# Rust port status
+
+This is a progress ledger for [`RUST_PORT_PLAN.md`](RUST_PORT_PLAN.md). The
+`port/full-rust` branch is an active rewrite and is not installable or ready to
+replace the current Lumi package. The existing Python application remains the
+only qualified application and the panel's only production owner.
+
+## Rust workspace today
+
+- `lumi-face-core`: Face schema validation for the current formats, option
+  normalization, group/design expansion, editor state and undo, font catalog,
+  Face library operations, asset persistence, and bounded `.lumiface` import / export.
+- `lumi-renderer`: render-plan compilation and pure Rust text, plate, bar, and
+  image rendering, with bounded font and decoded-image caches.
+- `lumi-protocol`: serial command packet, 249-byte bulk packet, BGRA, RGB565,
+  brightness, and overlay alpha-mask encoders.
+- `lumi-settings`: generic JSON persistence with schema guards, process locks,
+  atomic writes, backups, and corrupt-file recovery.
+- `lumi-sensors`: initial Linux `/proc` and `sysfs` CPU, memory, frequency,
+  temperature, and clock sampling.
+- `lumi-service`: version 1 control API wire contract, bounded newline JSON
+  framing, current operation validation, special endpoint parameter rules,
+  response/progress envelopes, and error bounds. This does not yet own a Unix
+  socket, service loop, queue, upload descriptor, or panel operation.
+
+Current automated validation: **47 Rust tests pass** and strict workspace
+Clippy passes. These tests cover the new Rust modules; they do not yet replace
+the existing Python test suite or exercise the physical panel.
+
+## Known parity gaps
+
+- A one-off comparison rendered all 17 packaged Faces in both implementations.
+  Mean absolute RGBA channel error was 1.077/255 across the catalog. Most of the
+  visible drift is font rasterization and rounded edges; per-Face error ranged
+  from 0.294 to 2.627. The render test checks that every Face produces a frame,
+  but does not assert exact pixel equality. Exact preview / overlay parity is
+  still an exit gate.
+- The renderer has no production preview GUI, clipping / mask golden harness,
+  frame-diff scheduler, or on-panel visual qualification.
+- The Rust settings store is generic and is not connected to Lumi's individual
+  setting schemas, migrations, paths, or restore workflow.
+- The Rust sensor sampler is not yet the SensorHub replacement. It does not
+  reproduce provider scheduling, preview leases, stale ages, history filtering,
+  NVIDIA sampling, all sensor aliases, or disk and swap readings.
+- Protocol encoding has unit coverage, but the serial connection lifecycle,
+  discovery / wake-up, command sequencing, ACK deadlines, retries, USB reset,
+  one-owner enforcement, and known-ROM89 timing profile are not ported or
+  hardware-tested.
+- The Rust service crate currently implements only the API contract. There is
+  no Rust Unix-socket owner, bounded execution queue, upload descriptor pinning,
+  service loop, application feedback / timestamps, CLI, or desktop GUI yet.
+- Media inspection, GIF handling, crop / orientation behavior, cache parity,
+  and H.264 encoding are not ported. The current implementation requires
+  FFmpeg with `libx264`; a fully Rust-owned encoder that meets panel playback
+  behavior has not been proven. This is a release blocker for the stated
+  all-Rust target, not an approved dependency exception.
+- Existing settings, media, Faces, favorites, tags, and applied state have not
+  been migrated or tested from a clean account. No Rust package or installer is
+  built. Python has not been removed from the tree or runtime.
+
+## Immediate next gates
+
+1. Turn the 17-Face Python/Rust image comparison into a reproducible fixture
+   tool. Check geometry, text metrics, per-channel pixels, masks, and protocol
+   payloads; fix visual deltas before declaring renderer parity.
+2. Port SensorHub scheduling / staleness rules and expose stable snapshots to
+   the service boundary.
+3. Implement a Rust local-owner socket service using this wire contract, with
+   the Python service's bounded queue, progress behavior, upload pinning, and
+   shutdown semantics; test it against fake clients / panel operations.
+4. Prototype serial transport with a fake
+   panel. Preserve the one-owner rule and prove byte-identical command flows
+   before testing hardware.
+5. Resolve the media encoder gate and GUI toolkit choice before expanding those
+   subsystems. Do not call the app fully Rust while these are unresolved.
+6. Keep the existing installer and live Lumi untouched until all parity,
+   restore, package, and hardware gates in the full plan pass.
