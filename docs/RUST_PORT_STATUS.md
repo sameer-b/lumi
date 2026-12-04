@@ -112,11 +112,14 @@ only qualified application and the panel's only production owner.
   pass without opening hardware. Core device CLI commands, image upload, offline
   font/catalog browsing, and Face apply/reset/defaults/import/export/duplicate
   are present. Face flags preserve saved options and portable selected fonts.
+  Performance reporting, cache inspection/clearing, local-media listing, and
+  daemon idle-image options are connected. Idle restoration is tested as a
+  fallback, preserving saved playback and application timestamps.
   CLI parity remains incomplete; this binary is not installed over Lumi.
   Bounded shared performance recording exposes process CPU/RSS/context switches,
   operation durations/failures, and owner tick durations through the v1 endpoint.
 
-Current automated validation: **157 Rust tests pass** and strict workspace
+Current automated validation: **158 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 
@@ -151,12 +154,12 @@ Clippy and formatting checks on stable.
   isolated Linux syscall boundary, but have not been tested on the physical
   panel. ACK and timing logic also has only fake-I/O coverage. Full restoration
   after reconnect has fake coverage for local images and all built-in legacy
-  selections; the remaining idle-image fallback and physical restore gates remain.
+  selections and idle-image fallback; physical restore gates remain.
 - The owner executor still needs complete performance
   fine-grained renderer/transport diagnostics, and the complete native conversion/cache adapters. The service
   loop/executor have not yet been exercised together on
   the physical device. Remaining CLI commands, automatic service startup,
-  idle-image daemon options, release resource discovery, and the desktop GUI
+  release resource discovery, and the desktop GUI
   are still missing. Explicit reset/re-enumeration and manual-port recovery are
   connected in the factory but need physical qualification.
 - Native H.264 encoding now produces independently decoded MP4 samples, but

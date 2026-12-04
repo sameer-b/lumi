@@ -90,6 +90,7 @@ pub struct SessionResources {
     pub library: FaceLibrary,
     pub media_dir: PathBuf,
     pub layout_dir: PathBuf,
+    pub idle_image: Option<(String, u16)>,
 }
 
 impl<T: PanelIo> PanelBackend for RevCPanel<T> {
@@ -192,6 +193,7 @@ pub struct OwnerSession<P: PanelBackend, F> {
     last_profile: Option<OverlayProfile>,
     media_dir: PathBuf,
     layout_dir: PathBuf,
+    idle_image: Option<(String, u16)>,
     uploads: VecDeque<UploadCache>,
 }
 
@@ -227,6 +229,7 @@ where
             library,
             media_dir,
             layout_dir,
+            idle_image,
         } = resources;
         Self {
             core: PanelSessionCore::new(state.clone(), dimensions.0, dimensions.1),
@@ -244,6 +247,7 @@ where
             last_profile: None,
             media_dir,
             layout_dir,
+            idle_image,
             uploads: VecDeque::new(),
         }
     }
@@ -343,20 +347,25 @@ where
                 .connect(Instant::now(), &mut self.factory)
                 .map_err(OwnerError::Message)?;
             let last = self.state.playback()?.value;
+            let local_image = last["path"]
+                .as_str()
+                .filter(|path| last["kind"] == "image" && Path::new(path).is_file())
+                .map(|path| {
+                    (
+                        path.to_owned(),
+                        last["rotate"]
+                            .as_u64()
+                            .and_then(|value| u16::try_from(value).ok())
+                            .unwrap_or(0),
+                    )
+                })
+                .or_else(|| self.idle_image.clone());
             if let Some(path) = last["device_name"].as_str() {
                 if self.panel()?.play(path, last["kind"] == "image", false)? {
                     self.playing = Some(path.into());
                 }
-            } else if last["kind"] == "image"
-                && let Some(path) = last["path"]
-                    .as_str()
-                    .filter(|path| Path::new(path).is_file())
-            {
-                let source = super::media_files::input(path).map_err(file_error)?;
-                let rotate = last["rotate"]
-                    .as_u64()
-                    .and_then(|value| u16::try_from(value).ok())
-                    .unwrap_or(0);
+            } else if let Some((path, rotate)) = local_image {
+                let source = super::media_files::input(&path).map_err(file_error)?;
                 let (width, height) = self.core.dimensions;
                 let bytes = lumi_media::images::full_panel_bgra(
                     source,
@@ -1335,6 +1344,7 @@ mod tests {
                     library,
                     media_dir: root.join("media"),
                     layout_dir: root.join("overlays"),
+                    idle_image: None,
                 },
                 hub,
                 "2.1\"",
@@ -1361,6 +1371,44 @@ mod tests {
             },
             progress,
         )
+    }
+
+    #[test]
+    fn idle_bitmap_is_fallback_only_and_does_not_replace_saved_playback() {
+        let (mut owner, root, state) = owner();
+        fs::create_dir_all(&root).unwrap();
+        let source = root.join("idle.png");
+        fs::write(&source, include_bytes!("../../../media/fixtures/rgba.png")).unwrap();
+        owner.idle_image = Some((source.to_string_lossy().into_owned(), 90));
+        let status = call(&mut owner, "connect", json!({})).unwrap();
+        assert_eq!(status["last_applied"], Value::Null);
+        assert_eq!(owner.state.playback().unwrap().value, Value::Null);
+        assert_eq!(
+            state
+                .lock()
+                .unwrap()
+                .events
+                .iter()
+                .filter(|event| *event == "bitmap")
+                .count(),
+            1
+        );
+        owner.lost("test reconnect");
+        owner.core.next_connect = None;
+        owner.state.save_playback(&json!({"kind":"video","path":"clip.mp4","device_name":"/mnt/SDCARD/video/clip.mp4","rotate":0})).unwrap();
+        call(&mut owner, "connect", json!({})).unwrap();
+        assert_eq!(
+            state
+                .lock()
+                .unwrap()
+                .events
+                .iter()
+                .filter(|event| *event == "bitmap")
+                .count(),
+            1
+        );
+        owner.close(false);
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

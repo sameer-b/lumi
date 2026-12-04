@@ -72,7 +72,12 @@ enum Command {
         rotate: u16,
     },
     /// Run the native persistent panel owner.
-    Daemon,
+    Daemon {
+        #[arg(long)]
+        image: Option<PathBuf>,
+        #[arg(long,default_value="0",value_parser=rotation)]
+        rotate: u16,
+    },
     /// Inspect or stop an existing owner without starting it.
     Service {
         #[arg(value_parser = ["status", "stop"])]
@@ -254,7 +259,7 @@ fn text<'a>(value: &'a Value, key: &str) -> &'a str {
 #[allow(clippy::too_many_lines, clippy::needless_pass_by_value)] // Own parsed arguments for this process; keep reference CLI mapping together.
 fn run(args: Args) -> Result<()> {
     match &args.command {
-        Command::Daemon => daemon(&args)?,
+        Command::Daemon { image, rotate } => daemon(&args, image.as_ref(), *rotate)?,
         Command::Perf { json } => {
             let result=request(&args,"performance",json!({})).map_err(|error|format!("No owner performance report is available. Start Lumi normally to collect measurements: {error}"))?;
             performance_report(&result, *json)?;
@@ -543,7 +548,7 @@ fn face(args: &Args, action: &FaceAction) -> Result<()> {
     Ok(())
 }
 
-fn daemon(args: &Args) -> Result<()> {
+fn daemon(args: &Args, idle_image: Option<&PathBuf>, idle_rotate: u16) -> Result<()> {
     let defaults = match args.size.as_str() {
         "3.5\"" => (320, 480),
         "5\"" => (480, 800),
@@ -578,6 +583,13 @@ fn daemon(args: &Args) -> Result<()> {
             library: library()?,
             media_dir: home()?.join(".local/share/lumi/media"),
             layout_dir: root.join("overlays"),
+            idle_image: idle_image
+                .map(|path| {
+                    path.to_str()
+                        .map(|path| (path.to_owned(), idle_rotate))
+                        .ok_or("Idle image path must be valid UTF-8.")
+                })
+                .transpose()?,
         },
         HubRuntime::from_hub(lumi_sensors::hub::default_hub())?,
         &args.size,
