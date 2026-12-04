@@ -23,6 +23,12 @@ only qualified application and the panel's only production owner.
   cached rendering, mask budgets, frame comparison, and clock scheduling. It
   preserves the last good frame after render failure and retries transport
   failures; integration tests send into a fake sink rather than the panel.
+  Legacy built-in/user JSON layouts, sensor readouts, gradients/vertical bars,
+  analog clocks, arcs, history graphs, and bounded local images are connected.
+  Sensor geometry/styling and brand gradients match captured reference fixtures.
+  An embedded-font SHA-256 fixture now protects all 17 packaged Faces against
+  pixel regressions relative to the pre-legacy Rust implementation. This is a
+  Rust regression gate, not a claim of Python rasterizer parity.
 - `lumi-protocol`: serial command packet, 249-byte bulk packet, BGRA, RGB565,
   brightness, and overlay alpha-mask encoders.
 - `lumi-media`: bounded native H.264/MP4 encoding prototype, independent
@@ -110,7 +116,7 @@ only qualified application and the panel's only production owner.
   Bounded shared performance recording exposes process CPU/RSS/context switches,
   operation durations/failures, and owner tick durations through the v1 endpoint.
 
-Current automated validation: **148 Rust tests pass** and strict workspace
+Current automated validation: **157 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 
@@ -144,8 +150,9 @@ Clippy and formatting checks on stable.
 - USB reset/cooldown recovery and startup retry are implemented through the
   isolated Linux syscall boundary, but have not been tested on the physical
   panel. ACK and timing logic also has only fake-I/O coverage. Full restoration
-  after reconnect has fake coverage for local images; legacy-layout paths remain.
-- The owner executor still needs legacy overlay layouts, complete performance
+  after reconnect has fake coverage for local images and all built-in legacy
+  selections; the remaining idle-image fallback and physical restore gates remain.
+- The owner executor still needs complete performance
   fine-grained renderer/transport diagnostics, and the complete native conversion/cache adapters. The service
   loop/executor have not yet been exercised together on
   the physical device. Remaining CLI commands, automatic service startup,
@@ -166,8 +173,8 @@ Clippy and formatting checks on stable.
 1. Turn the 17-Face Python/Rust image comparison into a reproducible fixture
    tool. Check geometry, text metrics, per-channel pixels, masks, and protocol
    payloads; fix visual deltas before declaring renderer parity.
-2. Complete legacy layout/widget rendering, channel alias fixtures, and complete
-   reconnect/idle-image restoration in the integrated owner.
+2. Qualify legacy widget rasterization and unusual custom-layout inputs, finish
+   channel alias fixtures, and complete reconnect/idle-image restoration.
 3. Complete native source-video conversion, GIF edge-case qualification,
    positioning, and client conversion-cache integration; retain live overlays
    during preparation and qualify outputs on the supported physical panel.

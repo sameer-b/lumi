@@ -14,7 +14,7 @@ use lumi_renderer::{
 use lumi_sensors::runtime::{HubHandle, HubRuntime};
 use lumi_settings::{overlay::OverlayStore, state::StateStore};
 use serde_json::{Map, Value, json};
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -89,6 +89,7 @@ pub struct SessionResources {
     pub overlay: OverlayStore,
     pub library: FaceLibrary,
     pub media_dir: PathBuf,
+    pub layout_dir: PathBuf,
 }
 
 impl<T: PanelIo> PanelBackend for RevCPanel<T> {
@@ -190,6 +191,7 @@ pub struct OwnerSession<P: PanelBackend, F> {
     timing: OverlayTiming,
     last_profile: Option<OverlayProfile>,
     media_dir: PathBuf,
+    layout_dir: PathBuf,
     uploads: VecDeque<UploadCache>,
 }
 
@@ -224,6 +226,7 @@ where
             overlay,
             library,
             media_dir,
+            layout_dir,
         } = resources;
         Self {
             core: PanelSessionCore::new(state.clone(), dimensions.0, dimensions.1),
@@ -240,6 +243,7 @@ where
             timing: OverlayTiming::Conservative,
             last_profile: None,
             media_dir,
+            layout_dir,
             uploads: VecDeque::new(),
         }
     }
@@ -275,9 +279,11 @@ where
             return Ok(None);
         }
         if config["layout"] != "face" {
-            return Err(OwnerError::Message(
-                "Legacy overlay layout is not yet connected to the Rust owner.".into(),
-            ));
+            let compiled = lumi_renderer::layouts::resolve(config, &self.layout_dir)
+                .map_err(OwnerError::Message)?;
+            let assets = RenderAssets::with_system_default(BTreeMap::new())
+                .map_err(|error| OwnerError::Message(error.to_string()))?;
+            return Ok(Some(LiveFace::legacy(compiled, assets)?));
         }
         if self.size != "2.1\"" || self.core.dimensions != (480, 480) {
             return Err(OwnerError::Message(
@@ -1328,6 +1334,7 @@ mod tests {
                     overlay,
                     library,
                     media_dir: root.join("media"),
+                    layout_dir: root.join("overlays"),
                 },
                 hub,
                 "2.1\"",
@@ -1354,6 +1361,26 @@ mod tests {
             },
             progress,
         )
+    }
+
+    #[test]
+    fn legacy_selections_restore_and_refresh_without_recording_new_application() {
+        for layout in ["clock", "sysstats", "analog", "sensors"] {
+            let (mut owner, root, state) = owner();
+            owner
+                .overlay
+                .write(&json!({"layout":layout,"enabled":true}))
+                .unwrap();
+            let status = call(&mut owner, "connect", json!({})).unwrap();
+            assert_eq!(status["state"], "ready", "{layout}");
+            assert_eq!(status["face_id"], Value::Null);
+            assert_eq!(status["last_applied"], Value::Null);
+            owner.next_frame = Some(Instant::now());
+            owner.tick().unwrap();
+            assert_eq!(state.lock().unwrap().overlays, 1, "{layout}");
+            owner.close(false);
+            std::fs::remove_dir_all(root).unwrap();
+        }
     }
 
     #[test]

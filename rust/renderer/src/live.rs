@@ -69,12 +69,22 @@ impl LiveFace {
             .widgets
             .iter()
             .flat_map(|widget| {
-                ["data", "fallback"].into_iter().filter_map(move |field| {
-                    widget[field]
-                        .as_str()
-                        .filter(|key| !key.is_empty())
-                        .map(str::to_owned)
-                })
+                let mut keys: Vec<_> = ["data", "fallback"]
+                    .into_iter()
+                    .filter_map(move |field| {
+                        widget[field]
+                            .as_str()
+                            .filter(|key| !key.is_empty())
+                            .map(str::to_owned)
+                    })
+                    .collect();
+                if widget["type"] == "analog" {
+                    keys.extend(["clock.hour".into(), "clock.minute".into()]);
+                    if widget["show_second"] != false {
+                        keys.push("clock.second".into());
+                    }
+                }
+                keys
             })
             .collect::<BTreeSet<_>>()
             .into_iter()
@@ -93,6 +103,16 @@ impl LiveFace {
     #[must_use]
     pub fn keys(&self) -> &[String] {
         &self.keys
+    }
+
+    /// Create a legacy overlay without the portable Face's 350-run mask limit.
+    ///
+    /// # Errors
+    /// Returns invalid refresh interval errors.
+    pub fn legacy(face: CompiledFace, assets: RenderAssets) -> Result<Self, LiveError> {
+        let mut live = Self::new(face, assets, None)?;
+        live.refresh = FrameRefresh::new(480, 480, false);
+        Ok(live)
     }
 
     /// Check normal and extreme reference readings before committing a Face.
@@ -132,6 +152,7 @@ impl LiveFace {
                         unit: unit.into(),
                         rate,
                         text: None,
+                        history: Vec::new(),
                     },
                 );
             }
@@ -274,6 +295,54 @@ mod tests {
                 ),
             ]),
         }
+    }
+
+    #[test]
+    fn legacy_layouts_subscribe_analog_hands_and_do_not_apply_face_mask_budget() {
+        let assets = RenderAssets {
+            assets: BTreeMap::new(),
+            default_font: Vec::new(),
+        };
+        let face = CompiledFace {
+            id: "legacy".into(),
+            label: "legacy".into(),
+            strict: false,
+            interval_seconds: 1.0,
+            widgets: vec![
+                serde_json::json!({"type":"plate","rect":[0,0,1,480],"radius":0}),
+                serde_json::json!({"type":"plate","rect":[2,0,1,480],"radius":0}),
+            ],
+        };
+        let mut legacy = LiveFace::legacy(face.clone(), assets.clone()).unwrap();
+        let outcome = legacy
+            .render_tick(&RenderMetrics::default(), now(), |frame| {
+                assert!(frame.mask.len() / 5 > 350);
+                Ok(())
+            })
+            .unwrap();
+        assert_eq!(outcome, FrameOutcome::Sent);
+        let mut portable = LiveFace::new(face.clone(), assets.clone(), None).unwrap();
+        assert_eq!(
+            portable
+                .render_tick(&RenderMetrics::default(), now(), |_| panic!(
+                    "over-budget portable frame was sent"
+                ))
+                .unwrap(),
+            FrameOutcome::OverBudget
+        );
+        let analog = LiveFace::legacy(
+            CompiledFace {
+                widgets: vec![serde_json::json!({"type":"analog"})],
+                ..face
+            },
+            assets,
+        )
+        .unwrap();
+        assert_eq!(
+            analog.keys(),
+            ["clock.hour", "clock.minute", "clock.second"]
+        );
+        assert_eq!(analog.interval(now()), Duration::from_secs(1));
     }
 
     #[test]

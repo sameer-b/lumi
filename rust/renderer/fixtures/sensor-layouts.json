@@ -1,0 +1,283 @@
+[
+  {
+    "config": {
+      "enabled": true,
+      "layout": "sensors",
+      "stats": {
+        "cpu.freq": {
+          "enabled": true,
+          "source": "cpu.freq",
+          "x": 240,
+          "y": 180,
+          "size": 30,
+          "color": "#FFFFFF",
+          "background_color": "#0C0E16",
+          "background_opacity": 100,
+          "unit": "MHz"
+        },
+        "cpu.temp": {
+          "enabled": true,
+          "source": "cpu.temp",
+          "x": 240,
+          "y": 240,
+          "size": 30,
+          "color": "#FFFFFF",
+          "background_color": "#0C0E16",
+          "background_opacity": 100
+        },
+        "gpu.temp": {
+          "enabled": true,
+          "source": "gpu.temp",
+          "x": 240,
+          "y": 300,
+          "size": 30,
+          "color": "#FFFFFF",
+          "background_color": "#0C0E16",
+          "background_opacity": 100
+        }
+      },
+      "schema_version": 1,
+      "preset": "sensors"
+    },
+    "widgets": [
+      {
+        "type": "text",
+        "data": "cpu.freq",
+        "format": "CPU {value:.0f}{unit}",
+        "unit": "MHz",
+        "placeholder": "CPU --",
+        "pos": [
+          240,
+          180
+        ],
+        "plate": {
+          "color": "#0C0E16",
+          "alpha": 255,
+          "pad": 6,
+          "radius": 5
+        },
+        "size": 30,
+        "color": "#FFFFFF"
+      },
+      {
+        "type": "text",
+        "data": "cpu.temp",
+        "format": "CPU {value:.0f}{unit}",
+        "unit": null,
+        "placeholder": "CPU --",
+        "pos": [
+          240,
+          240
+        ],
+        "plate": {
+          "color": "#0C0E16",
+          "alpha": 255,
+          "pad": 6,
+          "radius": 5
+        },
+        "size": 30,
+        "color": "#FFFFFF"
+      },
+      {
+        "type": "text",
+        "data": "gpu.temp",
+        "format": "GPU {value:.0f}{unit}",
+        "unit": null,
+        "placeholder": "GPU --",
+        "pos": [
+          240,
+          300
+        ],
+        "plate": {
+          "color": "#0C0E16",
+          "alpha": 255,
+          "pad": 6,
+          "radius": 5
+        },
+        "size": 30,
+        "color": "#FFFFFF"
+      }
+    ]
+  },
+  {
+    "config": {
+      "enabled": true,
+      "layout": "sensors",
+      "stats": {
+        "cpu.freq": {
+          "unit": "GHz",
+          "background_opacity": 50,
+          "enabled": true,
+          "source": "cpu.freq",
+          "x": 240,
+          "y": 180,
+          "size": 30,
+          "color": "#FFFFFF",
+          "background_color": "#0C0E16"
+        },
+        "cpu.temp": {
+          "enabled": true,
+          "source": "cpu.temp",
+          "x": 240,
+          "y": 240,
+          "size": 30,
+          "color": "#FFFFFF",
+          "background_color": "#0C0E16",
+          "background_opacity": 100
+        },
+        "gpu.temp": {
+          "enabled": true,
+          "source": "gpu.temp",
+          "x": 240,
+          "y": 300,
+          "size": 30,
+          "color": "#FFFFFF",
+          "background_color": "#0C0E16",
+          "background_opacity": 100
+        }
+      },
+      "schema_version": 1,
+      "preset": "sensors"
+    },
+    "widgets": [
+      {
+        "type": "text",
+        "data": "cpu.freq",
+        "format": "CPU {value:.1f}{unit}",
+        "unit": "GHz",
+        "placeholder": "CPU --",
+        "pos": [
+          240,
+          180
+        ],
+        "plate": {
+          "color": "#0C0E16",
+          "alpha": 128,
+          "pad": 6,
+          "radius": 5
+        },
+        "size": 30,
+        "color": "#FFFFFF"
+      },
+      {
+        "type": "text",
+        "data": "cpu.temp",
+        "format": "CPU {value:.0f}{unit}",
+        "unit": null,
+        "placeholder": "CPU --",
+        "pos": [
+          240,
+          240
+        ],
+        "plate": {
+          "color": "#0C0E16",
+          "alpha": 255,
+          "pad": 6,
+          "radius": 5
+        },
+        "size": 30,
+        "color": "#FFFFFF"
+      },
+      {
+        "type": "text",
+        "data": "gpu.temp",
+        "format": "GPU {value:.0f}{unit}",
+        "unit": null,
+        "placeholder": "GPU --",
+        "pos": [
+          240,
+          300
+        ],
+        "plate": {
+          "color": "#0C0E16",
+          "alpha": 255,
+          "pad": 6,
+          "radius": 5
+        },
+        "size": 30,
+        "color": "#FFFFFF"
+      }
+    ]
+  },
+  {
+    "config": {
+      "enabled": true,
+      "layout": "sensors",
+      "stats": {
+        "gpu.temp": {
+          "enabled": false,
+          "source": "gpu.temp",
+          "x": 240,
+          "y": 300,
+          "size": 30,
+          "color": "#FFFFFF",
+          "background_color": "#0C0E16",
+          "background_opacity": 100
+        },
+        "cpu.temp": {
+          "background_opacity": 30,
+          "x": 40,
+          "enabled": true,
+          "source": "cpu.temp",
+          "y": 240,
+          "size": 30,
+          "color": "#FFFFFF",
+          "background_color": "#0C0E16"
+        },
+        "cpu.freq": {
+          "enabled": true,
+          "source": "cpu.freq",
+          "x": 240,
+          "y": 180,
+          "size": 30,
+          "color": "#FFFFFF",
+          "background_color": "#0C0E16",
+          "background_opacity": 100,
+          "unit": "MHz"
+        }
+      },
+      "schema_version": 1,
+      "preset": "sensors"
+    },
+    "widgets": [
+      {
+        "type": "text",
+        "data": "cpu.freq",
+        "format": "CPU {value:.0f}{unit}",
+        "unit": "MHz",
+        "placeholder": "CPU --",
+        "pos": [
+          240,
+          180
+        ],
+        "plate": {
+          "color": "#0C0E16",
+          "alpha": 255,
+          "pad": 6,
+          "radius": 5
+        },
+        "size": 30,
+        "color": "#FFFFFF"
+      },
+      {
+        "type": "text",
+        "data": "cpu.temp",
+        "format": "CPU {value:.0f}{unit}",
+        "unit": null,
+        "placeholder": "CPU --",
+        "pos": [
+          40,
+          240
+        ],
+        "plate": {
+          "color": "#0C0E16",
+          "alpha": 76,
+          "pad": 6,
+          "radius": 5
+        },
+        "size": 30,
+        "color": "#FFFFFF"
+      }
+    ]
+  }
+]

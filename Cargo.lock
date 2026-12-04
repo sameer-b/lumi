@@ -671,11 +671,13 @@ dependencies = [
  "chrono",
  "fontdue",
  "image",
+ "libc",
  "lumi-face-core",
  "lumi-protocol",
  "lumi-sensors",
  "serde_json",
  "sha2",
+ "tempfile",
 ]
 
 [[package]]

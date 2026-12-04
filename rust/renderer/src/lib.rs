@@ -16,6 +16,8 @@
 use fontdue::{Font, FontSettings};
 
 pub mod clock_schedule;
+pub mod layouts;
+pub mod legacy;
 pub mod live;
 pub mod refresh;
 use image::{GenericImageView, ImageReader, Limits, imageops::FilterType};
@@ -57,6 +59,7 @@ impl From<&BTreeMap<String, lumi_sensors::Sample>> for RenderMetrics {
                         key.clone(),
                         Sample {
                             text: sample.text.clone(),
+                            history: sample.history.iter().copied().collect(),
                             value: sample.value.is_finite().then_some(sample.value),
                             unit: sample.unit.clone(),
                             rate: sample.rate,
@@ -74,6 +77,7 @@ pub struct Sample {
     pub value: Option<f64>,
     pub unit: String,
     pub rate: f64,
+    pub history: Vec<f64>,
 }
 
 #[derive(Debug, Clone)]
@@ -166,12 +170,35 @@ impl FaceRenderer {
         }
         let mut surface = Surface::new(width, height)?;
         for widget in &face.widgets {
-            match widget["type"].as_str().unwrap_or_default() {
-                "text" => render_text(&mut surface, widget, metrics, assets, &mut self.fonts)?,
-                "plate" => render_plate(&mut surface, widget),
-                "bar" => render_bar(&mut surface, widget, metrics),
-                "image" => render_image(&mut surface, widget, assets, &mut self.images)?,
-                _ => return Err(invalid("Compiled Face contains an unsupported widget.")),
+            let result = match widget["type"].as_str().unwrap_or_default() {
+                "text" => render_text(&mut surface, widget, metrics, assets, &mut self.fonts),
+                "plate" => {
+                    render_plate(&mut surface, widget);
+                    Ok(())
+                }
+                "bar" => {
+                    render_bar(&mut surface, widget, metrics);
+                    Ok(())
+                }
+                "analog" => {
+                    legacy::analog(&mut surface, widget, metrics);
+                    Ok(())
+                }
+                "arc" => {
+                    legacy::arc(&mut surface, widget, metrics);
+                    Ok(())
+                }
+                "spark" => {
+                    legacy::spark(&mut surface, widget, metrics);
+                    Ok(())
+                }
+                "image" => render_image(&mut surface, widget, assets, &mut self.images),
+                _ => Err(invalid("Compiled Face contains an unsupported widget.")),
+            };
+            if let Err(error) = result
+                && face.strict
+            {
+                return Err(error);
             }
         }
         Ok(surface.into_straight_rgba())
@@ -325,7 +352,13 @@ fn render_text(
     cache: &mut BTreeMap<String, Font>,
 ) -> Result<(), RenderError> {
     let text = text_for(widget, metrics);
-    let mut size = widget["size"].as_f64().unwrap_or(30.0).clamp(8.0, 96.0) as f32;
+    if text.chars().count() > 4096 {
+        return Err(invalid("Overlay text exceeds 4096 characters."));
+    }
+    let mut size = widget["size"]
+        .as_f64()
+        .unwrap_or(f64::from(surface.width * 12 / 100))
+        .clamp(8.0, 480.0) as f32;
     let (key, font_bytes) = font_bytes(widget, assets)?;
     if !cache.contains_key(&key) {
         let font = Font::from_bytes(font_bytes, FontSettings::default())
@@ -364,18 +397,17 @@ fn render_text(
     if let Some(plate) = plate {
         let padding = plate
             .get("pad")
-            .and_then(Value::as_i64)
-            .unwrap_or_else(|| i64::from((metrics.height * 0.42).max(6.0) as i32))
-            as i32;
+            .map_or((metrics.height * 0.42).max(6.0) as i32, |value| {
+                coordinate(value, 6)
+            });
         let radius = plate
             .get("radius")
-            .and_then(Value::as_i64)
-            .unwrap_or_else(|| i64::from((metrics.height / 2.0).max(10.0) as i32))
-            as i32;
+            .map_or((metrics.height / 2.0).max(10.0) as i32, |value| {
+                coordinate(value, 10)
+            });
         let border_width = plate
             .get("border_width")
-            .and_then(Value::as_i64)
-            .unwrap_or(0) as i32;
+            .map_or(0, |value| coordinate(value, 0));
         let background = parse_color(
             plate
                 .get("color")
@@ -719,6 +751,8 @@ fn render_bar(surface: &mut Surface, widget: &Value, metrics: &RenderMetrics) {
         return;
     }
     let fill_width = ((width as f64 * rate) as i32).max(1);
+    let vertical = widget["vertical"].as_bool().unwrap_or(false);
+    let fill_height = ((height as f64 * rate) as i32).max(1);
     let foreground = parse_color(
         widget
             .get("fg")
@@ -726,10 +760,24 @@ fn render_bar(surface: &mut Surface, widget: &Value, metrics: &RenderMetrics) {
             .unwrap_or("#D55BFF"),
         255,
     );
-    for py in y.max(0)..(y + height).min(surface.height as i32) {
-        for px in x.max(0)..(x + fill_width).min(surface.width as i32) {
+    let top = if vertical {
+        y + height - fill_height
+    } else {
+        y
+    };
+    let right = if vertical { x + width } else { x + fill_width };
+    for py in top.max(0)..(y + height).min(surface.height as i32) {
+        for px in x.max(0)..right.min(surface.width as i32) {
             if inside_rounded(px - x, py - y, width, height, radius) {
-                surface.blend(px, py, foreground);
+                let color = if widget["fg"] == "gradient" {
+                    legacy::gradient_pixel(
+                        if vertical { py - y } else { px - x },
+                        if vertical { height } else { width },
+                    )
+                } else {
+                    foreground
+                };
+                surface.blend(px, py, color);
             }
         }
     }
@@ -741,6 +789,14 @@ fn render_image(
     assets: &RenderAssets,
     cache: &mut BTreeMap<String, image::RgbaImage>,
 ) -> Result<(), RenderError> {
+    if widget.get("asset").is_none() {
+        let result = legacy::external_image(surface, widget, cache);
+        return if widget["required"] == true {
+            result
+        } else {
+            Ok(())
+        };
+    }
     let name = widget
         .get("asset")
         .and_then(Value::as_str)
@@ -804,10 +860,10 @@ fn rect_i32(value: &Value, default: [i32; 4]) -> [i32; 4] {
         .filter(|values| values.len() == 4)
         .map_or(default, |values| {
             [
-                values[0].as_i64().unwrap_or(default[0] as i64) as i32,
-                values[1].as_i64().unwrap_or(default[1] as i64) as i32,
-                values[2].as_i64().unwrap_or(default[2] as i64) as i32,
-                values[3].as_i64().unwrap_or(default[3] as i64) as i32,
+                coordinate(&values[0], default[0]),
+                coordinate(&values[1], default[1]),
+                coordinate(&values[2], default[2]),
+                coordinate(&values[3], default[3]),
             ]
         })
 }
@@ -818,10 +874,16 @@ fn pair_i32(value: &Value, default: (i32, i32)) -> (i32, i32) {
         .filter(|values| values.len() >= 2)
         .map_or(default, |values| {
             (
-                values[0].as_i64().unwrap_or(i64::from(default.0)) as i32,
-                values[1].as_i64().unwrap_or(i64::from(default.1)) as i32,
+                coordinate(&values[0], default.0),
+                coordinate(&values[1], default.1),
             )
         })
+}
+fn coordinate(value: &Value, default: i32) -> i32 {
+    value
+        .as_f64()
+        .unwrap_or(f64::from(default))
+        .clamp(-16_384.0, 16_384.0) as i32
 }
 fn pair_u32(value: &Value, default: (u32, u32)) -> [u32; 2] {
     value
@@ -837,6 +899,19 @@ fn pair_u32(value: &Value, default: (u32, u32)) -> [u32; 2] {
 
 fn parse_color(value: &str, alpha: u8) -> [u8; 4] {
     let color = value.strip_prefix('#').unwrap_or(value);
+    if !color.is_ascii() {
+        return [240, 244, 250, alpha];
+    }
+    if color.len() == 3 {
+        let mut result = [0, 0, 0, alpha];
+        for (index, ch) in color.as_bytes().iter().enumerate() {
+            let Some(value) = char::from(*ch).to_digit(16) else {
+                return [240, 244, 250, alpha];
+            };
+            result[index] = (value * 17) as u8;
+        }
+        return result;
+    }
     if color.len() != 6 {
         return [240, 244, 250, alpha];
     }
@@ -1071,7 +1146,13 @@ mod tests {
             ]),
         };
         let mut renderer = FaceRenderer::default();
-        let default_font = system_default_font().unwrap();
+        let default_font = lumi_face_core::font_catalog::bytes("inter")
+            .unwrap()
+            .to_vec();
+        let baseline: BTreeMap<_, _> = include_str!("../fixtures/catalog-sha256.txt")
+            .lines()
+            .map(|line| line.split_once(' ').unwrap())
+            .collect();
         let mut rendered_count = 0;
         for path in paths {
             let input = std::fs::read_to_string(&path).unwrap();
@@ -1101,6 +1182,12 @@ mod tests {
                 )
                 .unwrap();
             assert_eq!(pixels.len(), 480 * 480 * 4, "{}", document.id());
+            assert_eq!(
+                format!("{:x}", Sha256::digest(&pixels)),
+                baseline[format!("builtin:{}", document.id()).as_str()],
+                "{} changed from the qualified Rust baseline",
+                document.id()
+            );
             assert!(
                 pixels.as_chunks::<4>().0.iter().any(|pixel| pixel[3] > 0),
                 "{} rendered empty",

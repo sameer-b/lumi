@@ -475,6 +475,7 @@ fn daemon(args: &Args) -> Result<()> {
             overlay: OverlayStore::new(root.join("overlay.json"))?,
             library: library()?,
             media_dir: home()?.join(".local/share/lumi/media"),
+            layout_dir: root.join("overlays"),
         },
         HubRuntime::from_hub(lumi_sensors::hub::default_hub())?,
         &args.size,
