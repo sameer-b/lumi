@@ -7,6 +7,15 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- `lumi-community`: explicit refresh pinned to a repository commit, strict
+  catalog metadata/path validation, hash-verified bundles and offline cache,
+  bounded pruning, preview preflight without installation, and explicit import.
+  Fake-fetch tests cover the shipped community bundles and malformed/tampered
+  inputs. Default-off native HTTPS qualification uses an explicit RustCrypto
+  provider without a C crypto helper. Loopback certificate/hostname/body/deadline
+  checks and an isolated GitHub refresh passed; the upstream provider's production
+  warning remains an open release gate. See `RUST_TLS_QUALIFICATION.md`.
+
 - `lumi-face-core`: Face schema validation for the current formats, option
   normalization, group/design expansion, editor state and undo, font catalog,
   Face library operations, asset persistence, and bounded `.lumiface` import / export.
@@ -185,7 +194,7 @@ variable dialogs now retain invalid drafts, validate named references, and rejec
 duplicate names/nonfinite numbers. Existing reusable groups can be inserted with
 one undoable change. Further editor visual/accessibility qualification is open.
 
-Current automated validation: **200 Rust tests pass** and strict workspace
+Current automated validation: **209 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 

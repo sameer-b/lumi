@@ -19,6 +19,12 @@ pub const CURRENT_SCHEMA: u64 = 1;
 const MAX_SETTINGS_BYTES: usize = 16 * 1024 * 1024;
 static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
 
+/// Match the stable application's Unicode printable-text classification.
+#[must_use]
+pub fn text_is_printable(value: &str) -> bool {
+    value.chars().all(printable::is_printable)
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SettingsError {
     Invalid(String),
