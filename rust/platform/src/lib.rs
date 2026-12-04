@@ -53,10 +53,26 @@ pub fn filesystem_space(path: &Path) -> io::Result<FilesystemSpace> {
     syscalls::filesystem_space(path)
 }
 
+/// Check real-user read/write permission, including ACLs, without opening a device.
+///
+/// # Errors
+/// Rejects a path containing NUL. Missing/inaccessible paths return false.
+pub fn read_write_access(path: &Path) -> io::Result<bool> {
+    syscalls::read_write_access(path)
+}
+
 #[allow(unsafe_code)]
 mod syscalls {
     use super::{Duration, File, FilesystemSpace, Path, ProcessUsage, io};
     use std::os::fd::AsRawFd;
+    pub(super) fn read_write_access(path: &Path) -> io::Result<bool> {
+        use std::os::unix::ffi::OsStrExt;
+        let path = std::ffi::CString::new(path.as_os_str().as_bytes())
+            .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))?;
+        // SAFETY: path is NUL-terminated and remains valid throughout access(2).
+        // access checks permissions only; it never opens the serial device.
+        Ok(unsafe { libc::access(path.as_ptr(), libc::R_OK | libc::W_OK) } == 0)
+    }
 
     pub(super) fn process_usage() -> io::Result<ProcessUsage> {
         // SAFETY: rusage is a C struct of integer/timeval fields; zero is a
@@ -162,5 +178,16 @@ mod tests {
         assert!(space.free_blocks >= space.available_blocks);
         assert!(space.fragment_size > 0);
         assert!(filesystem_space(Path::new("/\0invalid")).is_err());
+    }
+    #[test]
+    fn permission_queries_do_not_open_or_create_device_paths() {
+        assert!(read_write_access(&std::env::temp_dir()).unwrap());
+        assert!(!read_write_access(Path::new("/does-not-exist/lumi-access-test")).unwrap());
+        assert_eq!(
+            read_write_access(Path::new("invalid\0path"))
+                .unwrap_err()
+                .kind(),
+            io::ErrorKind::InvalidInput
+        );
     }
 }

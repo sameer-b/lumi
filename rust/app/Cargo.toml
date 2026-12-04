@@ -25,6 +25,7 @@ lumi-settings = { path = "../settings" }
 lumi-sensors = { path = "../sensors" }
 lumi-service = { path = "../service" }
 lumi-media = { path = "../media" }
+lumi-diagnostics = { path = "../diagnostics" }
 lumi-ui = { path = "../ui", optional = true }
 
 [dev-dependencies]

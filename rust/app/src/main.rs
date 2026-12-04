@@ -42,6 +42,17 @@ struct Args {
 enum Command {
     /// Launch the native desktop gallery and editor.
     Gui,
+    /// Inspect the installation without opening a panel or starting a service.
+    Doctor {
+        #[arg(long)]
+        json: bool,
+        #[arg(long)]
+        desktop: bool,
+        #[arg(long)]
+        no_device: bool,
+        #[arg(long)]
+        system_only: bool,
+    },
     Info,
     Brightness {
         #[arg(value_parser = clap::value_parser!(u8).range(0..=100))]
@@ -258,6 +269,31 @@ fn text<'a>(value: &'a Value, key: &str) -> &'a str {
 #[allow(clippy::too_many_lines, clippy::needless_pass_by_value)] // Own parsed arguments for this process; keep reference CLI mapping together.
 fn run(args: Args) -> Result<()> {
     match &args.command {
+        Command::Doctor {
+            json,
+            desktop,
+            no_device,
+            system_only,
+        } => {
+            let mut options = lumi_diagnostics::Options::new(
+                args.socket
+                    .clone()
+                    .unwrap_or_else(lumi_service::default_control_path),
+                cfg!(feature = "desktop"),
+            );
+            options.desktop = *desktop;
+            options.include_devices = !no_device;
+            options.system_only = *system_only;
+            let report = lumi_diagnostics::collect(&options);
+            if *json {
+                println!("{}", serde_json::to_string_pretty(&report.as_value())?);
+            } else {
+                print!("{}", report.text());
+            }
+            if !report.ok() {
+                return Err("Resolve the diagnostic errors above, then retry.".into());
+            }
+        }
         Command::Gui => {
             #[cfg(feature = "desktop")]
             lumi_ui::desktop::run(lumi_ui::backend::Resources {

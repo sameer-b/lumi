@@ -29,6 +29,7 @@ pub struct Controller {
     pub community_record: Value,
     pub community_message: String,
     pub community_import_revision: u64,
+    pub setup_report: Value,
     pub setup_seen: bool,
     files: Bridge,
     owner: Bridge,
@@ -118,6 +119,7 @@ impl Controller {
             community_record: Value::Null,
             community_message: String::new(),
             community_import_revision: 0,
+            setup_report: Value::Null,
             setup_seen: false,
             files,
             owner,
@@ -160,6 +162,9 @@ impl Controller {
                     self.file_completed(&completed.operation, value);
                 }
                 Err(error) => {
+                    if completed.operation == "desktop.diagnostics" {
+                        self.setup_report = json!({"schema_version":1,"ok":false,"checks":[{"name":"diagnostics","status":"error","message":error,"remedy":"Run lumi doctor --desktop in a terminal for details, then refresh."}]});
+                    }
                     self.error = Some(error);
                     self.save_intent = None;
                     self.community_intent = None;
@@ -312,6 +317,7 @@ impl Controller {
 
     fn file_completed(&mut self, operation: &str, value: Value) {
         match operation {
+            "desktop.diagnostics" => self.setup_report = value,
             "desktop.community_refresh" => {
                 self.community_record = value["record"].clone();
                 self.community_message = value["message"].as_str().unwrap_or("").into();

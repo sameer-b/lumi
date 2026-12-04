@@ -74,7 +74,9 @@ pub fn parse_nvidia_output(text: &str) -> BTreeMap<String, Sample> {
     samples
 }
 
-pub(crate) fn find_program(name: &str) -> Option<PathBuf> {
+/// Locate an executable on PATH without starting it.
+#[must_use]
+pub fn find_program(name: &str) -> Option<PathBuf> {
     let path = std::env::var_os("PATH").unwrap_or_else(|| "/bin:/usr/bin".into());
     std::env::split_paths(&path).find_map(|directory| {
         let candidate = directory.join(name);
@@ -94,7 +96,11 @@ impl Drop for KillOnDrop {
     }
 }
 
-pub(crate) fn run_bounded(command: &mut Command, timeout: Duration) -> io::Result<Vec<u8>> {
+/// Run a helper with bounded lifetime/output and cleanup on every error path.
+///
+/// # Errors
+/// Returns spawn, I/O, timeout, nonzero-exit, or 1-MiB output-limit errors.
+pub fn run_bounded(command: &mut Command, timeout: Duration) -> io::Result<Vec<u8>> {
     const MAX_BYTES: usize = 1024 * 1024;
     let (mut reader, writer) = UnixStream::pair()?;
     reader.set_nonblocking(true)?;

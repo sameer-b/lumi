@@ -2252,6 +2252,7 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "lumi-device",
+ "lumi-diagnostics",
  "lumi-face-core",
  "lumi-media",
  "lumi-sensors",
@@ -2289,6 +2290,19 @@ dependencies = [
  "lumi-platform",
  "lumi-protocol",
  "serialport",
+]
+
+[[package]]
+name = "lumi-diagnostics"
+version = "0.1.0"
+dependencies = [
+ "lumi-device",
+ "lumi-face-core",
+ "lumi-platform",
+ "lumi-sensors",
+ "lumi-service",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -2394,6 +2408,7 @@ dependencies = [
  "egui",
  "libc",
  "lumi-community",
+ "lumi-diagnostics",
  "lumi-face-core",
  "lumi-renderer",
  "lumi-sensors",

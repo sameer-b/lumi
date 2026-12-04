@@ -20,21 +20,7 @@ pub fn run(resources: Resources) -> eframe::Result {
         let context = creation.egui_ctx.clone();
         let controller = Controller::start(resources, Arc::new(move || context.request_repaint()))
             .map_err(std::io::Error::other)?;
-        Ok(Box::new(Desktop {
-            controller,
-            texture: None,
-            editor: None,
-            dialog: None,
-            saved_revision: 0,
-            brightness: 50,
-            dragging_brightness: false,
-            media: crate::media_view::Media::default(),
-            media_open: false,
-            overlay: crate::overlay_view::Overlay::default(),
-            overlay_open: false,
-            overlay_preview: None,
-            community: None,
-        }))
+        Ok(Box::new(Desktop::new(controller)))
     }))
 }
 
@@ -47,11 +33,19 @@ struct Desktop {
     brightness: u64,
     dragging_brightness: bool,
     media: crate::media_view::Media,
-    media_open: bool,
     overlay: crate::overlay_view::Overlay,
-    overlay_open: bool,
     overlay_preview: Option<Value>,
     community: Option<crate::community_view::Community>,
+    page: Option<Page>,
+    setup: crate::setup_view::Setup,
+    setup_attempted: bool,
+}
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Page {
+    Faces,
+    Media,
+    Overlay,
+    Setup,
 }
 enum DialogKind {
     Import,
@@ -72,6 +66,25 @@ impl eframe::App for Desktop {
 }
 
 impl Desktop {
+    fn new(controller: Controller) -> Self {
+        Self {
+            controller,
+            texture: None,
+            editor: None,
+            dialog: None,
+            saved_revision: 0,
+            brightness: 50,
+            dragging_brightness: false,
+            media: crate::media_view::Media::default(),
+            overlay: crate::overlay_view::Overlay::default(),
+            overlay_preview: None,
+            community: None,
+            page: None,
+            setup: crate::setup_view::Setup::default(),
+            setup_attempted: false,
+        }
+    }
+
     fn result(&mut self, result: Result<(), String>) {
         if let Err(error) = result {
             self.controller.error = Some(error);
@@ -137,7 +150,7 @@ impl Desktop {
         for action in actions {
             self.action(action);
         }
-        if self.editor.is_none() && self.overlay_open {
+        if self.editor.is_none() && self.page == Some(Page::Overlay) {
             if let Some(draft) = self.overlay.draft()
                 && (self.overlay_preview.as_ref() != Some(draft)
                     || self.controller.preview_refresh_due())
@@ -155,6 +168,7 @@ impl Desktop {
         self.show_dialog(context);
         self.show_community(context);
         self.show_editor(context);
+        self.remember_setup();
         context.request_repaint_after(
             if self.controller.applying() || self.controller.files_busy() {
                 Duration::from_millis(100)
@@ -188,28 +202,76 @@ impl Desktop {
         }
     }
 
+    fn remember_setup(&mut self) {
+        if self.page == Some(Page::Faces)
+            && self.controller.gallery.is_some()
+            && !self.controller.setup_seen
+            && !self.setup_attempted
+            && !self.controller.files_busy()
+        {
+            let result = self
+                .controller
+                .file_operation("desktop.finish_setup", json!({}));
+            self.setup_attempted = result.is_ok();
+            self.result(result);
+        }
+    }
+
     fn content(&mut self, ui: &mut egui::Ui) -> Vec<Action> {
         let mut actions = Vec::new();
         let applying = self.controller.applying();
         let files_busy = self.controller.files_busy();
+        if self.page.is_none() && self.controller.gallery.is_some() {
+            self.page = Some(if self.controller.setup_seen {
+                Page::Faces
+            } else {
+                Page::Setup
+            });
+        }
         ui.horizontal(|ui| {
-            if ui
-                .selectable_label(!self.media_open && !self.overlay_open, "Faces")
-                .clicked()
-            {
-                self.media_open = false;
-                self.overlay_open = false;
-            }
-            if ui.selectable_label(self.media_open, "Media").clicked() {
-                self.media_open = true;
-                self.overlay_open = false;
-            }
-            if ui.selectable_label(self.overlay_open, "Overlay").clicked() {
-                self.media_open = false;
-                self.overlay_open = true;
+            for (page, label) in [
+                (Page::Faces, "Faces"),
+                (Page::Media, "Media"),
+                (Page::Overlay, "Overlay"),
+                (Page::Setup, "Setup"),
+            ] {
+                if ui
+                    .selectable_label(self.page == Some(page), label)
+                    .clicked()
+                {
+                    self.page = Some(page);
+                    if page == Page::Faces {
+                        self.setup_attempted = false;
+                    }
+                }
             }
         });
-        if self.overlay_open {
+        if self.page == Some(Page::Setup) {
+            for action in self.setup.show(
+                ui,
+                &self.controller.setup_report,
+                &self.controller.status,
+                files_busy,
+                self.controller.device_busy(),
+            ) {
+                match action {
+                    crate::setup_view::Action::Refresh => {
+                        let result = self
+                            .controller
+                            .file_operation("desktop.diagnostics", json!({}));
+                        self.result(result);
+                    }
+                    crate::setup_view::Action::Reconnect => {
+                        let result = self.controller.device_operation("connect", json!({}));
+                        self.result(result);
+                    }
+                    crate::setup_view::Action::Faces => {
+                        self.page = Some(Page::Faces);
+                        self.setup_attempted = false;
+                    }
+                }
+            }
+        } else if self.page == Some(Page::Overlay) {
             if let Some(request) = self.overlay.show(
                 ui,
                 &self.controller.overlay,
@@ -227,7 +289,7 @@ impl Desktop {
                 };
                 self.result(result);
             }
-        } else if self.media_open {
+        } else if self.page == Some(Page::Media) {
             if let Some(request) = self.media.show(
                 ui,
                 &self.controller.media,
@@ -288,12 +350,6 @@ impl Desktop {
                 self.result(result);
             }
             self.dragging_brightness = response.dragged();
-            if !self.controller.setup_seen && ui.button("Finish setup").clicked() {
-                let result = self
-                    .controller
-                    .file_operation("desktop.finish_setup", json!({}));
-                self.result(result);
-            }
         });
     }
 
@@ -550,21 +606,8 @@ mod tests {
             socket: root.path().join("nonexistent.sock"),
         };
         let controller = Controller::start(resources, Arc::new(|| {})).unwrap();
-        let mut desktop = Desktop {
-            controller,
-            texture: None,
-            editor: None,
-            dialog: None,
-            saved_revision: 0,
-            brightness: 50,
-            dragging_brightness: false,
-            media: crate::media_view::Media::default(),
-            media_open: false,
-            overlay: crate::overlay_view::Overlay::default(),
-            overlay_open: false,
-            overlay_preview: None,
-            community: None,
-        };
+        let mut desktop = Desktop::new(controller);
+        desktop.controller.setup_report = json!({"schema_version":1,"ok":true,"checks":[]});
         let deadline = std::time::Instant::now() + Duration::from_secs(5);
         while desktop.controller.gallery.is_none() {
             desktop.controller.poll();
@@ -577,14 +620,63 @@ mod tests {
             let _ = context.run(egui::RawInput::default(), |context| desktop.draw(context));
         }
         assert!(desktop.editor.is_some());
-        desktop.media_open = true;
+        desktop.page = Some(Page::Media);
         let _ = context.run(egui::RawInput::default(), |context| desktop.draw(context));
         desktop.editor = None;
-        desktop.media_open = false;
-        desktop.overlay_open = true;
+        desktop.page = Some(Page::Overlay);
         let _ = context.run(egui::RawInput::default(), |context| desktop.draw(context));
         assert!(desktop.overlay.draft().is_some());
         assert!(!root.path().join("application.json").exists());
         assert!(!root.path().join("nonexistent.sock").exists());
+    }
+
+    #[test]
+    fn first_run_opens_setup_and_visiting_faces_persists_the_preference_without_applying() {
+        let root = tempfile::tempdir().unwrap();
+        let resources = Resources {
+            library: FaceLibrary::embedded(root.path().join("faces")),
+            config_dir: root.path().into(),
+            cache_dir: root.path().join("cache"),
+            socket: root.path().join("missing.sock"),
+        };
+        let mut desktop =
+            Desktop::new(Controller::start(resources.clone(), Arc::new(|| {})).unwrap());
+        desktop.controller.setup_report = json!({"schema_version":1,"ok":true,"checks":[]});
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        while desktop.controller.gallery.is_none() {
+            desktop.controller.poll();
+            assert!(std::time::Instant::now() < deadline);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let context = egui::Context::default();
+        let _ = context.run(egui::RawInput::default(), |context| desktop.draw(context));
+        assert!(desktop.page == Some(Page::Setup));
+        desktop.page = Some(Page::Faces);
+        while !desktop.controller.setup_seen || desktop.controller.files_busy() {
+            let _ = context.run(egui::RawInput::default(), |context| desktop.draw(context));
+            assert!(
+                std::time::Instant::now() < deadline,
+                "{:?}",
+                desktop.controller.error
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(
+            lumi_settings::desktop::DesktopStore::new(root.path().join("gui.json"))
+                .setup_seen()
+                .unwrap()
+        );
+        assert!(!root.path().join("application.json").exists());
+        assert!(!resources.socket.exists());
+        drop(desktop);
+        let mut reopened = Desktop::new(Controller::start(resources, Arc::new(|| {})).unwrap());
+        while reopened.controller.gallery.is_none() {
+            reopened.controller.poll();
+            assert!(std::time::Instant::now() < deadline);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let _ = context.run(egui::RawInput::default(), |context| reopened.draw(context));
+        assert!(reopened.page == Some(Page::Faces));
+        assert!(reopened.controller.setup_report.is_null());
     }
 }

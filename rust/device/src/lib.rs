@@ -174,6 +174,14 @@ fn is_awake_panel(port: &SerialDeviceInfo) -> bool {
         )
 }
 
+/// Recognize supported awake or dormant identities without opening a port.
+#[must_use]
+pub fn is_known_panel(port: &SerialDeviceInfo) -> bool {
+    is_awake_panel(port)
+        || (port.vendor_id == Some(0x1A86) && port.product_id == Some(0xCA21))
+        || matches!(port.serial_number.as_deref(), Some("CT21INCH" | "USB7INCH"))
+}
+
 /// Wake a dormant WCH USB monitor and poll for its awake interface.
 ///
 /// # Errors

@@ -7,6 +7,14 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- `lumi-diagnostics`: native read-only setup/CLI reports, package-aware USB
+  guidance, supported-port metadata and ACL-aware permission checks, and owner
+  health through the ping endpoint. The native `doctor` CLI supports JSON,
+  desktop, system-only, and no-device modes without Python/FFmpeg prerequisites.
+  Reports never open/wake/reset a panel or start a service. The Setup screen
+  runs checks in a worker, copies reports, offers explicit reconnect/navigation,
+  and preserves first-run preferences when Faces are visited.
+
 - `lumi-community`: explicit refresh pinned to a repository commit, strict
   catalog metadata/path validation, hash-verified bundles and offline cache,
   bounded pruning, preview preflight without installation, and explicit import.
@@ -160,7 +168,7 @@ only qualified application and the panel's only production owner.
   apply coalescing have headless tests. Changing controls returns actions rather
   than doing device I/O on the UI thread. The native host compiles on Rust 1.88;
   The integrated desktop/editor draw in isolated headless tests. Full media,
-  setup workflows, native
+  native
   file picking, visual polish, and accessibility qualification remain. This is
   still a development GUI; no physical display or panel was used to qualify it.
 
@@ -200,7 +208,7 @@ variable dialogs now retain invalid drafts, validate named references, and rejec
 duplicate names/nonfinite numbers. Existing reusable groups can be inserted with
 one undoable change. Further editor visual/accessibility qualification is open.
 
-Current automated validation: **213 Rust tests pass** and strict workspace
+Current automated validation: **221 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 
@@ -215,6 +223,10 @@ inspection nevertheless reports Actions enabled, and the workflows report
 active. No remote checks or successful CI runs are claimed. Local native tests,
 static analysis, minimum-compiler checks, and clean-archive tests remain the
 available evidence until the GitHub restriction is resolved.
+
+A clean Git source archive of `528878a` passed all 213 tests at that checkpoint
+with Cargo offline and all features enabled, including embedded resources and
+loopback TLS tests. This did not execute Python or contact a physical panel.
 
 The latest full workspace run and strict Clippy include all workspace features,
 including the native desktop dependency path. Cargo resolver 3 keeps newly

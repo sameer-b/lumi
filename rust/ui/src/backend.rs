@@ -228,6 +228,16 @@ impl<T: Transport> Backend<T> {
             return self.community(operation, params, progress);
         }
         match operation {
+            "desktop.diagnostics" => {
+                only(params, &[])?;
+                progress("progress", &[json!("Checking setup…"), json!(-1.0)]);
+                let mut options = lumi_diagnostics::Options::new(
+                    self.resources.socket.clone(),
+                    cfg!(feature = "desktop"),
+                );
+                options.desktop = true;
+                Ok(lumi_diagnostics::collect(&options).as_value())
+            }
             "desktop.overlay" => {
                 only(params, &[])?;
                 let layouts =

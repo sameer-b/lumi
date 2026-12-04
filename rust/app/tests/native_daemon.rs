@@ -125,3 +125,34 @@ fn font_listing_and_face_catalog_work_offline_from_an_empty_home() {
     assert_eq!(cache["bytes"], 0);
     assert!(!directory.path().join("lumi/control.sock").exists());
 }
+
+#[test]
+fn native_doctor_is_read_only_and_does_not_require_a_running_owner() {
+    let root = tempfile::tempdir().unwrap();
+    let socket = root.path().join("missing.sock");
+    let output = Command::new(env!("CARGO_BIN_EXE_lumi-rust"))
+        .env("HOME", root.path())
+        .env("XDG_RUNTIME_DIR", root.path())
+        .arg("--socket")
+        .arg(&socket)
+        .args(["doctor", "--json", "--no-device"])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["schema_version"], 1);
+    assert_eq!(report["ok"], true);
+    assert!(
+        !report["checks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|check| check["name"] == "panel")
+    );
+    assert!(!socket.exists());
+    assert!(!root.path().join(".config").exists());
+}

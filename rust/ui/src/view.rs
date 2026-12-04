@@ -104,18 +104,29 @@ pub fn gallery(
             .position(|row| Some(&row.id) == gallery.selected.as_ref())
         {
             let row = &mut gallery.rows[index];
-            selected_controls(ui, row, &gallery.organization, &mut actions);
+            selected_controls(ui, row, &gallery.organization, &mut actions, files_busy);
         }
     });
     ui.separator();
+    footer(ui, busy, files_busy, &mut actions);
+    actions
+}
+
+fn footer(ui: &mut egui::Ui, busy: bool, files_busy: bool, actions: &mut Vec<Action>) {
     ui.horizontal(|ui| {
-        if ui.button("Import face…").clicked() {
+        if ui
+            .add_enabled(!files_busy, egui::Button::new("Import face…"))
+            .clicked()
+        {
             actions.push(Action::Import);
         }
         if ui.button("Refresh gallery").clicked() {
             actions.push(Action::Refresh);
         }
-        if ui.button("Restore default face").clicked() {
+        if ui
+            .add_enabled(!files_busy, egui::Button::new("Restore default face"))
+            .clicked()
+        {
             actions.push(Action::Defaults);
         }
         if busy {
@@ -123,7 +134,6 @@ pub fn gallery(
             ui.label(RichText::new("Applying… You can keep browsing.").color(Color32::LIGHT_BLUE));
         }
     });
-    actions
 }
 
 fn selected_controls(
@@ -131,6 +141,7 @@ fn selected_controls(
     row: &mut crate::gallery::Row,
     organization: &Value,
     actions: &mut Vec<Action>,
+    files_busy: bool,
 ) {
     ui.heading(row.definition.name());
     ui.label(
@@ -141,10 +152,16 @@ fn selected_controls(
     let mut favorite = organization["favorites"]
         .as_array()
         .is_some_and(|items| items.iter().any(|id| id == &row.id));
-    if ui.checkbox(&mut favorite, "Favorite").changed() {
+    if ui
+        .add_enabled(!files_busy, egui::Checkbox::new(&mut favorite, "Favorite"))
+        .changed()
+    {
         actions.push(Action::Favorite(row.id.clone(), favorite));
     }
-    if ui.button("Tags…").clicked() {
+    if ui
+        .add_enabled(!files_busy, egui::Button::new("Tags…"))
+        .clicked()
+    {
         actions.push(Action::Tags(row.id.clone()));
     }
     let before = row.options.clone();
@@ -205,13 +222,22 @@ fn selected_controls(
     if ui.button("Edit face…").clicked() {
         actions.push(Action::Edit(row.id.clone()));
     }
-    if ui.button("Duplicate…").clicked() {
+    if ui
+        .add_enabled(!files_busy, egui::Button::new("Duplicate…"))
+        .clicked()
+    {
         actions.push(Action::Duplicate(row.id.clone()));
     }
-    if ui.button("Export selected face…").clicked() {
+    if ui
+        .add_enabled(!files_busy, egui::Button::new("Export selected face…"))
+        .clicked()
+    {
         actions.push(Action::Export(row.id.clone()));
     }
-    if ui.button("Reset selected styling").clicked() {
+    if ui
+        .add_enabled(!files_busy, egui::Button::new("Reset selected styling"))
+        .clicked()
+    {
         actions.push(Action::Reset(row.id.clone()));
     }
 }
