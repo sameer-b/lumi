@@ -118,8 +118,16 @@ only qualified application and the panel's only production owner.
   CLI parity remains incomplete; this binary is not installed over Lumi.
   Bounded shared performance recording exposes process CPU/RSS/context switches,
   operation durations/failures, and owner tick durations through the v1 endpoint.
+- `lumi-ui`: desktop foundations now use pinned egui/eframe 0.33.3, including
+  the native window host with X11/Wayland and platform accessibility integration.
+  The complete desktop controller is not connected to the executable yet.
+  Gallery search/category/favorite/tag predicates, selected Face controls,
+  first-run preferences, bounded background IPC/progress, and latest-selection
+  apply coalescing have headless tests. Changing controls returns actions rather
+  than doing device I/O on the UI thread. The native host compiles on Rust 1.88;
+  GUI preview/editor/media/setup workflows and accessibility qualification remain.
 
-Current automated validation: **158 Rust tests pass** and strict workspace
+Current automated validation: **163 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 
@@ -127,6 +135,18 @@ The workspace requires Rust 1.88 because its current image/compression
 dependencies require that compiler. All targets also pass a locked dependency
 check and workspace tests on 1.88.0. CI now includes stable and 1.88.0 native test jobs, with strict
 Clippy and formatting checks on stable.
+
+Remote CI is currently blocked: an explicit workflow dispatch was rejected with
+HTTP 422, “Actions has been disabled for this repository.” Repository permission
+inspection nevertheless reports Actions enabled, and the workflows report
+active. No remote checks or successful CI runs are claimed. Local native tests,
+static analysis, minimum-compiler checks, and clean-archive tests remain the
+available evidence until the GitHub restriction is resolved.
+
+The latest full workspace run and strict Clippy include all workspace features,
+including the native desktop dependency path. Cargo resolver 3 keeps newly
+resolved dependencies compatible with the declared minimum compiler; the GUI
+dependency graph required selecting a Rust-1.88-compatible UUID release.
 
 ## Known parity gaps
 

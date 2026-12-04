@@ -7,6 +7,12 @@ use std::path::PathBuf;
 pub struct GalleryStore {
     store: SettingsStore,
 }
+
+/// Unicode-compatible search folding shared by the desktop gallery.
+#[must_use]
+pub fn search_key(text: &str) -> String {
+    crate::casefold::fold(text)
+}
 impl GalleryStore {
     #[must_use]
     pub fn new(path: impl Into<PathBuf>) -> Self {
