@@ -2,6 +2,7 @@
 use lumi_face_core::{FaceDocument, editor::FaceEditor};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
+mod canvas;
 
 pub struct Editor {
     pub open: bool,
@@ -14,6 +15,9 @@ pub struct Editor {
     name: String,
     properties: String,
     group_name: String,
+    anchors: Vec<lumi_face_core::editor::Anchor>,
+    snap: i64,
+    drag: Option<canvas::Drag>,
 }
 pub struct Save {
     pub params: Value,
@@ -37,11 +41,21 @@ impl Editor {
             name: definition.name().into(),
             properties: String::new(),
             group_name: "group".into(),
+            anchors: Vec::new(),
+            snap: 10,
+            drag: None,
         };
         editor.sync_properties();
         Ok(editor)
     }
     fn sync_properties(&mut self) {
+        match self.model.anchors() {
+            Ok(anchors) => self.anchors = anchors,
+            Err(error) => {
+                self.anchors.clear();
+                self.error = Some(error.to_string());
+            }
+        }
         if !self.selected.is_empty() {
             self.selected
                 .retain(|index| *index < self.model.widgets().len());
@@ -84,12 +98,18 @@ impl Editor {
         })
     }
 
-    pub fn show(&mut self, context: &egui::Context, busy: bool) -> Option<Save> {
+    pub fn show(
+        &mut self,
+        context: &egui::Context,
+        busy: bool,
+        texture: Option<&egui::TextureHandle>,
+    ) -> Option<Save> {
         let mut open = self.open;
         let mut save = None;
         egui::Window::new("Face editor")
             .open(&mut open)
-            .default_size([720.0, 600.0])
+            .default_size([1000.0, 740.0])
+            .vscroll(true)
             .show(context, |ui| {
                 ui.add_enabled_ui(!busy, |ui| {
                     ui.horizontal(|ui| {
@@ -97,6 +117,7 @@ impl Editor {
                         ui.text_edit_singleline(&mut self.name);
                     });
                     self.toolbar(ui);
+                    self.canvas(ui, texture);
                     ui.columns(2, |columns| {
                         egui::ScrollArea::vertical()
                             .id_salt("editor-layers")

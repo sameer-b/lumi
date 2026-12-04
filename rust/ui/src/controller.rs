@@ -35,8 +35,8 @@ pub struct Controller {
     preview_due: Instant,
     preview_key: Option<(String, Value)>,
     pixels: Option<Vec<u8>>,
-    editor_preview: bool,
-    editor_document: Option<FaceDocument>,
+    preview_mode: PreviewMode,
+    previews_active: bool,
     select_after_reload: Option<String>,
     reload_due: bool,
     save_intent: Option<SaveIntent>,
@@ -51,6 +51,11 @@ pub struct Controller {
 enum SaveIntent {
     Save,
     Apply,
+}
+enum PreviewMode {
+    Gallery,
+    Editor(FaceDocument),
+    Overlay,
 }
 
 impl Controller {
@@ -98,8 +103,8 @@ impl Controller {
             preview_due: Instant::now(),
             preview_key: None,
             pixels: None,
-            editor_preview: false,
-            editor_document: None,
+            preview_mode: PreviewMode::Gallery,
+            previews_active: true,
             select_after_reload: None,
             reload_due: false,
             save_intent: None,
@@ -171,14 +176,14 @@ impl Controller {
             }
         }
         self.pump_owner();
-        if !self.editor_preview {
+        if self.previews_active && matches!(self.preview_mode, PreviewMode::Gallery) {
             self.refresh_preview();
-        } else if self.preview_refresh_due()
-            && let Some(face) = self.editor_document.clone()
+        } else if self.previews_active
+            && self.preview_refresh_due()
+            && let PreviewMode::Editor(face) = &self.preview_mode
+            && let Err(error) = self.request_preview(face.clone(), json!({}))
         {
-            if let Err(error) = self.request_preview(face, json!({})) {
-                self.preview_error = Some(error);
-            }
+            self.preview_error = Some(error);
         }
         if let Some(frame) = self.preview.poll()
             && frame.token == self.preview_token
@@ -469,8 +474,7 @@ impl Controller {
     /// Returns preview generation or worker submission errors.
     pub fn editor_preview(&mut self, face: FaceDocument) -> Result<(), String> {
         self.request_preview(face.clone(), json!({}))?;
-        self.editor_document = Some(face);
-        self.editor_preview = true;
+        self.preview_mode = PreviewMode::Editor(face);
         Ok(())
     }
     /// # Errors
@@ -483,17 +487,18 @@ impl Controller {
         self.preview
             .request_overlay(self.preview_token, config.clone())?;
         self.preview_due = Instant::now() + Duration::from_secs(2);
-        self.editor_preview = true;
-        self.editor_document = None;
+        self.preview_mode = PreviewMode::Overlay;
         Ok(())
     }
     #[must_use]
     pub fn preview_refresh_due(&self) -> bool {
-        Instant::now() >= self.preview_due && !self.preview.is_busy()
+        self.previews_active && Instant::now() >= self.preview_due && !self.preview.is_busy()
+    }
+    pub fn set_previews_active(&mut self, active: bool) {
+        self.previews_active = active;
     }
     pub fn close_editor_preview(&mut self) {
-        self.editor_preview = false;
-        self.editor_document = None;
+        self.preview_mode = PreviewMode::Gallery;
         self.preview_key = None;
     }
 }
@@ -586,6 +591,29 @@ mod tests {
                 .filter(|operation| *operation == "brightness")
                 .count(),
             1
+        );
+    }
+
+    #[test]
+    fn minimized_previews_stay_idle_and_resume_without_applying_a_face() {
+        let root = tempfile::tempdir().unwrap();
+        let (mut model, state) = controller(&resources(root.path()));
+        model.set_previews_active(false);
+        wait(&mut model, |model| {
+            model.gallery.is_some() && !model.files_busy()
+        });
+        assert_eq!(model.preview_token, 0);
+        assert!(model.take_pixels().is_none());
+        model.set_previews_active(true);
+        wait(&mut model, |model| model.pixels.is_some());
+        assert!(model.preview_token > 0);
+        assert!(
+            !state
+                .lock()
+                .unwrap()
+                .0
+                .iter()
+                .any(|operation| operation == "apply_face")
         );
     }
 

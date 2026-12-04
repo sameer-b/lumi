@@ -8,6 +8,12 @@ use std::collections::BTreeSet;
 const HISTORY_ENTRIES: usize = 50;
 const HISTORY_BYTES: usize = 8 * 1024 * 1024;
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Anchor {
+    pub position: [f64; 2],
+    pub offset: [f64; 2],
+}
+
 #[derive(Debug, Clone)]
 pub struct FaceEditor {
     source_id: Option<String>,
@@ -54,6 +60,81 @@ impl FaceEditor {
         self.document.as_value()["layout"]["widgets"]
             .as_array()
             .map_or(&[], Vec::as_slice)
+    }
+
+    /// Resolve one draggable anchor per authored layer, including group offsets.
+    ///
+    /// # Errors
+    /// Returns invalid design-reference or geometry errors.
+    pub fn anchors(&self) -> Result<Vec<Anchor>, FaceError> {
+        let mut source = self
+            .document
+            .as_value()
+            .as_object()
+            .expect("validated document")
+            .clone();
+        self.widgets()
+            .iter()
+            .map(|widget| {
+                source.get_mut("layout").expect("validated layout")["widgets"] =
+                    serde_json::json!([widget]);
+                let expanded = crate::expand_widgets(&source, self.document.schema_version())?;
+                let concrete = expanded
+                    .first()
+                    .ok_or_else(|| invalid("Layer has no concrete anchor."))?;
+                let coordinates = concrete
+                    .get("pos")
+                    .or_else(|| concrete.get("rect"))
+                    .and_then(Value::as_array)
+                    .ok_or_else(|| invalid("Layer has no position."))?;
+                let position = [
+                    coordinates[0]
+                        .as_f64()
+                        .ok_or_else(|| invalid("Invalid anchor X."))?,
+                    coordinates[1]
+                        .as_f64()
+                        .ok_or_else(|| invalid("Invalid anchor Y."))?,
+                ];
+                let mut offset = [0.0; 2];
+                if widget["type"] == "group" {
+                    for axis in 0..2 {
+                        let value = &widget["offset"][axis];
+                        let coordinate = value
+                            .as_f64()
+                            .or_else(|| {
+                                value
+                                    .as_str()
+                                    .and_then(|token| token.strip_prefix("$variable."))
+                                    .and_then(|name| {
+                                        self.document.as_value()["variables"][name].as_f64()
+                                    })
+                            })
+                            .unwrap_or(0.0);
+                        offset[axis] = position[axis] - coordinate;
+                    }
+                }
+                Ok(Anchor { position, offset })
+            })
+            .collect()
+    }
+
+    /// Move a displayed anchor while preserving a reusable group's internal origin.
+    ///
+    /// # Errors
+    /// Returns invalid selection, snapping, or geometry errors without committing.
+    pub fn move_anchor(
+        &mut self,
+        index: usize,
+        x: f64,
+        y: f64,
+        grid: i64,
+    ) -> Result<(), FaceError> {
+        let anchor = self
+            .anchors()?
+            .get(index)
+            .copied()
+            .ok_or_else(|| invalid("Choose a valid layer to move."))?;
+        self.move_layer(index, x - anchor.offset[0], y - anchor.offset[1], grid)
     }
 
     #[must_use]
@@ -634,6 +715,28 @@ mod tests {
         let mut editor = editor();
         editor.move_layer(0, 25.0, 35.0, 10).unwrap();
         assert_eq!(editor.widgets()[0]["pos"], serde_json::json!([20, 40]));
+    }
+
+    #[test]
+    fn dragging_group_anchor_preserves_internal_origin_and_undoes_as_one_change() {
+        let mut editor = editor();
+        editor.group(&[0, 1], "pair").unwrap();
+        let before = editor.document().clone();
+        let anchor = editor.anchors().unwrap()[0];
+        editor
+            .move_anchor(0, anchor.position[0] + 26.0, anchor.position[1] + 34.0, 10)
+            .unwrap();
+        assert_eq!(editor.widgets()[0]["offset"], serde_json::json!([30, 30]));
+        let shifted = editor.anchors().unwrap()[0];
+        assert_eq!(
+            shifted.position,
+            [anchor.position[0] + 30.0, anchor.position[1] + 30.0]
+        );
+        editor.undo();
+        assert_eq!(editor.document(), &before);
+        assert_eq!(editor.anchors().unwrap()[0], anchor);
+        assert!(editor.move_anchor(999, 0.0, 0.0, 10).is_err());
+        assert_eq!(editor.document(), &before);
     }
 
     #[test]

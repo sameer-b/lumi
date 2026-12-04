@@ -146,7 +146,7 @@ only qualified application and the panel's only production owner.
   apply coalescing have headless tests. Changing controls returns actions rather
   than doing device I/O on the UI thread. The native host compiles on Rust 1.88;
   The integrated desktop/editor draw in isolated headless tests. Full media,
-  community, setup workflows, editor canvas interactions, native
+  community, setup workflows, native
   file picking, visual polish, and accessibility qualification remain. This is
   still a development GUI; no physical display or panel was used to qualify it.
 
@@ -168,9 +168,16 @@ expire when unused. Face, editor, and overlay previews use shared service metric
 and refresh periodically; offline hardware readings remain unavailable, while
 local clock previews continue. Periodic rendering waits for pending work instead
 of continually superseding a slow response. Remaining setup controls and preview
-visibility/resource qualification are still open.
+resource qualification is still open. Minimized windows now pause periodic
+preview work and resume it on return without applying a Face.
 
-Current automated validation: **192 Rust tests pass** and strict workspace
+The editor now has a preview canvas with authored-layer handles, a snap grid,
+drag-on-release commits, keyboard nudging, and undo/redo/reordering shortcuts.
+Group anchors preserve their internal origins. A headless pointer-and-keyboard
+test performs a drag and Ctrl-Z through the actual egui interaction path.
+Structured property forms and the remaining editor dialogs still need porting.
+
+Current automated validation: **195 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 

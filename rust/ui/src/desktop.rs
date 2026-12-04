@@ -77,7 +77,13 @@ impl Desktop {
     }
 
     fn draw(&mut self, context: &egui::Context) {
+        let minimized = context.input(|input| input.viewport().minimized.unwrap_or(false));
+        self.controller.set_previews_active(!minimized);
         self.controller.poll();
+        if minimized {
+            context.request_repaint_after(Duration::from_secs(2));
+            return;
+        }
         if let Some(pixels) = self.controller.take_pixels() {
             let image = egui::ColorImage::from_rgba_unmultiplied([480, 480], &pixels);
             if let Some(texture) = &mut self.texture {
@@ -133,7 +139,11 @@ impl Desktop {
         }
         self.show_dialog(context);
         if let Some(editor) = &mut self.editor {
-            let save = editor.show(context, self.controller.saving_editor());
+            let save = editor.show(
+                context,
+                self.controller.saving_editor(),
+                self.texture.as_ref(),
+            );
             let preview = editor.take_preview();
             let open = editor.open;
             if let Some(save) = save {
