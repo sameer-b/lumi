@@ -3,6 +3,7 @@ use lumi_face_core::{FaceDocument, editor::FaceEditor};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 mod canvas;
+mod forms;
 
 pub struct Editor {
     pub open: bool,
@@ -18,6 +19,11 @@ pub struct Editor {
     anchors: Vec<lumi_face_core::editor::Anchor>,
     snap: i64,
     drag: Option<canvas::Drag>,
+    layer_draft: Value,
+    options_draft: Value,
+    font_selector: String,
+    font_query: String,
+    background_opened: bool,
 }
 pub struct Save {
     pub params: Value,
@@ -44,11 +50,17 @@ impl Editor {
             anchors: Vec::new(),
             snap: 10,
             drag: None,
+            layer_draft: Value::Null,
+            options_draft: Value::Null,
+            font_selector: "face".into(),
+            font_query: String::new(),
+            background_opened: false,
         };
         editor.sync_properties();
         Ok(editor)
     }
     fn sync_properties(&mut self) {
+        self.background_opened = false;
         match self.model.anchors() {
             Ok(anchors) => self.anchors = anchors,
             Err(error) => {
@@ -69,6 +81,16 @@ impl Editor {
             .and_then(|index| self.model.widgets().get(*index))
             .and_then(|widget| serde_json::to_string_pretty(widget).ok())
             .unwrap_or_default();
+        self.layer_draft = self
+            .selected
+            .first()
+            .and_then(|index| self.model.widgets().get(*index))
+            .cloned()
+            .unwrap_or(Value::Null);
+        self.options_draft = self.model.document()["defaults"].clone();
+        self.font_selector = self.layer_draft["font"]
+            .as_str()
+            .map_or_else(|| "face".into(), |name| format!("asset:{name}"));
     }
     fn edit(&mut self, result: Result<(), lumi_face_core::FaceError>) {
         match result {
@@ -117,6 +139,7 @@ impl Editor {
                         ui.text_edit_singleline(&mut self.name);
                     });
                     self.toolbar(ui);
+                    self.face_options(ui);
                     self.canvas(ui, texture);
                     ui.columns(2, |columns| {
                         egui::ScrollArea::vertical()
@@ -151,15 +174,17 @@ impl Editor {
                                 }
                             });
                         let ui = &mut columns[1];
-                        ui.label("Layer properties");
-                        ui.add(
-                            egui::TextEdit::multiline(&mut self.properties)
-                                .font(egui::TextStyle::Monospace)
-                                .desired_rows(14),
-                        );
-                        if ui.button("Update layer").clicked() {
-                            self.update_properties();
-                        }
+                        self.layer_form(ui);
+                        ui.collapsing("Advanced layer JSON", |ui| {
+                            ui.add(
+                                egui::TextEdit::multiline(&mut self.properties)
+                                    .font(egui::TextStyle::Monospace)
+                                    .desired_rows(10),
+                            );
+                            if ui.button("Update layer from JSON").clicked() {
+                                self.update_properties();
+                            }
+                        });
                     });
                     ui.horizontal(|ui| {
                         for (label, copy, apply) in [

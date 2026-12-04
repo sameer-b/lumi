@@ -205,9 +205,9 @@ fn selected_controls(
     }
 }
 
-fn appearance(ui: &mut egui::Ui, options: &mut Value) {
+pub(crate) fn font_choices() -> &'static Vec<(String, String)> {
     static FONTS: std::sync::OnceLock<Vec<(String, String)>> = std::sync::OnceLock::new();
-    let fonts = FONTS.get_or_init(|| {
+    FONTS.get_or_init(|| {
         let catalog: Value =
             serde_json::from_str(lumi_face_core::font_catalog::CATALOG_JSON).unwrap_or(Value::Null);
         std::iter::once(("face".into(), "Face default".into()))
@@ -224,7 +224,10 @@ fn appearance(ui: &mut egui::Ui, options: &mut Value) {
                     }),
             )
             .collect()
-    });
+    })
+}
+pub(crate) fn appearance(ui: &mut egui::Ui, options: &mut Value) {
+    let fonts = font_choices();
     let old = options["font_family"].as_str().unwrap_or("face").to_owned();
     let mut selected = old.clone();
     let title = fonts

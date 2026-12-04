@@ -175,9 +175,15 @@ The editor now has a preview canvas with authored-layer handles, a snap grid,
 drag-on-release commits, keyboard nudging, and undo/redo/reordering shortcuts.
 Group anchors preserve their internal origins. A headless pointer-and-keyboard
 test performs a drag and Ctrl-Z through the actual egui interaction path.
-Structured property forms and the remaining editor dialogs still need porting.
+Structured layer forms now cover authored coordinates/variables, readings, text,
+colors, image dimensions, per-layer background/border controls, and searchable
+embedded/Face font selection. Default appearance/timing controls support font,
+backing, MHz/GHz, AM/PM, and clearing a refresh override in one undoable change.
+Viewing all packaged layers is tested to preserve their drafts and documents.
+Per-layer fonts retain license metadata and reuse matching assets. Palette and
+variable dialogs, reusable-group insertion, and remaining editor polish are open.
 
-Current automated validation: **195 Rust tests pass** and strict workspace
+Current automated validation: **198 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 

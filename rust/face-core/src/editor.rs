@@ -466,6 +466,21 @@ impl FaceEditor {
     /// Returns an error for unknown options or values outside the supported bounds.
     pub fn set_options(&mut self, supplied: &Value) -> Result<(), FaceError> {
         let options = self.document.normalized_options(Some(supplied))?;
+        self.commit_options(options)
+    }
+
+    /// Replace a complete options draft, including removal of optional overrides.
+    ///
+    /// # Errors
+    /// Returns the same validation and asset errors as [`Self::set_options`].
+    pub fn replace_options(&mut self, supplied: &Value) -> Result<(), FaceError> {
+        let mut base = self.document.as_value().clone();
+        base["defaults"] = serde_json::json!({});
+        let options = FaceDocument::from_value(base)?.normalized_options(Some(supplied))?;
+        self.commit_options(options)
+    }
+
+    fn commit_options(&mut self, options: Value) -> Result<(), FaceError> {
         let mut candidate = self.document.as_value().clone();
         candidate["defaults"] = options;
         bump_schema_for_options(&mut candidate);
@@ -524,6 +539,64 @@ impl FaceEditor {
             Value::from(candidate["schema_version"].as_u64().unwrap_or(1).max(7));
         candidate["layout"]["widgets"][index]["plate"] = plate.clone();
         candidate["layout"]["widgets"][index]["backing_override"] = Value::Bool(override_enabled);
+        self.commit(candidate)
+    }
+
+    /// Select an embedded or Face font for one text layer, retaining its license.
+    ///
+    /// # Errors
+    /// Rejects non-text layers, unsupported selectors/styles, or asset budgets.
+    pub fn set_layer_font(
+        &mut self,
+        index: usize,
+        selector: &str,
+        style: Option<&str>,
+    ) -> Result<(), FaceError> {
+        if self
+            .widgets()
+            .get(index)
+            .is_none_or(|widget| widget["type"] != "text")
+        {
+            return Err(invalid("Choose a text layer to set its font."));
+        }
+        let mut candidate = self.document.as_value().clone();
+        if selector == "face" {
+            let widget = candidate["layout"]["widgets"][index]
+                .as_object_mut()
+                .expect("validated widget");
+            widget.remove("font");
+            widget.remove("font_style");
+        } else {
+            let (name, default_style) = if let Some(id) = selector.strip_prefix("builtin:") {
+                (
+                    attach_builtin_font(&mut candidate, id)?,
+                    crate::font_catalog::style(id).unwrap_or_else(|| "file-default".into()),
+                )
+            } else if let Some(name) = selector
+                .strip_prefix("asset:")
+                .filter(|name| candidate["assets"][*name]["kind"] == "font")
+            {
+                (
+                    name.to_owned(),
+                    crate::font_catalog::asset_style(&candidate["assets"][name])
+                        .unwrap_or_else(|| "file-default".into()),
+                )
+            } else {
+                return Err(invalid("Choose a bundled or Face font."));
+            };
+            candidate["layout"]["widgets"][index]["font"] = Value::String(name);
+            let chosen = style.unwrap_or(&default_style);
+            if chosen == "file-default" {
+                candidate["layout"]["widgets"][index]
+                    .as_object_mut()
+                    .expect("validated widget")
+                    .remove("font_style");
+            } else {
+                candidate["layout"]["widgets"][index]["font_style"] = Value::String(chosen.into());
+                candidate["schema_version"] =
+                    Value::from(candidate["schema_version"].as_u64().unwrap_or(1).max(5));
+            }
+        }
         self.commit(candidate)
     }
 
@@ -615,6 +688,13 @@ fn attach_selected_builtin_font(document: &mut Value) -> Result<(), FaceError> {
     let Some(font_id) = selector.strip_prefix("builtin:") else {
         return Ok(());
     };
+    let font_id = font_id.to_owned();
+    let name = attach_builtin_font(document, &font_id)?;
+    document["defaults"]["font_family"] = Value::String(format!("asset:{name}"));
+    Ok(())
+}
+
+fn attach_builtin_font(document: &mut Value, font_id: &str) -> Result<String, FaceError> {
     let base_name = format!("lumi-{font_id}");
     let mut assets = document
         .get("assets")
@@ -654,8 +734,7 @@ fn attach_selected_builtin_font(document: &mut Value) -> Result<(), FaceError> {
         assets.insert(name.clone(), description);
         document["assets"] = Value::Object(assets);
     }
-    document["defaults"]["font_family"] = Value::String(format!("asset:{name}"));
-    Ok(())
+    Ok(name)
 }
 
 fn round_ties_even(value: f64) -> Result<i64, FaceError> {
@@ -737,6 +816,52 @@ mod tests {
         assert_eq!(editor.anchors().unwrap()[0], anchor);
         assert!(editor.move_anchor(999, 0.0, 0.0, 10).is_err());
         assert_eq!(editor.document(), &before);
+    }
+
+    #[test]
+    fn individual_font_keeps_defaults_license_and_deduplicates_assets() {
+        let mut editor = editor();
+        let original = editor.document().clone();
+        let defaults = original["defaults"].clone();
+        editor.set_layer_font(0, "builtin:inter", None).unwrap();
+        let font = editor.widgets()[0]["font"].as_str().unwrap().to_owned();
+        assert_eq!(editor.document()["defaults"], defaults);
+        assert_eq!(editor.document()["assets"][&font]["license"], "OFL-1.1");
+        assert_eq!(editor.widgets()[0]["font_style"], "Regular");
+        let count = editor.document()["assets"].as_object().unwrap().len();
+        editor.set_layer_font(1, "builtin:inter", None).unwrap();
+        assert_eq!(
+            editor.document()["assets"].as_object().unwrap().len(),
+            count
+        );
+        editor
+            .set_layer_font(1, &format!("asset:{font}"), None)
+            .unwrap();
+        assert_eq!(editor.widgets()[1]["font_style"], "Regular");
+        editor.set_layer_font(0, "face", None).unwrap();
+        assert!(editor.widgets()[0].get("font").is_none());
+        let before = editor.document().clone();
+        assert!(editor.set_layer_font(0, "builtin:missing", None).is_err());
+        assert_eq!(editor.document(), &before);
+    }
+
+    #[test]
+    fn complete_options_draft_can_remove_interval_in_one_undoable_change() {
+        let mut editor = editor();
+        editor.set_interval(Some(12)).unwrap();
+        let previous = editor.document().clone();
+        let mut draft = previous["defaults"].clone();
+        draft.as_object_mut().unwrap().remove("update_interval");
+        draft["time_format"] = serde_json::json!("12h");
+        editor.replace_options(&draft).unwrap();
+        assert!(
+            editor.document()["defaults"]
+                .get("update_interval")
+                .is_none()
+        );
+        assert_eq!(editor.document()["defaults"]["time_format"], "12h");
+        editor.undo();
+        assert_eq!(editor.document(), &previous);
     }
 
     #[test]

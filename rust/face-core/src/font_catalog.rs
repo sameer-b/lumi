@@ -13,6 +13,18 @@ pub fn style(font_id: &str) -> Option<String> {
 }
 
 #[must_use]
+pub fn asset_style(description: &Value) -> Option<String> {
+    let hash = description["sha256"].as_str()?;
+    let catalog: Value = serde_json::from_str(CATALOG_JSON).ok()?;
+    catalog["fonts"]
+        .as_array()?
+        .iter()
+        .find(|entry| entry["sha256"] == hash)?["render_style"]
+        .as_str()
+        .map(str::to_owned)
+}
+
+#[must_use]
 pub fn asset_description(font_id: &str, asset_name: &str) -> Option<Value> {
     let entry = catalog_entry(font_id)?;
     let bytes = font_bytes(font_id)?;
