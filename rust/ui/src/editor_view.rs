@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 use std::collections::BTreeSet;
 mod canvas;
 mod forms;
+mod named;
 
 pub struct Editor {
     pub open: bool,
@@ -24,6 +25,7 @@ pub struct Editor {
     font_selector: String,
     font_query: String,
     background_opened: bool,
+    named: Option<named::Named>,
 }
 pub struct Save {
     pub params: Value,
@@ -55,6 +57,7 @@ impl Editor {
             font_selector: "face".into(),
             font_query: String::new(),
             background_opened: false,
+            named: None,
         };
         editor.sync_properties();
         Ok(editor)
@@ -133,10 +136,10 @@ impl Editor {
             .default_size([1000.0, 740.0])
             .vscroll(true)
             .show(context, |ui| {
-                ui.add_enabled_ui(!busy, |ui| {
+                ui.add_enabled_ui(!busy && self.named.is_none(), |ui| {
                     ui.horizontal(|ui| {
                         ui.label("Name");
-                        ui.text_edit_singleline(&mut self.name);
+                        ui.add(egui::TextEdit::singleline(&mut self.name).char_limit(64));
                     });
                     self.toolbar(ui);
                     self.face_options(ui);
@@ -211,6 +214,7 @@ impl Editor {
                 }
             });
         self.open = open;
+        self.show_named(context, busy);
         save
     }
 
@@ -267,7 +271,7 @@ impl Editor {
                     }
                 }
             }
-            ui.text_edit_singleline(&mut self.group_name);
+            ui.add(egui::TextEdit::singleline(&mut self.group_name).char_limit(32));
             if ui.button("Group").clicked() {
                 let indices = self.selected.iter().copied().collect::<Vec<_>>();
                 match self.model.group(&indices, &self.group_name) {
@@ -284,6 +288,32 @@ impl Editor {
             {
                 let result = self.model.ungroup(index);
                 self.edit(result);
+            }
+        });
+        ui.horizontal(|ui| {
+            egui::ComboBox::from_id_salt("existing-groups")
+                .selected_text("Reusable groups")
+                .show_ui(ui, |ui| {
+                    for name in self.model.document()["groups"]
+                        .as_object()
+                        .into_iter()
+                        .flatten()
+                        .map(|(name, _)| name)
+                    {
+                        ui.selectable_value(&mut self.group_name, name.clone(), name);
+                    }
+                });
+            if ui.button("Insert group").clicked() {
+                let result = self.model.insert_group(&self.group_name);
+                if result.is_ok() {
+                    self.selected = BTreeSet::from([self.model.widgets().len() - 1]);
+                }
+                self.edit(result);
+            }
+            for (field, label) in [("palette", "Palette…"), ("variables", "Variables…")] {
+                if ui.button(label).clicked() {
+                    self.named = Some(named::Named::new(field, &self.model.document()[field]));
+                }
             }
         });
     }

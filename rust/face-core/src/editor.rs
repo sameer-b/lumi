@@ -422,6 +422,22 @@ impl FaceEditor {
         Ok(first)
     }
 
+    /// Append an instance of an existing reusable group.
+    ///
+    /// # Errors
+    /// Rejects missing groups or a resulting Face outside its geometry/budget limits.
+    pub fn insert_group(&mut self, name: &str) -> Result<(), FaceError> {
+        if self.document.as_value()["groups"].get(name).is_none() {
+            return Err(invalid("Choose an existing reusable group."));
+        }
+        let mut candidate = self.document.as_value().clone();
+        candidate["layout"]["widgets"]
+            .as_array_mut()
+            .expect("validated layout")
+            .push(serde_json::json!({"type":"group","group":name,"offset":[0,0]}));
+        self.commit(candidate)
+    }
+
     /// Expand one group instance into its concrete widgets.
     ///
     /// # Errors
@@ -872,6 +888,21 @@ mod tests {
         assert_eq!(editor.widgets().len(), 2);
         editor.ungroup(0).unwrap();
         assert_eq!(editor.widgets(), before);
+    }
+
+    #[test]
+    fn inserting_reusable_group_preserves_the_template_and_is_one_undo_entry() {
+        let mut editor = editor();
+        editor.group(&[0, 1], "readouts").unwrap();
+        let before = editor.document().clone();
+        editor.insert_group("readouts").unwrap();
+        assert_eq!(editor.widgets().len(), 3);
+        assert_eq!(editor.document()["groups"], before["groups"]);
+        assert_eq!(editor.document.expanded_widgets().unwrap().len(), 5);
+        editor.undo();
+        assert_eq!(editor.document(), &before);
+        assert!(editor.insert_group("missing").is_err());
+        assert_eq!(editor.document(), &before);
     }
 
     #[test]
