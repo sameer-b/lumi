@@ -9,6 +9,8 @@ description = "Linux telemetry sampling for Lumi"
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 lumi-platform = { path = "../platform" }
+serde = "1"
+serde_json = { version = "1", features = ["raw_value"] }
 
 [lints]
 workspace = true

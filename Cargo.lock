@@ -435,10 +435,12 @@ version = "0.1.0"
 name = "lumi-renderer"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "fontdue",
  "image",
  "lumi-face-core",
  "lumi-protocol",
+ "lumi-sensors",
  "serde_json",
  "sha2",
 ]
@@ -449,6 +451,8 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "lumi-platform",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -1,6 +1,9 @@
 //! Optional external telemetry with bounded process lifetime and output.
 
-use crate::{Sample, hub::SensorProvider};
+use crate::{
+    Sample,
+    hub::{ProviderMetadata, SensorProvider},
+};
 use std::collections::BTreeMap;
 use std::io::{self, Read};
 use std::os::fd::OwnedFd;
@@ -22,14 +25,11 @@ impl Default for NvidiaProvider {
 }
 
 impl SensorProvider for NvidiaProvider {
-    fn supports(&self, key: &str) -> bool {
-        key.starts_with("gpu.temp")
-    }
-    fn is_external(&self) -> bool {
-        true
-    }
-    fn available(&self) -> bool {
-        self.binary.is_some()
+    fn metadata(&self) -> ProviderMetadata {
+        let mut metadata = ProviderMetadata::new(|key| key.starts_with("gpu.temp"));
+        metadata.external = true;
+        metadata.available = self.binary.is_some();
+        metadata
     }
     fn poll(&mut self) -> BTreeMap<String, Sample> {
         let Some(binary) = &self.binary else {
@@ -74,7 +74,7 @@ pub fn parse_nvidia_output(text: &str) -> BTreeMap<String, Sample> {
     samples
 }
 
-fn find_program(name: &str) -> Option<PathBuf> {
+pub(crate) fn find_program(name: &str) -> Option<PathBuf> {
     let path = std::env::var_os("PATH").unwrap_or_else(|| "/bin:/usr/bin".into());
     std::env::split_paths(&path).find_map(|directory| {
         let candidate = directory.join(name);
@@ -94,7 +94,7 @@ impl Drop for KillOnDrop {
     }
 }
 
-fn run_bounded(command: &mut Command, timeout: Duration) -> io::Result<Vec<u8>> {
+pub(crate) fn run_bounded(command: &mut Command, timeout: Duration) -> io::Result<Vec<u8>> {
     const MAX_BYTES: usize = 1024 * 1024;
     let (mut reader, writer) = UnixStream::pair()?;
     reader.set_nonblocking(true)?;

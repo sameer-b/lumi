@@ -14,6 +14,9 @@ only qualified application and the panel's only production owner.
   image rendering, with bounded font and decoded-image caches. A frame-refresh
   policy skips unchanged frames, reestablishes every 60 ticks, retains the last
   frame when a changed Face exceeds 350 mask records, and retries failed sends.
+  Clock-only scheduling sleeps until the next minute/day boundary, detects
+  wall-clock jumps, and retains the rendered sensor-text bucket. Sensor snapshots
+  can now be converted directly into render metrics.
 - `lumi-protocol`: serial command packet, 249-byte bulk packet, BGRA, RGB565,
   brightness, and overlay alpha-mask encoders.
 - `lumi-platform`: safe Rust interfaces for Linux USB reset, monotonic time,
@@ -44,9 +47,13 @@ only qualified application and the panel's only production owner.
   cutoffs, provider precedence, and history behavior. Native Linux sampling and
   a low-cost clock-only provider implement the scheduler interface, with a
   shared background runner that activates lazily, wakes on requests, and joins
-  cleanly on shutdown. The optional NVIDIA UUID/temperature provider uses the
+  cleanly on shutdown. Provider I/O runs outside the snapshot lock and samples
+  are timestamped at completion; a stalled-provider test protects UI responsiveness.
+  The optional NVIDIA UUID/temperature provider uses the
   existing three-second process timeout, bounded subprocess output,
   and the first valid GPU as the generic temperature alias.
+  The optional lm-sensors provider preserves chip/feature insertion order,
+  representative CPU/GPU temperature preferences, and detailed temperature keys.
 - `lumi-service`: version 1 control API wire contract, bounded newline JSON
   framing, current operation validation, special endpoint parameter rules,
   response/progress envelopes, error bounds, and a FIFO 32-operation queue
@@ -64,7 +71,7 @@ only qualified application and the panel's only production owner.
   explicit wake, shutdown policy, status, and five-second reconnect delays.
   This core is not yet the complete operation executor or restore pipeline.
 
-Current automated validation: **90 Rust tests pass** and strict workspace
+Current automated validation: **98 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 
@@ -77,16 +84,16 @@ the existing Python test suite or exercise the physical panel.
   but does not assert exact pixel equality. Exact preview / overlay parity is
   still an exit gate.
 - The renderer has no production preview GUI, clipping / mask golden harness,
-  clock-boundary scheduler, or on-panel visual qualification. Its frame-refresh
-  policy is tested but is not wired into a running panel session.
+  or on-panel visual qualification. Its frame-refresh and clock-boundary
+  policies are tested but are not wired into a running panel session.
 - The Rust settings store is generic and is not connected to Lumi's individual
   overlay setting schemas, default paths, or restore workflow. State validators
   still need exhaustive Python ISO timestamp fixtures. Application names and
   identifiers use a Rust Unicode 16 printability table captured from the Python
   reference, including private-use and separator rejection.
 - The Rust SensorHub runner is not yet wired into the daemon or renderer.
-  Native providers are not yet composed with lm-sensors or all existing aliases.
-  Preview UI flow remains.
+  Default providers now include lm-sensors and NVIDIA. Exhaustive reference
+  fixtures for channel aliases and preview UI flow remain.
 - USB reset/cooldown recovery and startup retry are implemented through the
   isolated Linux syscall boundary, but have not been tested on the physical
   panel. ACK and timing logic also has only fake-I/O coverage. Full restoration
@@ -109,8 +116,8 @@ the existing Python test suite or exercise the physical panel.
 1. Turn the 17-Face Python/Rust image comparison into a reproducible fixture
    tool. Check geometry, text metrics, per-channel pixels, masks, and protocol
    payloads; fix visual deltas before declaring renderer parity.
-2. Wire the SensorHub scheduler to a background worker, providers, and stable
-   service snapshots, then port missing aliases and disk/swap metrics.
+2. Connect the SensorHub runner and clock/frame schedulers to the panel session
+   and service snapshots; validate the remaining channel aliases against fixtures.
 3. Implement the Rust panel session and connect it to the generic service
    executor, including upload descriptor pinning and applied-state timestamps.
 4. Port the remaining device commands, upload/media and overlay transfers,

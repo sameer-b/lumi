@@ -2,6 +2,7 @@
 
 pub mod external;
 pub mod hub;
+pub mod lm_sensors;
 pub mod runtime;
 
 use chrono::{Local, Timelike};

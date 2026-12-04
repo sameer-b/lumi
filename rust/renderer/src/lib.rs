@@ -15,6 +15,7 @@
 
 use fontdue::{Font, FontSettings};
 
+pub mod clock_schedule;
 pub mod refresh;
 use image::{GenericImageView, ImageReader, Limits, imageops::FilterType};
 use lumi_face_core::compile::CompiledFace;
@@ -43,6 +44,27 @@ impl std::error::Error for RenderError {}
 #[derive(Debug, Clone, Default)]
 pub struct RenderMetrics {
     pub samples: BTreeMap<String, Sample>,
+}
+
+impl From<&BTreeMap<String, lumi_sensors::Sample>> for RenderMetrics {
+    fn from(samples: &BTreeMap<String, lumi_sensors::Sample>) -> Self {
+        Self {
+            samples: samples
+                .iter()
+                .map(|(key, sample)| {
+                    (
+                        key.clone(),
+                        Sample {
+                            text: sample.text.clone(),
+                            value: sample.value.is_finite().then_some(sample.value),
+                            unit: sample.unit.clone(),
+                            rate: sample.rate,
+                        },
+                    )
+                })
+                .collect(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default)]

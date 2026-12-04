@@ -109,7 +109,21 @@ fn run(shared: &Shared) {
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     while !shared.stop.load(Ordering::Acquire) {
         let now = shared.epoch.elapsed().as_secs_f64();
-        hub.poll_due(now);
+        if let Some(job) = hub.begin_poll(now) {
+            // Keep the scheduling state available to previews and activation
+            // while a provider performs filesystem or external-process I/O.
+            drop(hub);
+            let result = job.run();
+            hub = shared
+                .hub
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if shared.stop.load(Ordering::Acquire) {
+                break;
+            }
+            hub.finish_poll(result, shared.epoch.elapsed().as_secs_f64());
+            continue;
+        }
         if shared.stop.load(Ordering::Acquire) {
             break;
         }
@@ -141,8 +155,8 @@ mod tests {
 
     struct Counter(Arc<AtomicUsize>);
     impl SensorProvider for Counter {
-        fn supports(&self, key: &str) -> bool {
-            key == "test.value"
+        fn metadata(&self) -> crate::hub::ProviderMetadata {
+            crate::hub::ProviderMetadata::new(|key| key == "test.value")
         }
         fn poll(&mut self) -> BTreeMap<String, Sample> {
             let value = f64::from(u32::try_from(self.0.fetch_add(1, Ordering::SeqCst)).unwrap());
@@ -176,5 +190,56 @@ mod tests {
         assert_eq!(snapshot["test.value"].value, 0.0);
         runtime.close();
         assert!(runtime.worker.is_none());
+    }
+
+    #[test]
+    fn stalled_provider_does_not_block_snapshots_or_layout_activation() {
+        use std::sync::mpsc;
+        struct StalledProvider {
+            started: mpsc::Sender<()>,
+            release: mpsc::Receiver<()>,
+        }
+        impl SensorProvider for StalledProvider {
+            fn metadata(&self) -> crate::hub::ProviderMetadata {
+                crate::hub::ProviderMetadata::new(|key| key == "test.value")
+            }
+            fn poll(&mut self) -> BTreeMap<String, Sample> {
+                self.started.send(()).unwrap();
+                self.release.recv().unwrap();
+                BTreeMap::from([(
+                    "test.value".into(),
+                    Sample::new("test.value", 42.0, "", 0.0, None),
+                )])
+            }
+        }
+        let (started, entered) = mpsc::channel();
+        let (release, blocked) = mpsc::channel();
+        let mut runtime = HubRuntime::start(vec![
+            Box::new(StalledProvider {
+                started,
+                release: blocked,
+            }),
+            Box::new(crate::hub::ClockProvider),
+        ])
+        .unwrap();
+        runtime.activate(["test.value"], None).unwrap();
+        entered.recv_timeout(Duration::from_secs(2)).unwrap();
+        let (completed, observed) = mpsc::channel();
+        thread::scope(|scope| {
+            let reader = scope.spawn(|| {
+                let snapshot = runtime.snapshot(&["clock.time", "test.value"], true);
+                runtime.activate(["clock.time"], None).unwrap();
+                completed.send(snapshot).unwrap();
+            });
+            let response = observed.recv_timeout(Duration::from_secs(1));
+            // Always release the provider before asserting, so a regression
+            // reports a test failure instead of hanging the test process.
+            release.send(()).unwrap();
+            reader.join().unwrap();
+            let snapshot = response.expect("snapshot/activation waited for provider I/O");
+            assert!(snapshot.contains_key("clock.time"));
+            assert!(!snapshot.contains_key("test.value"));
+        });
+        runtime.close();
     }
 }

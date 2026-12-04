@@ -4,6 +4,7 @@ use crate::Sample;
 use crate::SensorSampler;
 use chrono::{Local, Timelike};
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 use std::time::Duration;
 
 pub const PREVIEW_LEASE_SECONDS: f64 = 5.0;
@@ -14,36 +15,64 @@ pub const MAX_ACTIVE_INTERVAL: f64 = 60.0;
 /// Provider interface consumed by the scheduler. Native and optional providers
 /// can share the same freshness, preview, and precedence behavior.
 pub trait SensorProvider: Send {
-    fn supports(&self, key: &str) -> bool;
+    fn metadata(&self) -> ProviderMetadata;
+    fn supports(&self, key: &str) -> bool {
+        self.metadata().supports(key)
+    }
     fn poll(&mut self) -> BTreeMap<String, Sample>;
     fn is_external(&self) -> bool {
-        false
+        self.metadata().external
     }
     fn is_clock(&self) -> bool {
-        false
+        self.metadata().clock
     }
     fn available(&self) -> bool {
-        true
+        self.metadata().available
+    }
+}
+
+/// Immutable provider selection rules, available while its poll runs unlocked.
+#[derive(Clone)]
+pub struct ProviderMetadata {
+    selector: Arc<dyn Fn(&str) -> bool + Send + Sync>,
+    pub external: bool,
+    pub clock: bool,
+    pub available: bool,
+}
+
+impl ProviderMetadata {
+    pub fn new(selector: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
+        Self {
+            selector: Arc::new(selector),
+            external: false,
+            clock: false,
+            available: true,
+        }
+    }
+    fn supports(&self, key: &str) -> bool {
+        (self.selector)(key)
     }
 }
 
 /// Native `/proc` and `sysfs` metrics exposed through the shared hub contract.
 impl SensorProvider for SensorSampler {
-    fn supports(&self, key: &str) -> bool {
-        matches!(
-            key,
-            "cpu.load"
-                | "mem.load"
-                | "mem.used"
-                | "cpu.freq"
-                | "cpu.temp"
-                | "gpu.temp"
-                | "disk.used"
-                | "disk.load"
-                | "swap.load"
-        ) || key.strip_prefix("cpu.freq.core").is_some_and(|index| {
-            !index.is_empty() && index.bytes().all(|byte| byte.is_ascii_digit())
-        }) || key.starts_with("temp.")
+    fn metadata(&self) -> ProviderMetadata {
+        ProviderMetadata::new(|key| {
+            matches!(
+                key,
+                "cpu.load"
+                    | "mem.load"
+                    | "mem.used"
+                    | "cpu.freq"
+                    | "cpu.temp"
+                    | "gpu.temp"
+                    | "disk.used"
+                    | "disk.load"
+                    | "swap.load"
+            ) || key.strip_prefix("cpu.freq.core").is_some_and(|index| {
+                !index.is_empty() && index.bytes().all(|byte| byte.is_ascii_digit())
+            }) || key.starts_with("temp.")
+        })
     }
 
     fn poll(&mut self) -> BTreeMap<String, Sample> {
@@ -59,11 +88,10 @@ impl SensorProvider for SensorSampler {
 pub struct ClockProvider;
 
 impl SensorProvider for ClockProvider {
-    fn supports(&self, key: &str) -> bool {
-        key.starts_with("clock.")
-    }
-    fn is_clock(&self) -> bool {
-        true
+    fn metadata(&self) -> ProviderMetadata {
+        let mut metadata = ProviderMetadata::new(|key| key.starts_with("clock."));
+        metadata.clock = true;
+        metadata
     }
     fn poll(&mut self) -> BTreeMap<String, Sample> {
         let now = Local::now();
@@ -143,6 +171,7 @@ pub fn default_hub() -> SensorHub {
     SensorHub::new(vec![
         Box::new(SensorSampler::default()),
         Box::new(ClockProvider),
+        Box::new(crate::lm_sensors::LmSensorsProvider::default()),
         Box::new(crate::external::NvidiaProvider::default()),
     ])
 }
@@ -153,10 +182,32 @@ pub enum HubError {
 }
 
 struct ProviderState {
-    provider: Box<dyn SensorProvider>,
+    provider: Option<Box<dyn SensorProvider>>,
+    metadata: ProviderMetadata,
     data: BTreeMap<String, Sample>,
     sampled_at: Option<f64>,
     due_at: f64,
+}
+
+pub(crate) struct PollJob {
+    index: usize,
+    provider: Box<dyn SensorProvider>,
+}
+
+pub(crate) struct CompletedPoll {
+    job: PollJob,
+    data: BTreeMap<String, Sample>,
+}
+
+impl PollJob {
+    pub(crate) fn run(mut self) -> CompletedPoll {
+        let data = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.provider.poll()))
+            .unwrap_or_default();
+        CompletedPoll {
+            job: self,
+            data: clean_samples(data),
+        }
+    }
 }
 
 /// Single-threaded scheduler core. A daemon can call `poll_due` from one
@@ -177,7 +228,8 @@ impl SensorHub {
             providers: providers
                 .into_iter()
                 .map(|provider| ProviderState {
-                    provider,
+                    metadata: provider.metadata(),
+                    provider: Some(provider),
                     data: BTreeMap::new(),
                     sampled_at: None,
                     due_at: 0.0,
@@ -220,9 +272,9 @@ impl SensorHub {
             self.active = keys;
             self.active_interval = interval;
             for (i, state) in self.providers.iter_mut().enumerate() {
-                let after = !state.provider.is_clock()
-                    && state.provider.available()
-                    && (self.active.iter().any(|key| state.provider.supports(key))
+                let after = !state.metadata.clock
+                    && state.metadata.available
+                    && (self.active.iter().any(|key| state.metadata.supports(key))
                         || self
                             .preview_expiry
                             .get(&i)
@@ -230,7 +282,7 @@ impl SensorHub {
                 if after && !before[i] {
                     state.due_at = now;
                 } else if after && interval_changed {
-                    let uses_interval = self.active.iter().any(|key| state.provider.supports(key));
+                    let uses_interval = self.active.iter().any(|key| state.metadata.supports(key));
                     state.due_at = state.sampled_at.unwrap_or(f64::NEG_INFINITY)
                         + period(state, interval, uses_interval, false);
                 }
@@ -241,24 +293,40 @@ impl SensorHub {
 
     /// Poll all providers that have reached their deadlines.
     pub fn poll_due(&mut self, now: f64) {
-        self.expire_previews(now);
-        for i in 0..self.providers.len() {
-            if self.is_needed(i, now) && now >= self.providers[i].due_at {
-                let samples = clean_samples(self.providers[i].provider.poll());
-                let state = &mut self.providers[i];
-                state.data = samples;
-                state.sampled_at = Some(now);
-                self.fresh.extend(state.data.keys().cloned());
-                let active = self.active.iter().any(|key| state.provider.supports(key));
-                state.due_at = now
-                    + period(
-                        state,
-                        self.active_interval,
-                        active,
-                        self.preview_expiry.contains_key(&i),
-                    );
-            }
+        while let Some(job) = self.begin_poll(now) {
+            self.finish_poll(job.run(), now);
         }
+        self.merge(now);
+    }
+
+    pub(crate) fn begin_poll(&mut self, now: f64) -> Option<PollJob> {
+        self.expire_previews(now);
+        let index = (0..self.providers.len()).find(|index| {
+            self.is_needed(*index, now)
+                && now >= self.providers[*index].due_at
+                && self.providers[*index].provider.is_some()
+        })?;
+        self.providers[index]
+            .provider
+            .take()
+            .map(|provider| PollJob { index, provider })
+    }
+
+    pub(crate) fn finish_poll(&mut self, result: CompletedPoll, now: f64) {
+        let index = result.job.index;
+        let state = &mut self.providers[index];
+        state.provider = Some(result.job.provider);
+        state.data = result.data;
+        state.sampled_at = Some(now);
+        self.fresh.extend(state.data.keys().cloned());
+        let active = self.active.iter().any(|key| state.metadata.supports(key));
+        state.due_at = now
+            + period(
+                state,
+                self.active_interval,
+                active,
+                self.preview_expiry.contains_key(&index),
+            );
         self.merge(now);
     }
 
@@ -273,20 +341,16 @@ impl SensorHub {
         self.expire_previews(now);
         if preview {
             for (i, state) in self.providers.iter_mut().enumerate() {
-                if !state.provider.is_clock()
-                    && state.provider.available()
-                    && keys.iter().any(|key| state.provider.supports(key))
+                if !state.metadata.clock
+                    && state.metadata.available
+                    && keys.iter().any(|key| state.metadata.supports(key))
                 {
                     let was_active = self
                         .preview_expiry
                         .get(&i)
                         .is_some_and(|expiry| *expiry > now);
                     if !was_active {
-                        let preview_period = if state.provider.is_external() {
-                            5.0
-                        } else {
-                            2.0
-                        };
+                        let preview_period = if state.metadata.external { 5.0 } else { 2.0 };
                         state.due_at = state
                             .due_at
                             .min(state.sampled_at.unwrap_or(f64::NEG_INFINITY) + preview_period);
@@ -297,8 +361,11 @@ impl SensorHub {
         }
         if keys.iter().any(|key| key.starts_with("clock.")) {
             for state in &mut self.providers {
-                if state.provider.is_clock() {
-                    state.data = clean_samples(state.provider.poll());
+                if state.metadata.clock {
+                    state.data = state
+                        .provider
+                        .as_mut()
+                        .map_or_else(BTreeMap::new, |provider| clean_samples(provider.poll()));
                     state.sampled_at = Some(now);
                     self.fresh.extend(state.data.keys().cloned());
                     break;
@@ -317,7 +384,7 @@ impl SensorHub {
                 continue;
             };
             let age = (now - sampled_at).max(0.0);
-            let active = self.active.iter().any(|key| state.provider.supports(key));
+            let active = self.active.iter().any(|key| state.metadata.supports(key));
             if age
                 <= 10.0_f64.max(
                     2.0 * period(
@@ -361,9 +428,9 @@ impl SensorHub {
 
     fn is_needed(&self, index: usize, now: f64) -> bool {
         let state = &self.providers[index];
-        !state.provider.is_clock()
-            && state.provider.available()
-            && (self.active.iter().any(|key| state.provider.supports(key))
+        !state.metadata.clock
+            && state.metadata.available
+            && (self.active.iter().any(|key| state.metadata.supports(key))
                 || self
                     .preview_expiry
                     .get(&index)
@@ -380,7 +447,7 @@ impl SensorHub {
             let Some(sampled_at) = state.sampled_at else {
                 continue;
             };
-            let active = self.active.iter().any(|key| state.provider.supports(key));
+            let active = self.active.iter().any(|key| state.metadata.supports(key));
             let preview = self.preview_expiry.contains_key(&index);
             if now - sampled_at
                 <= 10.0_f64.max(2.0 * period(state, self.active_interval, active, preview))
@@ -407,22 +474,14 @@ impl SensorHub {
 }
 
 fn period(state: &ProviderState, interval: Option<f64>, active: bool, preview: bool) -> f64 {
-    let mut delay: f64 = if state.provider.is_external() {
-        15.0
-    } else {
-        10.0
-    };
+    let mut delay: f64 = if state.metadata.external { 15.0 } else { 10.0 };
     if active {
         if let Some(interval) = interval {
             delay = delay.max(interval);
         }
     }
     if preview {
-        delay.min(if state.provider.is_external() {
-            5.0
-        } else {
-            2.0
-        })
+        delay.min(if state.metadata.external { 5.0 } else { 2.0 })
     } else {
         delay
     }
@@ -459,11 +518,11 @@ mod tests {
     }
 
     impl SensorProvider for FakeProvider {
-        fn supports(&self, key: &str) -> bool {
-            key == self.key
-        }
-        fn is_external(&self) -> bool {
-            self.external
+        fn metadata(&self) -> ProviderMetadata {
+            let channel = self.key;
+            let mut metadata = ProviderMetadata::new(move |key| key == channel);
+            metadata.external = self.external;
+            metadata
         }
         fn poll(&mut self) -> BTreeMap<String, Sample> {
             let value =
@@ -581,5 +640,18 @@ mod tests {
                 .is_some_and(|text| text.len() == 5)
         );
         assert_eq!(samples["clock.second"].unit, "");
+    }
+
+    #[test]
+    fn provider_samples_are_timestamped_at_poll_completion() {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let mut hub = SensorHub::new(vec![source("cpu.load", false, &calls)]);
+        hub.activate(["cpu.load"], None, 0.0).unwrap();
+        let job = hub.begin_poll(0.0).unwrap();
+        assert!(hub.snapshot(&["cpu.load"], false, 1.0).is_empty());
+        hub.finish_poll(job.run(), 3.0);
+        let snapshot = hub.snapshot(&["cpu.load"], false, 3.0);
+        assert_eq!(snapshot["cpu.load"].age_seconds, Some(0.0));
+        assert_eq!(hub.next_wake_delay(3.0), Some(Duration::from_secs(10)));
     }
 }
