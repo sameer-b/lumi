@@ -353,6 +353,30 @@ impl SensorHub {
         self.merge(now);
     }
 
+    /// Lease available hardware providers for a bounded discovery pass. Actual
+    /// provider I/O still runs outside the shared lock in the sampler worker.
+    pub fn discover(&mut self, now: f64) -> BTreeMap<String, Sample> {
+        self.expire_previews(now);
+        for (index, state) in self.providers.iter_mut().enumerate() {
+            if state.metadata.clock || !state.metadata.available {
+                continue;
+            }
+            if !self
+                .preview_expiry
+                .get(&index)
+                .is_some_and(|expiry| *expiry > now)
+            {
+                let period = if state.metadata.external { 5.0 } else { 2.0 };
+                state.due_at = state
+                    .due_at
+                    .min(state.sampled_at.unwrap_or(f64::NEG_INFINITY) + period);
+            }
+            self.preview_expiry
+                .insert(index, now + PREVIEW_LEASE_SECONDS);
+        }
+        self.snapshot::<&str>(&[], false, now)
+    }
+
     /// Read requested channels, optionally extending preview sampling for them.
     pub fn snapshot<S: AsRef<str>>(
         &mut self,
@@ -606,6 +630,30 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec![1.0, 2.0]
         );
+    }
+
+    #[test]
+    fn discovery_leases_all_providers_without_polling_inline_and_expires_when_unused() {
+        let native = Arc::new(AtomicUsize::new(0));
+        let external = Arc::new(AtomicUsize::new(0));
+        let mut hub = SensorHub::new(vec![
+            source("cpu.load", false, &native),
+            source("vendor.temp", true, &external),
+        ]);
+        assert!(hub.snapshot::<&str>(&[], true, 0.0).is_empty());
+        hub.poll_due(0.0);
+        assert_eq!(native.load(Ordering::SeqCst), 0);
+        assert!(hub.discover(0.0).is_empty());
+        assert_eq!(native.load(Ordering::SeqCst), 0);
+        assert_eq!(external.load(Ordering::SeqCst), 0);
+        hub.poll_due(0.0);
+        assert_eq!(native.load(Ordering::SeqCst), 1);
+        assert_eq!(external.load(Ordering::SeqCst), 1);
+        assert_eq!(hub.snapshot::<&str>(&[], false, 0.1).len(), 2);
+        hub.poll_due(6.0);
+        assert_eq!(native.load(Ordering::SeqCst), 1);
+        assert_eq!(external.load(Ordering::SeqCst), 1);
+        assert!(hub.next_wake_delay(6.0).is_none());
     }
 
     #[test]

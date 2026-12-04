@@ -118,7 +118,8 @@ impl Desktop {
         }
         if self.editor.is_none() && self.overlay_open {
             if let Some(draft) = self.overlay.draft()
-                && self.overlay_preview.as_ref() != Some(draft)
+                && (self.overlay_preview.as_ref() != Some(draft)
+                    || self.controller.preview_refresh_due())
             {
                 let draft = draft.clone();
                 let result = self.controller.overlay_preview(&draft);
@@ -182,6 +183,7 @@ impl Desktop {
                 ui,
                 &self.controller.overlay,
                 &self.controller.layouts,
+                &self.controller.sensor_samples,
                 self.controller.overlay_revision,
                 self.controller.device_busy() || self.controller.files_busy(),
             ) {

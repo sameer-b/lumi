@@ -25,15 +25,18 @@ pub struct Controller {
     pub overlay: Value,
     pub layouts: Value,
     pub overlay_revision: u64,
+    pub sensor_samples: Value,
     pub setup_seen: bool,
     files: Bridge,
     owner: Bridge,
     apply: ApplyQueue,
     preview: Preview,
     preview_token: u64,
+    preview_due: Instant,
     preview_key: Option<(String, Value)>,
     pixels: Option<Vec<u8>>,
     editor_preview: bool,
+    editor_document: Option<FaceDocument>,
     select_after_reload: Option<String>,
     reload_due: bool,
     save_intent: Option<SaveIntent>,
@@ -41,6 +44,8 @@ pub struct Controller {
     pub saved_revision: u64,
     brightness: Option<u64>,
     library_mode: Option<String>,
+    discovery_until: Option<Instant>,
+    discovery_due: Instant,
 }
 #[derive(PartialEq, Eq)]
 enum SaveIntent {
@@ -59,9 +64,10 @@ impl Controller {
             .map_err(|error| error.to_string())?;
         let owner = Bridge::start(resources.socket.clone(), Arc::clone(&repaint))
             .map_err(|error| error.to_string())?;
-        let preview = Preview::start_with_layouts(
+        let preview = Preview::start_live(
             resources.library,
             resources.config_dir.join("overlays"),
+            resources.socket,
             repaint,
         )
         .map_err(|error| error.to_string())?;
@@ -82,15 +88,18 @@ impl Controller {
             overlay: Value::Null,
             layouts: Value::Null,
             overlay_revision: 0,
+            sensor_samples: json!({}),
             setup_seen: false,
             files,
             owner,
             apply: ApplyQueue::default(),
             preview,
             preview_token: 0,
+            preview_due: Instant::now(),
             preview_key: None,
             pixels: None,
             editor_preview: false,
+            editor_document: None,
             select_after_reload: None,
             reload_due: false,
             save_intent: None,
@@ -98,6 +107,8 @@ impl Controller {
             saved_revision: 0,
             brightness: None,
             library_mode: None,
+            discovery_until: None,
+            discovery_due: Instant::now(),
         })
     }
 
@@ -159,30 +170,15 @@ impl Controller {
                 Err(error) => self.error = Some(error),
             }
         }
-        if let Err(error) = self.apply.pump(&mut self.owner) {
-            self.error = Some(error);
-        }
-        if !self.owner.is_busy()
-            && !self.apply.pending()
-            && let Some(level) = self.brightness
-        {
-            match self.owner.submit("brightness", json!({"level":level})) {
-                Ok(_) => self.brightness = None,
-                Err(error) => self.error = Some(error),
-            }
-        }
-        if !self.owner.is_busy()
-            && !self.apply.pending()
-            && self.brightness.is_none()
-            && Instant::now() >= self.status_due
-        {
-            if let Err(error) = self.owner.submit("status", json!({})) {
-                self.device_error = Some(error);
-            }
-            self.status_due = Instant::now() + Duration::from_secs(2);
-        }
+        self.pump_owner();
         if !self.editor_preview {
             self.refresh_preview();
+        } else if self.preview_refresh_due()
+            && let Some(face) = self.editor_document.clone()
+        {
+            if let Err(error) = self.request_preview(face, json!({})) {
+                self.preview_error = Some(error);
+            }
         }
         if let Some(frame) = self.preview.poll()
             && frame.token == self.preview_token
@@ -197,8 +193,52 @@ impl Controller {
         }
     }
 
+    fn pump_owner(&mut self) {
+        if let Err(error) = self.apply.pump(&mut self.owner) {
+            self.error = Some(error);
+        }
+        if !self.owner.is_busy()
+            && !self.apply.pending()
+            && let Some(level) = self.brightness
+        {
+            match self.owner.submit("brightness", json!({"level":level})) {
+                Ok(_) => self.brightness = None,
+                Err(error) => self.error = Some(error),
+            }
+        }
+        if !self.owner.is_busy()
+            && !self.apply.pending()
+            && self.discovery_until.is_some_and(|end| Instant::now() < end)
+            && Instant::now() >= self.discovery_due
+        {
+            if let Err(error) = self.owner.submit("metrics", json!({"discover":true})) {
+                self.device_error = Some(error);
+            }
+            self.discovery_due = Instant::now() + Duration::from_secs(2);
+        }
+        if !self.owner.is_busy()
+            && !self.apply.pending()
+            && self.brightness.is_none()
+            && Instant::now() >= self.status_due
+        {
+            if let Err(error) = self.owner.submit("status", json!({})) {
+                self.device_error = Some(error);
+            }
+            self.status_due = Instant::now() + Duration::from_secs(2);
+        }
+    }
+
     fn owner_completed(&mut self, operation: &str, value: Value) {
         match operation {
+            "metrics" => {
+                self.sensor_samples = value["samples"].clone();
+                self.notice = format!(
+                    "Sensors refreshed: {} available channels.",
+                    self.sensor_samples
+                        .as_object()
+                        .map_or(0, serde_json::Map::len)
+                );
+            }
             "apply_overlay" => {
                 self.status = value["status"].clone();
                 self.overlay = value["overlay"].clone();
@@ -358,6 +398,10 @@ impl Controller {
             None
         };
         self.owner.submit(operation, params)?;
+        if operation == "metrics" {
+            self.discovery_until = Some(Instant::now() + Duration::from_secs(4));
+            self.discovery_due = Instant::now() + Duration::from_secs(2);
+        }
         if let Some(mode) = mode {
             self.library_mode = Some(mode);
             self.media = Value::Null;
@@ -402,7 +446,7 @@ impl Controller {
             return;
         };
         let key = (row.id.clone(), row.options.clone());
-        if self.preview_key.as_ref() != Some(&key) {
+        if self.preview_key.as_ref() != Some(&key) || self.preview_refresh_due() {
             let face = row.definition.clone();
             let options = row.options.clone();
             if let Err(error) = self.request_preview(face, options) {
@@ -417,12 +461,15 @@ impl Controller {
             .preview_token
             .checked_add(1)
             .ok_or("Preview identifiers exhausted.")?;
-        self.preview.request(self.preview_token, face, options)
+        self.preview.request(self.preview_token, face, options)?;
+        self.preview_due = Instant::now() + Duration::from_secs(2);
+        Ok(())
     }
     /// # Errors
     /// Returns preview generation or worker submission errors.
     pub fn editor_preview(&mut self, face: FaceDocument) -> Result<(), String> {
-        self.request_preview(face, json!({}))?;
+        self.request_preview(face.clone(), json!({}))?;
+        self.editor_document = Some(face);
         self.editor_preview = true;
         Ok(())
     }
@@ -435,11 +482,18 @@ impl Controller {
             .ok_or("Preview generation exhausted.")?;
         self.preview
             .request_overlay(self.preview_token, config.clone())?;
+        self.preview_due = Instant::now() + Duration::from_secs(2);
         self.editor_preview = true;
+        self.editor_document = None;
         Ok(())
+    }
+    #[must_use]
+    pub fn preview_refresh_due(&self) -> bool {
+        Instant::now() >= self.preview_due && !self.preview.is_busy()
     }
     pub fn close_editor_preview(&mut self) {
         self.editor_preview = false;
+        self.editor_document = None;
         self.preview_key = None;
     }
 }
@@ -555,6 +609,12 @@ mod tests {
         model.owner_completed("delete", json!({"deleted":["picture.jpg"],"status":{"state":"ready","brightness":75,"playing":null}}));
         assert_eq!(model.status["brightness"], 75);
         assert!(model.status["playing"].is_null());
+        model.owner_completed(
+            "metrics",
+            json!({"available":true,"samples":{"cpu.freq":{"value":4200,"unit":"MHz"}}}),
+        );
+        assert_eq!(model.status["brightness"], 75);
+        assert_eq!(model.sensor_samples["cpu.freq"]["value"], 4200);
         let scheduled = Instant::now() + Duration::from_secs(2);
         model.status_due = scheduled;
         model.owner_completed("status", json!({"state":"ready"}));

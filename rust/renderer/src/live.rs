@@ -65,30 +65,7 @@ impl LiveFace {
                 "Face refresh interval must be positive.".into(),
             ));
         }
-        let keys: Vec<String> = face
-            .widgets
-            .iter()
-            .flat_map(|widget| {
-                let mut keys: Vec<_> = ["data", "fallback"]
-                    .into_iter()
-                    .filter_map(move |field| {
-                        widget[field]
-                            .as_str()
-                            .filter(|key| !key.is_empty())
-                            .map(str::to_owned)
-                    })
-                    .collect();
-                if widget["type"] == "analog" {
-                    keys.extend(["clock.hour".into(), "clock.minute".into()]);
-                    if widget["show_second"] != false {
-                        keys.push("clock.second".into());
-                    }
-                }
-                keys
-            })
-            .collect::<BTreeSet<_>>()
-            .into_iter()
-            .collect();
+        let keys = required_keys(&face);
         Ok(Self {
             clock: ClockSchedule::new(&keys, interval),
             face,
@@ -245,6 +222,34 @@ impl LiveFace {
     pub fn clock_changed(&self, now: NaiveDateTime) -> bool {
         self.clock.clock_changed(now)
     }
+}
+
+/// Collect deterministic, deduplicated sensor dependencies for rendering and previews.
+#[must_use]
+pub fn required_keys(face: &CompiledFace) -> Vec<String> {
+    face.widgets
+        .iter()
+        .flat_map(|widget| {
+            let mut keys: Vec<_> = ["data", "fallback"]
+                .into_iter()
+                .filter_map(move |field| {
+                    widget[field]
+                        .as_str()
+                        .filter(|key| !key.is_empty())
+                        .map(str::to_owned)
+                })
+                .collect();
+            if widget["type"] == "analog" {
+                keys.extend(["clock.hour".into(), "clock.minute".into()]);
+                if widget["show_second"] != false {
+                    keys.push("clock.second".into());
+                }
+            }
+            keys
+        })
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect()
 }
 
 #[cfg(test)]

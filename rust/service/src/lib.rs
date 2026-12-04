@@ -157,7 +157,11 @@ pub fn wire_metrics(
     let Some(hub) = hub else {
         return Ok(json!({"available": false, "samples": {}}));
     };
-    encode_metric_samples(&hub.snapshot(&keys, true, now))
+    encode_metric_samples(&if params["discover"] == true {
+        hub.discover(now)
+    } else {
+        hub.snapshot(&keys, true, now)
+    })
 }
 
 /// Serialize live metrics through a shared sampler handle without owning its worker.
@@ -172,7 +176,11 @@ pub fn wire_metrics_from_handle(
     let Some(hub) = hub else {
         return Ok(json!({"available": false, "samples": {}}));
     };
-    encode_metric_samples(&hub.snapshot(&keys, true))
+    encode_metric_samples(&if params["discover"] == true {
+        hub.discover()
+    } else {
+        hub.snapshot(&keys, true)
+    })
 }
 
 fn metric_keys(params: &Value) -> Result<Vec<String>, ProtocolError> {
@@ -209,7 +217,14 @@ fn metric_keys(params: &Value) -> Result<Vec<String>, ProtocolError> {
             ));
         }
     };
-    if object.keys().any(|key| key != "keys") {
+    if object
+        .keys()
+        .any(|key| !matches!(key.as_str(), "keys" | "discover"))
+        || object
+            .get("discover")
+            .is_some_and(|value| !value.is_boolean())
+        || (object.get("discover") == Some(&Value::Bool(true)) && !keys.is_empty())
+    {
         return Err(ProtocolError(
             "Metrics requests need at most 64 printable channel IDs.".into(),
         ));
@@ -1055,5 +1070,18 @@ mod tests {
         );
         assert!(wire_metrics(Some(&mut hub), &json!({"keys":["clock.time\n"]}), 1.0).is_err());
         assert!(wire_metrics(Some(&mut hub), &json!({"keys":vec!["x"; 65]}), 1.0).is_err());
+        assert!(wire_metrics(Some(&mut hub), &json!({"discover":"yes"}), 1.0).is_err());
+        assert!(
+            wire_metrics(
+                Some(&mut hub),
+                &json!({"keys":["cpu.freq"],"discover":true}),
+                1.0
+            )
+            .is_err()
+        );
+        assert_eq!(
+            wire_metrics(None, &json!({"discover":true}), 1.0).unwrap()["available"],
+            false
+        );
     }
 }

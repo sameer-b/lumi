@@ -107,6 +107,21 @@ impl HubRuntime {
 }
 
 impl HubHandle {
+    /// Lease a bounded discovery scan without polling under the shared lock.
+    pub fn discover(&self) -> BTreeMap<String, Sample> {
+        let mut hub = self
+            .shared
+            .hub
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if self.shared.stop.load(Ordering::Acquire) {
+            return BTreeMap::new();
+        }
+        let samples = hub.discover(self.shared.epoch.elapsed().as_secs_f64());
+        drop(hub);
+        self.shared.wake.notify_one();
+        samples
+    }
     /// Activate channels without acquiring ownership of the worker's lifetime.
     ///
     /// # Errors

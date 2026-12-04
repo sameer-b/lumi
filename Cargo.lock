@@ -1983,6 +1983,7 @@ dependencies = [
  "libc",
  "lumi-face-core",
  "lumi-renderer",
+ "lumi-sensors",
  "lumi-service",
  "lumi-settings",
  "serde_json",

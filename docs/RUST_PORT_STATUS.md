@@ -162,10 +162,15 @@ Drafts remain local until explicit Apply, with reload and stale-edit protection.
 Previews use the bounded render worker. The owner validates and preflights before
 changing the panel, commits only against unchanged settings, and restores the
 saved visual after persistence failure. Transport failure retains saved settings
-for recovery. Sensor discovery, live preview samples, and remaining setup controls
-still need integration.
+for recovery. Sensor discovery now leases the shared sampler for a bounded scan
+and lists source channels without starting another panel owner. Discovery leases
+expire when unused. Face, editor, and overlay previews use shared service metrics
+and refresh periodically; offline hardware readings remain unavailable, while
+local clock previews continue. Periodic rendering waits for pending work instead
+of continually superseding a slow response. Remaining setup controls and preview
+visibility/resource qualification are still open.
 
-Current automated validation: **190 Rust tests pass** and strict workspace
+Current automated validation: **192 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 

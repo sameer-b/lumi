@@ -15,6 +15,7 @@ impl Overlay {
         ui: &mut egui::Ui,
         config: &Value,
         layouts: &Value,
+        samples: &Value,
         revision: u64,
         busy: bool,
     ) -> Option<Request> {
@@ -57,6 +58,12 @@ impl Overlay {
                 });
             self.draft["layout"] = json!(layout);
             if layout == "sensors" {
+                if ui.button("Refresh available sensors").clicked() {
+                    request = Some(Request {
+                        operation: "metrics",
+                        params: json!({"discover":true}),
+                    });
+                }
                 egui::ScrollArea::vertical()
                     .max_height(440.0)
                     .show(ui, |ui| {
@@ -66,7 +73,7 @@ impl Overlay {
                             ("gpu.temp", "GPU temperature"),
                         ] {
                             ui.push_id(key, |ui| {
-                                sensor(ui, &mut self.draft["stats"][key], key, title);
+                                sensor(ui, &mut self.draft["stats"][key], key, title, samples);
                             });
                         }
                     });
@@ -96,7 +103,7 @@ impl Overlay {
         self.draft.is_object().then_some(&self.draft)
     }
 }
-fn sensor(ui: &mut egui::Ui, settings: &mut Value, key: &str, title: &str) {
+fn sensor(ui: &mut egui::Ui, settings: &mut Value, key: &str, title: &str, samples: &Value) {
     ui.group(|ui| {
         let mut enabled = settings["enabled"] == true;
         if ui.checkbox(&mut enabled, title).changed() {
@@ -108,6 +115,18 @@ fn sensor(ui: &mut egui::Ui, settings: &mut Value, key: &str, title: &str) {
             if ui.text_edit_singleline(&mut source).changed() {
                 settings["source"] = json!(source);
             }
+            egui::ComboBox::from_id_salt("available-sources")
+                .selected_text("Available sensors")
+                .show_ui(ui, |ui| {
+                    for (channel, sample) in samples.as_object().into_iter().flatten() {
+                        let expected = if key == "cpu.freq" { "MHz" } else { "°C" };
+                        if sample["unit"] == expected
+                            && ui.selectable_label(source == *channel, channel).clicked()
+                        {
+                            settings["source"] = json!(channel);
+                        }
+                    }
+                });
             if ui.button("Automatic").clicked() {
                 settings["source"] = json!(key);
             }
@@ -161,7 +180,10 @@ mod tests {
         let draw = |view: &mut Overlay, source: &Value, revision| {
             let _ = context.run(egui::RawInput::default(), |context| {
                 egui::CentralPanel::default().show(context, |ui| {
-                    assert!(view.show(ui, source, &json!({}), revision, false).is_none());
+                    assert!(
+                        view.show(ui, source, &json!({}), &json!({}), revision, false)
+                            .is_none()
+                    );
                 });
             });
         };
