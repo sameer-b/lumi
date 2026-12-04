@@ -1863,6 +1863,7 @@ dependencies = [
  "lumi-sensors",
  "lumi-service",
  "lumi-settings",
+ "lumi-ui",
  "serde_json",
  "signal-hook",
  "tempfile",
@@ -1979,6 +1980,7 @@ version = "0.1.0"
 dependencies = [
  "eframe",
  "egui",
+ "libc",
  "lumi-face-core",
  "lumi-renderer",
  "lumi-service",

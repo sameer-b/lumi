@@ -8,6 +8,7 @@ use serde_json::Value;
 pub enum Action {
     Apply(String, Value),
     Favorite(String, bool),
+    Tags(String),
     Edit(String),
     Duplicate(String),
     Import,
@@ -103,9 +104,6 @@ pub fn gallery(ui: &mut egui::Ui, gallery: &mut Gallery, busy: bool) -> Vec<Acti
         if ui.button("Refresh gallery").clicked() {
             actions.push(Action::Refresh);
         }
-        if ui.button("Community faces…").clicked() {
-            actions.push(Action::Community);
-        }
         if ui.button("Restore default face").clicked() {
             actions.push(Action::Defaults);
         }
@@ -135,7 +133,11 @@ fn selected_controls(
     if ui.checkbox(&mut favorite, "Favorite").changed() {
         actions.push(Action::Favorite(row.id.clone(), favorite));
     }
+    if ui.button("Tags…").clicked() {
+        actions.push(Action::Tags(row.id.clone()));
+    }
     let before = row.options.clone();
+    appearance(ui, &mut row.options);
     ui.horizontal(|ui| {
         ui.label("CPU frequency");
         let mut unit = row.options["frequency_unit"]
@@ -201,6 +203,105 @@ fn selected_controls(
     if ui.button("Reset selected styling").clicked() {
         actions.push(Action::Reset(row.id.clone()));
     }
+}
+
+fn appearance(ui: &mut egui::Ui, options: &mut Value) {
+    static FONTS: std::sync::OnceLock<Vec<(String, String)>> = std::sync::OnceLock::new();
+    let fonts = FONTS.get_or_init(|| {
+        let catalog: Value =
+            serde_json::from_str(lumi_face_core::font_catalog::CATALOG_JSON).unwrap_or(Value::Null);
+        std::iter::once(("face".into(), "Face default".into()))
+            .chain(
+                catalog["fonts"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|font| {
+                        Some((
+                            format!("builtin:{}", font["id"].as_str()?),
+                            font["name"].as_str()?.to_owned(),
+                        ))
+                    }),
+            )
+            .collect()
+    });
+    let old = options["font_family"].as_str().unwrap_or("face").to_owned();
+    let mut selected = old.clone();
+    let title = fonts
+        .iter()
+        .find(|(id, _)| id == &old)
+        .map_or("Bundled Face font", |(_, name)| name.as_str());
+    egui::ComboBox::from_id_salt("font-family")
+        .selected_text(title)
+        .show_ui(ui, |ui| {
+            for (id, name) in fonts {
+                ui.selectable_value(&mut selected, id.clone(), name);
+            }
+        });
+    if selected != old {
+        options["font_family"] = Value::String(selected);
+        if let Some(map) = options.as_object_mut() {
+            map.remove("font_style");
+        }
+    }
+    color_picker(ui, options, "accent", "Accent", "#6FD8FF");
+    let mut backing = options["backing_enabled"].as_bool().unwrap_or(false);
+    if ui
+        .checkbox(&mut backing, "Customize readout backgrounds")
+        .changed()
+    {
+        options["backing_enabled"] = Value::Bool(backing);
+    }
+    if backing {
+        color_picker(ui, options, "backing_color", "Background", "#101018");
+        slider(ui, options, "backing_opacity", "Opacity (%)", 70, 100);
+    }
+    let mut shape = options["backing_shape_enabled"].as_bool().unwrap_or(false);
+    if ui.checkbox(&mut shape, "Customize backing shape").changed() {
+        options["backing_shape_enabled"] = Value::Bool(shape);
+    }
+    if shape {
+        slider(ui, options, "backing_padding", "Padding (px)", 6, 64);
+        slider(ui, options, "backing_radius", "Corner radius (px)", 12, 120);
+        slider(
+            ui,
+            options,
+            "backing_border_width",
+            "Border width (px)",
+            0,
+            12,
+        );
+        color_picker(ui, options, "backing_border_color", "Border", "#FFFFFF");
+    }
+}
+fn slider(ui: &mut egui::Ui, options: &mut Value, key: &str, label: &str, default: u64, max: u64) {
+    let mut value = options[key].as_u64().unwrap_or(default);
+    if ui
+        .add(egui::Slider::new(&mut value, 0..=max).text(label))
+        .changed()
+    {
+        options[key] = Value::from(value);
+    }
+}
+fn color_picker(ui: &mut egui::Ui, options: &mut Value, key: &str, label: &str, default: &str) {
+    let value = options[key]
+        .as_str()
+        .unwrap_or(default)
+        .trim_start_matches('#');
+    let mut color = [0; 3];
+    for (index, channel) in color.iter_mut().enumerate() {
+        *channel = value
+            .get(index * 2..index * 2 + 2)
+            .and_then(|hex| u8::from_str_radix(hex, 16).ok())
+            .unwrap_or(0);
+    }
+    ui.horizontal(|ui| {
+        ui.label(label);
+        if ui.color_edit_button_srgb(&mut color).changed() {
+            options[key] =
+                Value::String(format!("#{:02X}{:02X}{:02X}", color[0], color[1], color[2]));
+        }
+    });
 }
 
 #[cfg(test)]

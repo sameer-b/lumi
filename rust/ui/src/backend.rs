@@ -1,0 +1,454 @@
+//! Desktop file operations run by the background bridge, before panel requests.
+
+use crate::bridge::{SocketTransport, Transport};
+use lumi_face_core::{FaceDocument, MAX_MANIFEST_BYTES, bundle, library::FaceLibrary};
+use lumi_renderer::{RenderAssets, live::LiveFace};
+use lumi_settings::{desktop::DesktopStore, gallery::GalleryStore, overlay::OverlayStore};
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
+use std::error::Error;
+use std::io::Read;
+use std::os::unix::fs::OpenOptionsExt;
+use std::path::{Path, PathBuf};
+
+type Result<T> = std::result::Result<T, Box<dyn Error>>;
+
+#[derive(Clone)]
+pub struct Resources {
+    pub library: FaceLibrary,
+    pub config_dir: PathBuf,
+    pub socket: PathBuf,
+}
+pub struct Backend<T = SocketTransport> {
+    resources: Resources,
+    owner: T,
+}
+
+impl Backend<SocketTransport> {
+    #[must_use]
+    pub fn new(resources: Resources) -> Self {
+        let owner = SocketTransport(resources.socket.clone());
+        Self { resources, owner }
+    }
+}
+
+impl<T: Transport> Backend<T> {
+    #[must_use]
+    pub fn with_owner(resources: Resources, owner: T) -> Self {
+        Self { resources, owner }
+    }
+
+    fn overlay(&self) -> Result<OverlayStore> {
+        Ok(OverlayStore::new(
+            self.resources.config_dir.join("overlay.json"),
+        )?)
+    }
+    fn gallery(&self) -> GalleryStore {
+        GalleryStore::new(self.resources.config_dir.join("gallery.json"))
+    }
+    fn desktop(&self) -> DesktopStore {
+        DesktopStore::new(self.resources.config_dir.join("gui.json"))
+    }
+
+    fn snapshot(&self) -> Result<Value> {
+        let catalog = self.resources.library.catalog();
+        let faces: BTreeMap<_, _> = catalog
+            .faces
+            .into_iter()
+            .map(|(id, face)| (id, face.as_value().clone()))
+            .collect();
+        Ok(
+            json!({"faces":faces,"errors":catalog.errors,"overlay":self.overlay()?.read()?.value,
+            "organization":self.gallery().read()?.value,"setup_seen":self.desktop().setup_seen()?}),
+        )
+    }
+
+    fn check_budget(&self, face: &FaceDocument, blobs: &BTreeMap<String, Vec<u8>>) -> Result<()> {
+        let assets =
+            RenderAssets::with_system_default(self.resources.library.inspect_assets(face, blobs)?)?;
+        LiveFace::new(face.compile(None)?, assets, None)?.check_budget()?;
+        Ok(())
+    }
+
+    fn save(&mut self, params: &Value, progress: &mut dyn FnMut(&str, &[Value])) -> Result<Value> {
+        only(
+            params,
+            &["document", "source_id", "expected", "copy", "apply"],
+        )?;
+        progress("progress", &[json!("Saving Face…"), json!(-1.0)]);
+        let face = FaceDocument::from_value(params["document"].clone())?;
+        let copy = boolean(params, "copy", false)?;
+        let apply = boolean(params, "apply", false)?;
+        let source = params
+            .get("source_id")
+            .filter(|value| !value.is_null())
+            .map(|value| value.as_str().ok_or("source_id must be text."))
+            .transpose()?;
+        self.check_budget(&face, &BTreeMap::new())?;
+        let id = if !copy && source.is_some_and(|id| id.starts_with("user:")) {
+            self.resources.library.replace_user(
+                source.unwrap_or_default(),
+                &FaceDocument::from_value(params["expected"].clone())?,
+                &face,
+            )?
+        } else {
+            self.resources.library.save_edited_copy(&face)?
+        };
+        let warning = self
+            .overlay()
+            .and_then(|store| Ok(store.forget_face_options(&id)?))
+            .err()
+            .map(|error| error.to_string());
+        let options = face.normalized_options(None)?;
+        // A failed apply must not turn a successful save into an apparent save
+        // failure: retrying a copy would otherwise silently create duplicates.
+        let applied = if apply {
+            Some(self.owner.request(
+                "apply_face",
+                json!({"face_id":id,"options":options}),
+                progress,
+            ))
+        } else {
+            None
+        };
+        let (status, apply_error) = match applied {
+            Some(Ok(status)) => (Some(status), None),
+            Some(Err(error)) => (None, Some(error)),
+            None => (None, None),
+        };
+        Ok(
+            json!({"id":id,"saved":true,"options":options,"warning":warning,"status":status,"apply_error":apply_error}),
+        )
+    }
+
+    fn import(&self, params: &Value) -> Result<Value> {
+        only(params, &["path"])?;
+        let path = Path::new(string(params, "path")?);
+        let file = std::fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_NONBLOCK | libc::O_NOFOLLOW)
+            .open(path)?;
+        if !file.metadata()?.is_file() {
+            return Err("Select a regular Face file.".into());
+        }
+        let mut bytes = Vec::new();
+        file.take(bundle::MAX_BUNDLE_BYTES + 1)
+            .read_to_end(&mut bytes)?;
+        if bytes.len() as u64 > bundle::MAX_BUNDLE_BYTES {
+            return Err("Bundles must fit 32 MiB.".into());
+        }
+        let (face, blobs) = if path.extension().is_some_and(|ext| ext == "lumiface")
+            || bytes.starts_with(b"PK\x03\x04")
+        {
+            let bundled = bundle::read_bundle_bytes(bytes)?;
+            (bundled.face, bundled.assets)
+        } else {
+            if bytes.len() > MAX_MANIFEST_BYTES {
+                return Err("Face manifest exceeds 256 KiB.".into());
+            }
+            (
+                FaceDocument::parse(std::str::from_utf8(&bytes)?)?.with_options(None)?,
+                BTreeMap::new(),
+            )
+        };
+        self.check_budget(&face, &blobs)?;
+        Ok(json!({"id":self.resources.library.import_document(&face,&blobs)?}))
+    }
+
+    fn local(
+        &mut self,
+        operation: &str,
+        params: &Value,
+        progress: &mut dyn FnMut(&str, &[Value]),
+    ) -> Result<Value> {
+        match operation {
+            "desktop.snapshot" => {
+                only(params, &[])?;
+                self.snapshot()
+            }
+            "desktop.favorite" => {
+                only(params, &["id", "enabled"])?;
+                Ok(self
+                    .gallery()
+                    .set_favorite(string(params, "id")?, boolean(params, "enabled", true)?)?)
+            }
+            "desktop.tags" => {
+                only(params, &["id", "tags"])?;
+                Ok(self
+                    .gallery()
+                    .set_tags(string(params, "id")?, &params["tags"])?)
+            }
+            "desktop.duplicate" => {
+                only(params, &["id", "name", "options"])?;
+                let id = string(params, "id")?;
+                let name = params
+                    .get("name")
+                    .filter(|value| !value.is_null())
+                    .map(|value| value.as_str().ok_or("name must be text."))
+                    .transpose()?;
+                let face = self
+                    .resources
+                    .library
+                    .get(id)?
+                    .with_options(params.get("options"))?;
+                self.check_budget(&face, &BTreeMap::new())?;
+                Ok(
+                    json!({"id":self.resources.library.duplicate_with_options(id,name,params.get("options"))?}),
+                )
+            }
+            "desktop.import" => self.import(params),
+            "desktop.export" => {
+                only(params, &["id", "path", "options", "overwrite"])?;
+                let path = Path::new(string(params, "path")?);
+                let id = string(params, "id")?;
+                if !boolean(params, "overwrite", false)? && path.symlink_metadata().is_ok() {
+                    return Err(
+                        "Destination already exists. Confirm overwrite or choose another file."
+                            .into(),
+                    );
+                }
+                if path.extension().is_some_and(|ext| ext == "lumiface") {
+                    self.resources.library.export_bundle_with_options(
+                        id,
+                        path,
+                        params.get("options"),
+                    )?;
+                } else {
+                    self.resources.library.export_json_with_options(
+                        id,
+                        path,
+                        params.get("options"),
+                    )?;
+                }
+                Ok(json!({"path":path}))
+            }
+            "desktop.save" => self.save(params, progress),
+            "desktop.finish_setup" => {
+                only(params, &[])?;
+                self.desktop().finish_setup()?;
+                Ok(json!({"setup_seen":true}))
+            }
+            _ => Err("Unknown desktop operation.".into()),
+        }
+    }
+}
+
+impl<T: Transport> Transport for Backend<T> {
+    fn request(
+        &mut self,
+        operation: &str,
+        params: Value,
+        progress: &mut dyn FnMut(&str, &[Value]),
+    ) -> std::result::Result<Value, String> {
+        if operation.starts_with("desktop.") {
+            self.local(operation, &params, progress)
+                .map_err(|error| error.to_string())
+        } else {
+            self.owner.request(operation, params, progress)
+        }
+    }
+}
+fn string<'a>(params: &'a Value, key: &str) -> Result<&'a str> {
+    params[key]
+        .as_str()
+        .ok_or_else(|| format!("{key} must be text.").into())
+}
+fn boolean(params: &Value, key: &str, fallback: bool) -> Result<bool> {
+    params.get(key).map_or(Ok(fallback), |value| {
+        value
+            .as_bool()
+            .ok_or_else(|| format!("{key} must be a boolean.").into())
+    })
+}
+fn only(params: &Value, fields: &[&str]) -> Result<()> {
+    let object = params.as_object().ok_or("Parameters must be an object.")?;
+    if object.keys().any(|key| !fields.contains(&key.as_str())) {
+        return Err("Unknown desktop operation parameter.".into());
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::{Arc, Mutex};
+    struct Owner {
+        calls: Arc<Mutex<Vec<Value>>>,
+        reject: bool,
+    }
+    impl Transport for Owner {
+        fn request(
+            &mut self,
+            operation: &str,
+            params: Value,
+            _: &mut dyn FnMut(&str, &[Value]),
+        ) -> std::result::Result<Value, String> {
+            self.calls
+                .lock()
+                .unwrap()
+                .push(json!({"operation":operation,"params":params}));
+            if self.reject {
+                Err("Panel is unavailable.".into())
+            } else {
+                Ok(json!({"state":"ready"}))
+            }
+        }
+    }
+    fn backend(root: &Path, reject: bool) -> (Backend<Owner>, Arc<Mutex<Vec<Value>>>) {
+        let calls = Arc::new(Mutex::new(Vec::new()));
+        let resources = Resources {
+            library: FaceLibrary::embedded(root.join("faces")),
+            config_dir: root.into(),
+            socket: root.join("unused.sock"),
+        };
+        (
+            Backend::with_owner(
+                resources,
+                Owner {
+                    calls: Arc::clone(&calls),
+                    reject,
+                },
+            ),
+            calls,
+        )
+    }
+    fn call(
+        backend: &mut Backend<Owner>,
+        operation: &str,
+        params: Value,
+    ) -> std::result::Result<Value, String> {
+        backend.request(operation, params, &mut |_, _| {})
+    }
+
+    #[test]
+    fn editor_save_and_overwrite_remain_successful_when_subsequent_apply_fails() {
+        let dir = tempfile::tempdir().unwrap();
+        let (mut backend, calls) = backend(dir.path(), true);
+        let source = backend.resources.library.get("builtin:telemetry").unwrap();
+        let mut draft = source.as_value().clone();
+        draft["name"] = json!("My telemetry");
+        let saved = call(
+            &mut backend,
+            "desktop.save",
+            json!({"document":draft,"source_id":"builtin:telemetry","apply":true}),
+        )
+        .unwrap();
+        assert_eq!(saved["saved"], true);
+        assert_eq!(saved["apply_error"], "Panel is unavailable.");
+        let id = saved["id"].as_str().unwrap();
+        assert_eq!(id, "user:telemetry-edit");
+        let original = backend.resources.library.get(id).unwrap();
+        let mut config = backend.overlay().unwrap().read().unwrap().value;
+        config["face_options"][id] = json!({"frequency_unit":"GHz"});
+        backend.overlay().unwrap().write(&config).unwrap();
+        let mut edited = original.as_value().clone();
+        edited["name"] = json!("Overwritten");
+        let result = call(
+            &mut backend,
+            "desktop.save",
+            json!({"document":edited,"source_id":id,"expected":original.as_value()}),
+        )
+        .unwrap();
+        assert_eq!(result["id"], id);
+        assert_eq!(
+            backend.resources.library.get(id).unwrap().name(),
+            "Overwritten"
+        );
+        assert!(
+            backend.overlay().unwrap().read().unwrap().value["face_options"]
+                .get(id)
+                .is_none()
+        );
+        assert_eq!(backend.resources.library.catalog().faces.len(), 18);
+        assert!(call(&mut backend,"desktop.save",json!({"document":edited,"source_id":id,"expected":original.as_value(),"apply":true})).is_err());
+        assert_eq!(calls.lock().unwrap().len(), 1);
+        assert!(!dir.path().join("application.json").exists());
+    }
+
+    #[test]
+    fn bundle_budget_failure_does_not_publish_face_or_font_assets() {
+        let dir = tempfile::tempdir().unwrap();
+        let (mut backend, calls) = backend(dir.path(), false);
+        let mut value = backend
+            .resources
+            .library
+            .get("builtin:telemetry")
+            .unwrap()
+            .as_value()
+            .clone();
+        value["id"] = json!("complex");
+        value["layout"]["widgets"] = json!([
+            {"type":"plate","rect":[0,0,1,480],"radius":0,"alpha":255,"color":"#FFFFFF"},
+            {"type":"plate","rect":[2,0,1,480],"radius":0,"alpha":255,"color":"#FFFFFF"},
+        ]);
+        let face = FaceDocument::from_value(value)
+            .unwrap()
+            .with_options(Some(&json!({"font_family":"builtin:inter"})))
+            .unwrap();
+        let blobs = backend
+            .resources
+            .library
+            .inspect_assets(&face, &BTreeMap::new())
+            .unwrap();
+        let path = dir.path().join("rejected.lumiface");
+        bundle::write_bundle(&path, &face, &blobs, None).unwrap();
+        let error = call(&mut backend, "desktop.import", json!({"path":path})).unwrap_err();
+        assert!(error.contains("350"), "{error}");
+        assert!(!dir.path().join("faces").exists());
+        assert!(!dir.path().join("face-assets").exists());
+        assert_eq!(calls.lock().unwrap().len(), 0);
+    }
+
+    #[test]
+    fn bundle_sniffing_and_snapshot_keep_offline_gallery_and_import_idempotence() {
+        let dir = tempfile::tempdir().unwrap();
+        let (mut backend, calls) = backend(dir.path(), false);
+        let face = backend
+            .resources
+            .library
+            .get("builtin:telemetry")
+            .unwrap()
+            .with_options(Some(
+                &json!({"font_family":"builtin:inter","frequency_unit":"GHz"}),
+            ))
+            .unwrap();
+        let blobs = backend
+            .resources
+            .library
+            .inspect_assets(&face, &BTreeMap::new())
+            .unwrap();
+        let path = dir.path().join("face.data");
+        bundle::write_bundle(&path, &face, &blobs, None).unwrap();
+        for _ in 0..2 {
+            assert_eq!(
+                call(&mut backend, "desktop.import", json!({"path":path})).unwrap()["id"],
+                "user:telemetry"
+            );
+        }
+        call(
+            &mut backend,
+            "desktop.favorite",
+            json!({"id":"user:telemetry","enabled":true}),
+        )
+        .unwrap();
+        call(
+            &mut backend,
+            "desktop.tags",
+            json!({"id":"user:telemetry","tags":[" RGB "]}),
+        )
+        .unwrap();
+        let snapshot = call(&mut backend, "desktop.snapshot", json!({})).unwrap();
+        assert_eq!(snapshot["faces"].as_object().unwrap().len(), 18);
+        assert_eq!(
+            snapshot["organization"]["tags"]["user:telemetry"],
+            json!(["rgb"])
+        );
+        assert_eq!(snapshot["setup_seen"], false);
+        call(&mut backend, "desktop.finish_setup", json!({})).unwrap();
+        assert_eq!(
+            call(&mut backend, "desktop.snapshot", json!({})).unwrap()["setup_seen"],
+            true
+        );
+        assert_eq!(calls.lock().unwrap().len(), 0);
+    }
+}

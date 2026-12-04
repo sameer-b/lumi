@@ -1,0 +1,532 @@
+//! Desktop workflow coordinator. Files and device requests use separate workers.
+
+use crate::{
+    apply::ApplyQueue,
+    backend::{Backend, Resources},
+    bridge::{Bridge, Progress},
+    gallery::{Filter, Gallery},
+    preview::Preview,
+};
+use lumi_face_core::FaceDocument;
+use serde_json::{Value, json};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+pub struct Controller {
+    pub gallery: Option<Gallery>,
+    pub status: Value,
+    pub notice: String,
+    pub error: Option<String>,
+    pub device_error: Option<String>,
+    pub preview_error: Option<String>,
+    pub progress: Option<Progress>,
+    pub setup_seen: bool,
+    files: Bridge,
+    owner: Bridge,
+    apply: ApplyQueue,
+    preview: Preview,
+    preview_token: u64,
+    preview_key: Option<(String, Value)>,
+    pixels: Option<Vec<u8>>,
+    editor_preview: bool,
+    select_after_reload: Option<String>,
+    reload_due: bool,
+    save_intent: Option<SaveIntent>,
+    status_due: Instant,
+    pub saved_revision: u64,
+    brightness: Option<u64>,
+}
+#[derive(PartialEq, Eq)]
+enum SaveIntent {
+    Save,
+    Apply,
+}
+
+impl Controller {
+    /// # Errors
+    /// Returns background worker creation/submission errors.
+    pub fn start(
+        resources: Resources,
+        repaint: Arc<dyn Fn() + Send + Sync>,
+    ) -> Result<Self, String> {
+        let files = Bridge::with_transport(Backend::new(resources.clone()), Arc::clone(&repaint))
+            .map_err(|error| error.to_string())?;
+        let owner = Bridge::start(resources.socket.clone(), Arc::clone(&repaint))
+            .map_err(|error| error.to_string())?;
+        let preview =
+            Preview::start(resources.library, repaint).map_err(|error| error.to_string())?;
+        Self::with_clients(files, owner, preview)
+    }
+    fn with_clients(mut files: Bridge, owner: Bridge, preview: Preview) -> Result<Self, String> {
+        files.submit("desktop.snapshot", json!({}))?;
+        Ok(Self {
+            gallery: None,
+            status: Value::Null,
+            notice: "Loading Faces…".into(),
+            error: None,
+            device_error: None,
+            preview_error: None,
+            progress: None,
+            setup_seen: false,
+            files,
+            owner,
+            apply: ApplyQueue::default(),
+            preview,
+            preview_token: 0,
+            preview_key: None,
+            pixels: None,
+            editor_preview: false,
+            select_after_reload: None,
+            reload_due: false,
+            save_intent: None,
+            status_due: Instant::now(),
+            saved_revision: 0,
+            brightness: None,
+        })
+    }
+
+    pub fn poll(&mut self) {
+        if let Some(progress) = self
+            .files
+            .take_progress()
+            .or_else(|| self.owner.take_progress())
+        {
+            self.progress = Some(progress);
+        }
+        if let Some(completed) = self.files.poll() {
+            self.progress = None;
+            match completed.result {
+                Ok(value) => {
+                    self.error = None;
+                    self.file_completed(&completed.operation, value);
+                }
+                Err(error) => {
+                    self.error = Some(error);
+                    self.save_intent = None;
+                }
+            }
+        }
+        if let Some(completed) = self.owner.poll() {
+            if completed.operation == "apply_face" {
+                if let Some(applied) = self.apply.complete(completed)
+                    && !applied.superseded
+                {
+                    match applied.result {
+                        Ok(status) => {
+                            self.notice = if status["state"] == "ready" {
+                                "Face sent to panel."
+                            } else {
+                                "Face saved; the service will restore it when a panel connects."
+                            }
+                            .into();
+                            self.status = status;
+                            self.error = None;
+                            self.device_error = None;
+                        }
+                        Err(error) => self.error = Some(error),
+                    }
+                }
+            } else {
+                match completed.result {
+                    Ok(status) => {
+                        self.status = status;
+                        self.device_error = None;
+                    }
+                    Err(error) => self.device_error = Some(error),
+                }
+            }
+            self.progress = None;
+        }
+        if self.reload_due && !self.files.is_busy() {
+            match self.files.submit("desktop.snapshot", json!({})) {
+                Ok(_) => self.reload_due = false,
+                Err(error) => self.error = Some(error),
+            }
+        }
+        if let Err(error) = self.apply.pump(&mut self.owner) {
+            self.error = Some(error);
+        }
+        if !self.owner.is_busy()
+            && !self.apply.pending()
+            && let Some(level) = self.brightness
+        {
+            match self.owner.submit("brightness", json!({"level":level})) {
+                Ok(_) => self.brightness = None,
+                Err(error) => self.error = Some(error),
+            }
+        }
+        if !self.owner.is_busy()
+            && !self.apply.pending()
+            && self.brightness.is_none()
+            && Instant::now() >= self.status_due
+        {
+            if let Err(error) = self.owner.submit("status", json!({})) {
+                self.device_error = Some(error);
+            }
+            self.status_due = Instant::now() + Duration::from_secs(2);
+        }
+        if !self.editor_preview {
+            self.refresh_preview();
+        }
+        if let Some(frame) = self.preview.poll()
+            && frame.token == self.preview_token
+        {
+            match frame.result {
+                Ok(pixels) => {
+                    self.pixels = Some(pixels);
+                    self.preview_error = None;
+                }
+                Err(error) => self.preview_error = Some(error),
+            }
+        }
+    }
+
+    fn file_completed(&mut self, operation: &str, value: Value) {
+        match operation {
+            "desktop.snapshot" => match Gallery::from_snapshot(&value) {
+                Ok(mut gallery) => {
+                    if let Some(old) = &self.gallery {
+                        gallery.filter = Filter {
+                            query: old.filter.query.clone(),
+                            category: old.filter.category.clone(),
+                            favorites_only: old.filter.favorites_only,
+                            tag: old.filter.tag.clone(),
+                        };
+                        gallery.selected.clone_from(&old.selected);
+                    }
+                    if let Some(id) = self.select_after_reload.take() {
+                        gallery.filter = Filter::default();
+                        gallery.selected = Some(id);
+                    }
+                    gallery.reconcile_selection();
+                    self.gallery = Some(gallery);
+                    self.setup_seen = value["setup_seen"] == true;
+                    self.preview_key = None;
+                    if self.notice == "Loading Faces…" {
+                        self.notice = "Faces loaded.".into();
+                    }
+                }
+                Err(error) => self.error = Some(error),
+            },
+            "desktop.favorite" | "desktop.tags" => {
+                if let Some(gallery) = &mut self.gallery {
+                    gallery.organization = value;
+                    gallery.reconcile_selection();
+                }
+            }
+            "desktop.import" | "desktop.duplicate" | "desktop.save" => {
+                self.select_after_reload = value["id"].as_str().map(str::to_owned);
+                self.reload_due = true;
+                if operation == "desktop.save" {
+                    self.saved_revision = self.saved_revision.saturating_add(1);
+                    self.notice = "Face saved.".into();
+                    if let Some(warning) = value["warning"].as_str() {
+                        self.notice = format!(
+                            "Face saved. Previous styling preferences could not be cleared: {warning}"
+                        );
+                    }
+                    if self.save_intent.take() == Some(SaveIntent::Apply)
+                        && let Some(id) = value["id"].as_str()
+                        && let Err(error) = self.apply.select(id, value["options"].clone())
+                    {
+                        self.error = Some(error);
+                    }
+                }
+            }
+            "desktop.finish_setup" => self.setup_seen = true,
+            "desktop.export" => self.notice = "Face exported.".into(),
+            _ => {}
+        }
+    }
+
+    /// # Errors
+    /// Rejects another local operation while one is pending; accepted operations
+    /// belong to the worker even if this controller is dropped.
+    pub fn file_operation(&mut self, operation: &str, params: Value) -> Result<(), String> {
+        self.files.submit(operation, params)?;
+        self.error = None;
+        Ok(())
+    }
+
+    /// # Errors
+    /// Returns invalid selection/options or an exhausted application generation.
+    pub fn apply_face(&mut self, id: &str, options: &Value) -> Result<(), String> {
+        let row = self
+            .gallery
+            .as_mut()
+            .and_then(|gallery| gallery.rows.iter_mut().find(|row| row.id == id))
+            .ok_or("Choose an available Face.")?;
+        let options = row
+            .definition
+            .normalized_options(Some(options))
+            .map_err(|error| error.to_string())?;
+        row.options = options.clone();
+        self.apply.select(id, options)?;
+        self.notice = format!("Applying {}… You can keep browsing.", row.definition.name());
+        self.error = None;
+        Ok(())
+    }
+
+    /// # Errors
+    /// Returns submission errors without losing the editor draft.
+    pub fn save_editor(&mut self, mut params: Value, apply: bool) -> Result<(), String> {
+        params["apply"] = json!(false);
+        self.file_operation("desktop.save", params)?;
+        self.save_intent = Some(if apply {
+            SaveIntent::Apply
+        } else {
+            SaveIntent::Save
+        });
+        self.notice = "Saving Face…".into();
+        Ok(())
+    }
+
+    /// # Errors
+    /// Returns invalid request or worker submission errors.
+    pub fn device_operation(&mut self, operation: &str, params: Value) -> Result<(), String> {
+        if self.apply.pending() {
+            return Err("A Face application is in progress.".into());
+        }
+        self.owner.submit(operation, params)?;
+        Ok(())
+    }
+
+    pub fn reload(&mut self) {
+        self.reload_due = true;
+    }
+    #[must_use]
+    pub fn files_busy(&self) -> bool {
+        self.files.is_busy()
+    }
+    #[must_use]
+    pub fn applying(&self) -> bool {
+        self.apply.pending()
+    }
+    #[must_use]
+    pub fn saving_editor(&self) -> bool {
+        self.save_intent.is_some()
+    }
+    /// # Errors
+    /// Rejects out-of-range brightness without queuing a device write.
+    pub fn set_brightness(&mut self, level: u64) -> Result<(), String> {
+        if level > 100 {
+            return Err("Brightness must be between 0 and 100.".into());
+        }
+        self.brightness = Some(level);
+        Ok(())
+    }
+    #[must_use]
+    pub fn device_busy(&self) -> bool {
+        self.owner.is_busy() || self.apply.pending() || self.brightness.is_some()
+    }
+    pub fn take_pixels(&mut self) -> Option<Vec<u8>> {
+        self.pixels.take()
+    }
+
+    fn refresh_preview(&mut self) {
+        let Some(row) = self.gallery.as_ref().and_then(Gallery::selected_row) else {
+            return;
+        };
+        let key = (row.id.clone(), row.options.clone());
+        if self.preview_key.as_ref() != Some(&key) {
+            let face = row.definition.clone();
+            let options = row.options.clone();
+            if let Err(error) = self.request_preview(face, options) {
+                self.preview_error = Some(error);
+            } else {
+                self.preview_key = Some(key);
+            }
+        }
+    }
+    fn request_preview(&mut self, face: FaceDocument, options: Value) -> Result<(), String> {
+        self.preview_token = self
+            .preview_token
+            .checked_add(1)
+            .ok_or("Preview identifiers exhausted.")?;
+        self.preview.request(self.preview_token, face, options)
+    }
+    /// # Errors
+    /// Returns preview generation or worker submission errors.
+    pub fn editor_preview(&mut self, face: FaceDocument) -> Result<(), String> {
+        self.request_preview(face, json!({}))?;
+        self.editor_preview = true;
+        Ok(())
+    }
+    pub fn close_editor_preview(&mut self) {
+        self.editor_preview = false;
+        self.preview_key = None;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::bridge::Transport;
+    use lumi_face_core::library::FaceLibrary;
+    use std::sync::Mutex;
+    type Observed = Arc<Mutex<(Vec<String>, Value)>>;
+
+    struct Owner {
+        library: FaceLibrary,
+        state: Observed,
+    }
+    impl Transport for Owner {
+        fn request(
+            &mut self,
+            operation: &str,
+            params: Value,
+            _: &mut dyn FnMut(&str, &[Value]),
+        ) -> Result<Value, String> {
+            let mut state = self.state.lock().unwrap();
+            state.0.push(operation.into());
+            if operation == "apply_face" {
+                let id = params["face_id"].as_str().ok_or("Missing Face ID")?;
+                let document = self.library.get(id).map_err(|error| error.to_string())?;
+                state.1 = json!({"state":"ready","face_id":id,"last_applied":{"name":document.name(),"applied_at":"2026-12-04T12:00:00Z"}});
+            } else if operation == "brightness" {
+                state.1["brightness"] = params["level"].clone();
+            }
+            Ok(state.1.clone())
+        }
+    }
+    fn controller(resources: &Resources) -> (Controller, Observed) {
+        let state = Arc::new(Mutex::new((Vec::new(), json!({"state":"disconnected"}))));
+        let owner = || Owner {
+            library: resources.library.clone(),
+            state: Arc::clone(&state),
+        };
+        let files = Bridge::with_transport(
+            Backend::with_owner(resources.clone(), owner()),
+            Arc::new(|| {}),
+        )
+        .unwrap();
+        let bridge = Bridge::with_transport(owner(), Arc::new(|| {})).unwrap();
+        let preview = Preview::start(resources.library.clone(), Arc::new(|| {})).unwrap();
+        (
+            Controller::with_clients(files, bridge, preview).unwrap(),
+            state,
+        )
+    }
+    fn wait(model: &mut Controller, condition: impl Fn(&Controller) -> bool) {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            model.poll();
+            if condition(model) {
+                return;
+            }
+            assert!(Instant::now() < deadline, "error={:?}", model.error);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+    fn resources(path: &std::path::Path) -> Resources {
+        Resources {
+            library: FaceLibrary::embedded(path.join("faces")),
+            config_dir: path.into(),
+            socket: path.join("unused.sock"),
+        }
+    }
+
+    #[test]
+    fn brightness_changes_keep_latest_value_without_duplicate_writes() {
+        let root = tempfile::tempdir().unwrap();
+        let (mut model, state) = controller(&resources(root.path()));
+        model.set_brightness(80).unwrap();
+        model.set_brightness(55).unwrap();
+        model.set_brightness(90).unwrap();
+        wait(&mut model, |model| {
+            model.status["brightness"] == 90 && !model.device_busy()
+        });
+        assert!(model.set_brightness(101).is_err());
+        assert_eq!(
+            state
+                .lock()
+                .unwrap()
+                .0
+                .iter()
+                .filter(|operation| *operation == "brightness")
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn initial_loading_and_refresh_keep_selection_filters_without_applying_a_face() {
+        let root = tempfile::tempdir().unwrap();
+        let (mut model, state) = controller(&resources(root.path()));
+        wait(&mut model, |model| {
+            model.gallery.is_some() && !model.files_busy()
+        });
+        let gallery = model.gallery.as_mut().unwrap();
+        gallery.filter.query = "telemetry".into();
+        gallery.filter.category = "performance".into();
+        gallery.reconcile_selection();
+        let selected = gallery.selected.clone();
+        model.reload();
+        wait(&mut model, |model| !model.reload_due && !model.files_busy());
+        let gallery = model.gallery.as_ref().unwrap();
+        assert_eq!(gallery.selected, selected);
+        assert_eq!(gallery.filter.query, "telemetry");
+        assert!(
+            !state
+                .lock()
+                .unwrap()
+                .0
+                .iter()
+                .any(|operation| operation == "apply_face")
+        );
+    }
+
+    #[test]
+    fn save_apply_publishes_before_request_and_stale_overwrite_retains_saved_revision() {
+        let root = tempfile::tempdir().unwrap();
+        let resources = resources(root.path());
+        let (mut model, state) = controller(&resources);
+        wait(&mut model, |model| {
+            model.gallery.is_some() && !model.files_busy()
+        });
+        let source = resources.library.get("builtin:telemetry").unwrap();
+        let mut draft = source.as_value().clone();
+        draft["name"] = json!("Saved from UI");
+        model
+            .save_editor(
+                json!({"source_id":"builtin:telemetry","document":draft}),
+                true,
+            )
+            .unwrap();
+        wait(&mut model, |model| {
+            model.status["face_id"] == "user:telemetry-edit"
+                && !model.files_busy()
+                && !model.applying()
+        });
+        assert_eq!(model.saved_revision, 1);
+        assert_eq!(model.status["last_applied"]["name"], "Saved from UI");
+        let original = resources.library.get("user:telemetry-edit").unwrap();
+        let mut changed = original.as_value().clone();
+        changed["name"] = json!("External edit");
+        resources
+            .library
+            .replace_user(
+                "user:telemetry-edit",
+                &original,
+                &FaceDocument::from_value(changed).unwrap(),
+            )
+            .unwrap();
+        model.save_editor(json!({"source_id":"user:telemetry-edit","expected":original.as_value(),"document":original.as_value()}),true).unwrap();
+        wait(&mut model, |model| {
+            model.error.is_some() && !model.files_busy()
+        });
+        assert_eq!(model.saved_revision, 1);
+        assert!(!model.saving_editor());
+        assert!(model.error.as_deref().unwrap().contains("changed since"));
+        assert_eq!(
+            state
+                .lock()
+                .unwrap()
+                .0
+                .iter()
+                .filter(|operation| *operation == "apply_face")
+                .count(),
+            1
+        );
+    }
+}

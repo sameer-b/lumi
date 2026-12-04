@@ -40,6 +40,8 @@ struct Args {
 
 #[derive(Subcommand, Debug)]
 enum Command {
+    /// Launch the native desktop gallery and editor.
+    Gui,
     Info,
     Brightness {
         #[arg(value_parser = clap::value_parser!(u8).range(0..=100))]
@@ -256,6 +258,20 @@ fn text<'a>(value: &'a Value, key: &str) -> &'a str {
 #[allow(clippy::too_many_lines, clippy::needless_pass_by_value)] // Own parsed arguments for this process; keep reference CLI mapping together.
 fn run(args: Args) -> Result<()> {
     match &args.command {
+        Command::Gui => {
+            #[cfg(feature = "desktop")]
+            lumi_ui::desktop::run(lumi_ui::backend::Resources {
+                library: library()?,
+                config_dir: home()?.join(".config/lumi"),
+                socket: args
+                    .socket
+                    .clone()
+                    .unwrap_or_else(lumi_service::default_control_path),
+            })
+            .map_err(|error| io::Error::other(error.to_string()))?;
+            #[cfg(not(feature="desktop"))]
+            return Err("This build excludes the desktop; rebuild with the desktop feature to use lumi gui.".into());
+        }
         Command::Daemon { image, rotate } => daemon(&args, image.as_ref(), *rotate)?,
         Command::Perf { json } => {
             let result=request(&args,"performance",json!({})).map_err(|error|format!("No owner performance report is available. Start Lumi normally to collect measurements: {error}"))?;

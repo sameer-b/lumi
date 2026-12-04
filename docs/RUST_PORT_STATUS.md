@@ -123,14 +123,25 @@ only qualified application and the panel's only production owner.
   operation durations/failures, and owner tick durations through the v1 endpoint.
 - `lumi-ui`: desktop foundations now use pinned egui/eframe 0.33.3, including
   the native window host with X11/Wayland and platform accessibility integration.
-  The complete desktop controller is not connected to the executable yet.
+  A desktop controller is now connected to the executable's `gui` command.
+  It runs file operations and device requests on separate background clients,
+  renders coalesced previews as typed pixel buffers, and preserves search/filter
+  state during refresh. Gallery controls include offline fonts, accents, backing
+  colors/opacity/geometry, favorites/tags, import/export, duplicate, and reset.
+  The editor provides layer mutations, undo/redo, grouping, property editing,
+  saved-copy and conflict-checked overwrite, and save/apply feedback. Save errors
+  retain drafts; a successful save remains reported as saved if applying fails.
+  Imported Faces pass asset and mask-budget inspection before publication.
   Gallery search/category/favorite/tag predicates, selected Face controls,
   first-run preferences, bounded background IPC/progress, and latest-selection
   apply coalescing have headless tests. Changing controls returns actions rather
   than doing device I/O on the UI thread. The native host compiles on Rust 1.88;
-  GUI preview/editor/media/setup workflows and accessibility qualification remain.
+  The integrated desktop/editor draw in isolated headless tests. Full media,
+  community, sensor-overlay/setup workflows, editor canvas interactions, native
+  file picking, visual polish, and accessibility qualification remain. This is
+  still a development GUI; no physical display or panel was used to qualify it.
 
-Current automated validation: **164 Rust tests pass** and strict workspace
+Current automated validation: **175 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 
@@ -182,7 +193,7 @@ dependency graph required selecting a Rust-1.88-compatible UUID release.
   fine-grained renderer/transport diagnostics, and the complete native conversion/cache adapters. The service
   loop/executor have not yet been exercised together on
   the physical device. Remaining CLI commands, automatic service startup,
-  release desktop integration, and the desktop GUI
+  release desktop integration, and the remaining desktop workflows
   are still missing. Explicit reset/re-enumeration and manual-port recovery are
   connected in the factory but need physical qualification.
 - Native H.264 encoding now produces independently decoded MP4 samples, but

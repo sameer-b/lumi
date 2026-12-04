@@ -477,6 +477,21 @@ fn position_field(widget: &Value) -> &'static str {
     }
 }
 
+impl FaceDocument {
+    /// Bake selected options into portable defaults, upgrading only schemas
+    /// required by those options rather than the full editor's schema floor.
+    ///
+    /// # Errors
+    /// Returns invalid options, fonts, or resulting manifest errors.
+    pub fn with_options(&self, options: Option<&Value>) -> Result<Self, FaceError> {
+        let mut document = self.as_value().clone();
+        document["defaults"] = self.normalized_options(options)?;
+        bump_schema_for_options(&mut document);
+        attach_selected_builtin_font(&mut document)?;
+        Self::from_value(document)
+    }
+}
+
 fn bump_schema_for_options(document: &mut Value) {
     let defaults = document.get("defaults").and_then(Value::as_object);
     let Some(defaults) = defaults else { return };

@@ -1,9 +1,17 @@
 //! Rust desktop components. Full desktop parity remains under development.
 
 pub mod apply;
+pub mod backend;
 pub mod bridge;
+pub mod controller;
+pub mod editor_view;
 pub mod gallery;
 pub mod view;
 
 #[cfg(feature = "desktop")]
 pub mod host;
+
+#[cfg(feature = "desktop")]
+pub mod desktop;
+
+pub mod preview;

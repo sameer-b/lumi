@@ -1,5 +1,8 @@
 //! Gallery search and organization matching the existing desktop's predicates.
-use lumi_face_core::{FaceDocument, library::FaceLibrary};
+use lumi_face_core::{
+    FaceDocument,
+    library::{Catalog, FaceLibrary},
+};
 use lumi_settings::gallery::search_key;
 use serde_json::Value;
 
@@ -30,7 +33,44 @@ pub struct Gallery {
 impl Gallery {
     #[must_use]
     pub fn load(library: &FaceLibrary, overlay: &Value, organization: Value) -> Self {
-        let catalog = library.catalog();
+        Self::from_catalog(library.catalog(), overlay, organization)
+    }
+
+    /// Restore an owned worker snapshot without reading the filesystem on the UI thread.
+    ///
+    /// # Errors
+    /// Returns malformed snapshot errors; invalid Faces are reported as catalog warnings.
+    pub fn from_snapshot(snapshot: &Value) -> Result<Self, String> {
+        let faces = snapshot["faces"]
+            .as_object()
+            .ok_or("Invalid gallery snapshot.")?;
+        let mut catalog = Catalog {
+            errors: snapshot["errors"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(str::to_owned)
+                .collect(),
+            ..Catalog::default()
+        };
+        for (id, value) in faces {
+            match FaceDocument::from_value(value.clone()) {
+                Ok(document) => {
+                    catalog.faces.insert(id.clone(), document);
+                }
+                Err(error) => catalog.errors.push(format!("{id}: {error}")),
+            }
+        }
+        Ok(Self::from_catalog(
+            catalog,
+            &snapshot["overlay"],
+            snapshot["organization"].clone(),
+        ))
+    }
+
+    #[must_use]
+    pub fn from_catalog(catalog: Catalog, overlay: &Value, organization: Value) -> Self {
         let mut warnings = catalog.errors;
         let mut rows = Vec::new();
         for (id, definition) in catalog.faces {

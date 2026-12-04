@@ -172,11 +172,23 @@ impl FaceLibrary {
     /// Returns an error if parsing, validation, identity checks, or the write fails.
     pub fn import_json(&self, path: &Path) -> Result<String, FaceError> {
         let face = read_definition(path)?;
+        self.import_document(&face, &BTreeMap::new())
+    }
+
+    /// Import an already inspected snapshot without reopening its source path.
+    ///
+    /// # Errors
+    /// Returns identity, asset, or persistence errors.
+    pub fn import_document(
+        &self,
+        face: &FaceDocument,
+        supplied: &BTreeMap<String, Vec<u8>>,
+    ) -> Result<String, FaceError> {
         self.with_library_lock(|| {
             let destination = self.user_dir.join(format!("{}.json", face.id()));
-            Self::check_import_destination(&face, &destination)?;
-            self.materialize_assets(&face, &BTreeMap::new())?;
-            self.persist(&face, &destination)?;
+            Self::check_import_destination(face, &destination)?;
+            self.materialize_assets(face, supplied)?;
+            self.persist(face, &destination)?;
             Ok(format!("user:{}", face.id()))
         })
     }
@@ -187,25 +199,44 @@ impl FaceLibrary {
     /// Returns an error if the bundle is invalid, conflicts with the library, or storage fails.
     pub fn import_bundle(&self, path: &Path) -> Result<String, FaceError> {
         let bundle = crate::bundle::read_bundle(path)?;
+        self.import_document(&bundle.face, &bundle.assets)
+    }
+
+    /// Save an edited copy with the reference's `-edit` naming, under the same
+    /// library lock used by overwrite/import operations.
+    ///
+    /// # Errors
+    /// Returns identity, asset, or persistence errors.
+    pub fn save_edited_copy(&self, candidate: &FaceDocument) -> Result<String, FaceError> {
         self.with_library_lock(|| {
-            let destination = self.user_dir.join(format!("{}.json", bundle.face.id()));
-            Self::check_import_destination(&bundle.face, &destination)?;
-            let assets = bundle
-                .face
-                .as_value()
-                .get("assets")
-                .and_then(Value::as_object)
-                .cloned()
-                .unwrap_or_default();
-            for (name, asset) in &assets {
-                let bytes = bundle
-                    .assets
-                    .get(name)
-                    .ok_or_else(|| invalid(format!("Asset checksum/size mismatch: {name}")))?;
-                self.install_asset(asset, bytes)?;
+            let prefix = format!(
+                "{}-edit",
+                candidate.id().chars().take(30).collect::<String>()
+            );
+            let mut slug = prefix.clone();
+            let mut number = 2_u64;
+            loop {
+                match self
+                    .user_dir
+                    .join(format!("{slug}.json"))
+                    .symlink_metadata()
+                {
+                    Ok(_) => {
+                        slug = format!("{prefix}-{number}");
+                        number = number
+                            .checked_add(1)
+                            .ok_or_else(|| invalid("Could not generate a unique Face ID."))?;
+                    }
+                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => break,
+                    Err(error) => return Err(io_error(error)),
+                }
             }
-            self.persist(&bundle.face, &destination)?;
-            Ok(format!("user:{}", bundle.face.id()))
+            let mut value = candidate.as_value().clone();
+            value["id"] = Value::String(slug.clone());
+            let face = FaceDocument::from_value(value)?;
+            self.materialize_assets(&face, &BTreeMap::new())?;
+            self.persist(&face, &self.user_dir.join(format!("{slug}.json")))?;
+            Ok(format!("user:{slug}"))
         })
     }
 
@@ -393,8 +424,7 @@ impl FaceLibrary {
         options: Option<&Value>,
     ) -> Result<FaceDocument, FaceError> {
         let source = self.get(id)?;
-        let editor = crate::editor::FaceEditor::new(&source, options, None)?;
-        FaceDocument::from_value(editor.document().clone())
+        source.with_options(options)
     }
 
     /// Load validated assets for an active Face snapshot, materializing packaged
@@ -421,6 +451,42 @@ impl FaceLibrary {
                     }
                     Err(error) => return Err(io_error(error)),
                 };
+                output.insert(name.clone(), data);
+            }
+        }
+        Ok(output)
+    }
+
+    /// Inspect render assets without installing them. This permits bundle
+    /// budget checks before any imported assets or Face files are published.
+    ///
+    /// # Errors
+    /// Returns missing, changed, or invalid asset errors.
+    pub fn inspect_assets(
+        &self,
+        face: &FaceDocument,
+        supplied: &BTreeMap<String, Vec<u8>>,
+    ) -> Result<BTreeMap<String, Vec<u8>>, FaceError> {
+        let mut output = BTreeMap::new();
+        if let Some(manifest) = face.as_value()["assets"].as_object() {
+            for (name, asset) in manifest {
+                let data = if let Some(data) = supplied.get(name) {
+                    data.clone()
+                } else {
+                    let digest = asset["sha256"].as_str().unwrap_or_default();
+                    match fs::symlink_metadata(self.asset_dir.join(digest)) {
+                        Ok(_) => self.read_asset(asset)?,
+                        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                            self.read_packaged_asset(asset)?
+                        }
+                        Err(error) => return Err(io_error(error)),
+                    }
+                };
+                Self::verify_asset_bytes(asset, &data)?;
+                crate::bundle::validate_asset_blob(
+                    asset["kind"].as_str().unwrap_or_default(),
+                    &data,
+                )?;
                 output.insert(name.clone(), data);
             }
         }
@@ -723,6 +789,54 @@ mod tests {
 
     fn face() -> FaceDocument {
         FaceDocument::parse(include_str!("../../../src/lumi/face_data/telemetry.json")).unwrap()
+    }
+
+    #[test]
+    fn edited_copies_are_unique_under_concurrent_saves_and_keep_source_unchanged() {
+        let (_, user) = roots();
+        let library = FaceLibrary::embedded(&user);
+        let original = library.get("builtin:telemetry").unwrap();
+        let barrier = std::sync::Arc::new(std::sync::Barrier::new(2));
+        let threads: Vec<_> = (0..2)
+            .map(|_| {
+                let library = library.clone();
+                let original = original.clone();
+                let barrier = std::sync::Arc::clone(&barrier);
+                std::thread::spawn(move || {
+                    barrier.wait();
+                    library.save_edited_copy(&original).unwrap()
+                })
+            })
+            .collect();
+        let mut ids: Vec<_> = threads
+            .into_iter()
+            .map(|thread| thread.join().unwrap())
+            .collect();
+        ids.sort();
+        assert_eq!(ids, ["user:telemetry-edit", "user:telemetry-edit-2"]);
+        assert_eq!(library.get("builtin:telemetry").unwrap(), original);
+        fs::remove_dir_all(user.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn portable_selected_options_do_not_upgrade_legacy_schema_without_a_feature_need() {
+        let original = face();
+        assert_eq!(original.schema_version(), 1);
+        assert_eq!(original.with_options(None).unwrap().schema_version(), 1);
+        assert_eq!(
+            original
+                .with_options(Some(&serde_json::json!({"frequency_unit":"MHz"})))
+                .unwrap()
+                .schema_version(),
+            1
+        );
+        assert_eq!(
+            original
+                .with_options(Some(&serde_json::json!({"time_format":"12h"})))
+                .unwrap()
+                .schema_version(),
+            6
+        );
     }
 
     #[test]
