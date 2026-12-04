@@ -20,6 +20,8 @@ pub struct Controller {
     pub device_error: Option<String>,
     pub preview_error: Option<String>,
     pub progress: Option<Progress>,
+    pub media: Value,
+    pub capacity: Value,
     pub setup_seen: bool,
     files: Bridge,
     owner: Bridge,
@@ -35,6 +37,7 @@ pub struct Controller {
     status_due: Instant,
     pub saved_revision: u64,
     brightness: Option<u64>,
+    library_mode: Option<String>,
 }
 #[derive(PartialEq, Eq)]
 enum SaveIntent {
@@ -67,6 +70,8 @@ impl Controller {
             device_error: None,
             preview_error: None,
             progress: None,
+            media: Value::Null,
+            capacity: Value::Null,
             setup_seen: false,
             files,
             owner,
@@ -82,6 +87,7 @@ impl Controller {
             status_due: Instant::now(),
             saved_revision: 0,
             brightness: None,
+            library_mode: None,
         })
     }
 
@@ -128,8 +134,8 @@ impl Controller {
                 }
             } else {
                 match completed.result {
-                    Ok(status) => {
-                        self.status = status;
+                    Ok(value) => {
+                        self.owner_completed(&completed.operation, value);
                         self.device_error = None;
                     }
                     Err(error) => self.device_error = Some(error),
@@ -178,6 +184,37 @@ impl Controller {
                 }
                 Err(error) => self.preview_error = Some(error),
             }
+        }
+    }
+
+    fn owner_completed(&mut self, operation: &str, value: Value) {
+        match operation {
+            "library" => {
+                self.capacity = value["capacity"].clone();
+                self.media = value;
+                self.media["mode"] =
+                    json!(self.library_mode.take().unwrap_or_else(|| "video".into()));
+                self.notice = "Panel library refreshed.".into();
+            }
+            "capacity" => self.capacity = value,
+            "upload" | "delete" => {
+                if value["status"].is_object() {
+                    self.status = value["status"].clone();
+                }
+                self.media = Value::Null;
+                self.notice = if operation == "upload" {
+                    format!(
+                        "Media stored: {}",
+                        value["destination"].as_str().unwrap_or("")
+                    )
+                } else {
+                    "Selected media deleted. Refresh the library to see remaining files.".into()
+                };
+            }
+            _ => self.status = value,
+        }
+        if operation != "status" {
+            self.status_due = Instant::now();
         }
     }
 
@@ -287,7 +324,16 @@ impl Controller {
         if self.apply.pending() {
             return Err("A Face application is in progress.".into());
         }
+        let mode = if operation == "library" {
+            Some(params["mode"].as_str().unwrap_or("video").to_owned())
+        } else {
+            None
+        };
         self.owner.submit(operation, params)?;
+        if let Some(mode) = mode {
+            self.library_mode = Some(mode);
+            self.media = Value::Null;
+        }
         Ok(())
     }
 
@@ -446,6 +492,35 @@ mod tests {
                 .filter(|operation| *operation == "brightness")
                 .count(),
             1
+        );
+    }
+
+    #[test]
+    fn media_responses_preserve_device_status_and_tag_the_requested_library() {
+        let root = tempfile::tempdir().unwrap();
+        let (mut model, _) = controller(&resources(root.path()));
+        model.status = json!({"state":"ready","brightness":75});
+        model.library_mode = Some("image".into());
+        model.owner_completed(
+            "library",
+            json!({"files":["picture.jpg"],"capacity":[{"free_kb":2048}]}),
+        );
+        assert_eq!(model.status["brightness"], 75);
+        assert_eq!(model.media["mode"], "image");
+        assert_eq!(model.capacity[0]["free_kb"], 2048);
+        model.owner_completed("upload", json!({"destination":"/mnt/SDCARD/img/picture.jpg","status":{"state":"ready","brightness":75,"playing":"picture.jpg"}}));
+        assert_eq!(model.status["playing"], "picture.jpg");
+        assert!(model.media.is_null());
+        assert!(model.notice.contains("picture.jpg"));
+        model.owner_completed("delete", json!({"deleted":["picture.jpg"],"status":{"state":"ready","brightness":75,"playing":null}}));
+        assert_eq!(model.status["brightness"], 75);
+        assert!(model.status["playing"].is_null());
+        let scheduled = Instant::now() + Duration::from_secs(2);
+        model.status_due = scheduled;
+        model.owner_completed("status", json!({"state":"ready"}));
+        assert_eq!(
+            model.status_due, scheduled,
+            "Idle status polling must retain its interval"
         );
     }
 

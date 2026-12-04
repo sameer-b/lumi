@@ -28,6 +28,8 @@ pub fn run(resources: Resources) -> eframe::Result {
             saved_revision: 0,
             brightness: 50,
             dragging_brightness: false,
+            media: crate::media_view::Media::default(),
+            media_open: false,
         }))
     }))
 }
@@ -40,6 +42,8 @@ struct Desktop {
     saved_revision: u64,
     brightness: u64,
     dragging_brightness: bool,
+    media: crate::media_view::Media,
+    media_open: bool,
 }
 enum DialogKind {
     Import,
@@ -103,7 +107,23 @@ impl Desktop {
         let mut actions = Vec::new();
         let applying = self.controller.applying();
         egui::CentralPanel::default().show(context, |ui| {
-            if let Some(gallery) = &mut self.controller.gallery {
+            ui.horizontal(|ui| {
+                ui.selectable_value(&mut self.media_open, false, "Faces");
+                ui.selectable_value(&mut self.media_open, true, "Media");
+            });
+            if self.media_open {
+                if let Some(request) = self.media.show(
+                    ui,
+                    &self.controller.media,
+                    &self.controller.capacity,
+                    self.controller.device_busy(),
+                ) {
+                    let result = self
+                        .controller
+                        .device_operation(request.operation, request.params);
+                    self.result(result);
+                }
+            } else if let Some(gallery) = &mut self.controller.gallery {
                 actions = view::gallery(ui, gallery, applying);
             } else {
                 ui.spinner();
@@ -397,6 +417,8 @@ mod tests {
             saved_revision: 0,
             brightness: 50,
             dragging_brightness: false,
+            media: crate::media_view::Media::default(),
+            media_open: false,
         };
         let deadline = std::time::Instant::now() + Duration::from_secs(5);
         while desktop.controller.gallery.is_none() {
@@ -410,6 +432,8 @@ mod tests {
             let _ = context.run(egui::RawInput::default(), |context| desktop.draw(context));
         }
         assert!(desktop.editor.is_some());
+        desktop.media_open = true;
+        let _ = context.run(egui::RawInput::default(), |context| desktop.draw(context));
         assert!(!root.path().join("application.json").exists());
         assert!(!root.path().join("nonexistent.sock").exists());
     }

@@ -6,6 +6,7 @@ pub mod bridge;
 pub mod controller;
 pub mod editor_view;
 pub mod gallery;
+pub mod media_view;
 pub mod view;
 
 #[cfg(feature = "desktop")]

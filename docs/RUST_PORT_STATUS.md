@@ -150,7 +150,13 @@ only qualified application and the panel's only production owner.
   file picking, visual polish, and accessibility qualification remain. This is
   still a development GUI; no physical display or panel was used to qualify it.
 
-Current automated validation: **184 Rust tests pass** and strict workspace
+The native Media screen now browses stored images/videos, reports capacity,
+plays selected files, confirms individual deletions, and uploads images with
+rotation/name/progress controls. Library/upload responses are kept separate
+from device status, and file lists carry their media type to prevent stale-tab
+actions. Source-video conversion/positioning and media previews remain open.
+
+Current automated validation: **185 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 
