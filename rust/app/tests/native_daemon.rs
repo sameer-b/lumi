@@ -14,7 +14,7 @@ impl Drop for Process {
 #[test]
 fn isolated_native_daemon_serves_status_metrics_and_graceful_shutdown() {
     let directory = tempfile::tempdir().unwrap();
-    let socket = directory.path().join("control.sock");
+    let socket = directory.path().join("runtime/control.sock");
     let mut process = Process(
         Command::new(env!("CARGO_BIN_EXE_lumi-rust"))
             .env("HOME", directory.path())
@@ -155,4 +155,41 @@ fn native_doctor_is_read_only_and_does_not_require_a_running_owner() {
     );
     assert!(!socket.exists());
     assert!(!root.path().join(".config").exists());
+}
+
+#[test]
+fn clients_start_one_native_owner_but_inspection_does_not_start_it() {
+    let root = tempfile::tempdir().unwrap();
+    let socket = root.path().join("runtime/control.sock");
+    let invoke = |arguments: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_lumi-rust"))
+            .env("HOME", root.path())
+            .env("XDG_RUNTIME_DIR", root.path())
+            .args(["--port", "/does-not-exist/lumi-test-panel", "--socket"])
+            .arg(&socket)
+            .args(arguments)
+            .output()
+            .unwrap()
+    };
+    let status = invoke(&["service", "status"]);
+    assert!(!status.status.success());
+    assert!(String::from_utf8_lossy(&status.stdout).contains("not running"));
+    assert!(invoke(&["service", "stop"]).status.success());
+    assert!(!invoke(&["perf", "--json"]).status.success());
+    assert!(!socket.exists());
+    let _ = invoke(&["info"]); // The deliberately missing panel may reject connect.
+    let identity = lumi_service::launcher::probe(&socket).unwrap().unwrap();
+    let _ = invoke(&["info"]);
+    assert_eq!(
+        lumi_service::launcher::probe(&socket).unwrap().unwrap()["pid"],
+        identity["pid"]
+    );
+    let stop = invoke(&["service", "stop", "--keep-display"]);
+    assert!(
+        stop.status.success(),
+        "{}",
+        String::from_utf8_lossy(&stop.stderr)
+    );
+    assert!(String::from_utf8_lossy(&stop.stdout).contains("Service stopped."));
+    assert!(!socket.exists());
 }

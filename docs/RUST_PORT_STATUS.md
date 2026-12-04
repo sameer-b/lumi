@@ -7,6 +7,20 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Native service bootstrap now attaches to healthy API-v1 owners, serializes
+  startup under installer/launch locks, and starts the explicit native executable
+  in a detached session. Systemd is used only when its executable matches;
+  an installed Python unit is never selected by a source Rust build. Incompatible
+  or unhealthy endpoints fail closed without spawning a competing owner.
+  CLI controls and desktop reconnect use this path; status/performance/doctor
+  remain read-only. Stop waits for socket removal. Health replies have a total
+  deadline, including a full socket backlog or trickled records. Existing
+  insecure runtime directories are rejected without changing permissions.
+  Process tests use temporary homes and a deliberately nonexistent serial port.
+  The complete workspace passes 232 tests with all features, strict Clippy,
+  and Rust 1.88 all-target/all-feature checks at this checkpoint. Progress from
+  file operations also survives unrelated owner-status completions.
+
 - `lumi-diagnostics`: native read-only setup/CLI reports, package-aware USB
   guidance, supported-port metadata and ACL-aware permission checks, and owner
   health through the ping endpoint. The native `doctor` CLI supports JSON,
@@ -263,7 +277,7 @@ dependency graph required selecting a Rust-1.88-compatible UUID release.
 - The owner executor still needs complete performance
   fine-grained renderer/transport diagnostics, and the complete native conversion/cache adapters. The service
   loop/executor have not yet been exercised together on
-  the physical device. Remaining CLI commands, automatic service startup,
+  the physical device. Remaining CLI commands,
   release desktop integration, and the remaining desktop workflows
   are still missing. Explicit reset/re-enumeration and manual-port recovery are
   connected in the factory but need physical qualification.

@@ -18,6 +18,7 @@ pub struct Resources {
     pub library: FaceLibrary,
     pub config_dir: PathBuf,
     pub socket: PathBuf,
+    pub launch: Option<lumi_service::launcher::Launch>,
     pub cache_dir: PathBuf,
 }
 pub struct Backend<T = SocketTransport> {
@@ -29,7 +30,7 @@ pub struct Backend<T = SocketTransport> {
 impl Backend<SocketTransport> {
     #[must_use]
     pub fn new(resources: Resources) -> Self {
-        let owner = SocketTransport(resources.socket.clone());
+        let owner = SocketTransport(resources.socket.clone(), resources.launch.clone());
         Self {
             resources,
             owner,
@@ -385,6 +386,7 @@ mod tests {
             config_dir: root.into(),
             cache_dir: root.join("cache"),
             socket: root.join("unused.sock"),
+            launch: None,
         };
         (
             Backend::with_owner(

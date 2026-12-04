@@ -604,6 +604,7 @@ mod tests {
             config_dir: root.path().into(),
             cache_dir: root.path().join("cache"),
             socket: root.path().join("nonexistent.sock"),
+            launch: None,
         };
         let controller = Controller::start(resources, Arc::new(|| {})).unwrap();
         let mut desktop = Desktop::new(controller);
@@ -638,6 +639,7 @@ mod tests {
             config_dir: root.path().into(),
             cache_dir: root.path().join("cache"),
             socket: root.path().join("missing.sock"),
+            launch: None,
         };
         let mut desktop =
             Desktop::new(Controller::start(resources.clone(), Arc::new(|| {})).unwrap());

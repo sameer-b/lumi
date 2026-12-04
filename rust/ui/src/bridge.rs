@@ -20,7 +20,7 @@ pub trait Transport: Send + 'static {
     ) -> Result<Value, String>;
 }
 
-pub struct SocketTransport(pub PathBuf);
+pub struct SocketTransport(pub PathBuf, pub Option<lumi_service::launcher::Launch>);
 impl Transport for SocketTransport {
     fn request(
         &mut self,
@@ -28,6 +28,17 @@ impl Transport for SocketTransport {
         params: Value,
         progress: &mut dyn FnMut(&str, &[Value]),
     ) -> Result<Value, String> {
+        if !matches!(
+            operation,
+            "status" | "metrics" | "ping" | "performance" | "shutdown"
+        ) && let Some(launch) = &self.1
+        {
+            if launch.socket != self.0 {
+                return Err("Service launch socket differs from the client socket.".into());
+            }
+            progress("progress", &[json!("Connecting to Lumi…"), json!(-1.0)]);
+            launch.ensure().map_err(|error| error.to_string())?;
+        }
         lumi_service::client_request(
             &self.0,
             &json!({"version":1,"operation":operation,"params":params}),
@@ -67,7 +78,7 @@ impl Bridge {
     /// # Errors
     /// Returns a thread creation error.
     pub fn start(path: PathBuf, repaint: Arc<dyn Fn() + Send + Sync>) -> std::io::Result<Self> {
-        Self::with_transport(SocketTransport(path), repaint)
+        Self::with_transport(SocketTransport(path, None), repaint)
     }
 
     /// Create a testable client with a fixed one-operation bound. Dropping this
@@ -176,6 +187,10 @@ impl Bridge {
 
     pub fn poll(&self) -> Option<Completed> {
         let completed = self.completed.try_recv().ok()?;
+        self.progress
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take();
         self.busy.store(false, Ordering::Release);
         Some(completed)
     }

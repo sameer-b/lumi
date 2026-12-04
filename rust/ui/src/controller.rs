@@ -3,7 +3,7 @@
 use crate::{
     apply::ApplyQueue,
     backend::{Backend, Resources},
-    bridge::{Bridge, Progress},
+    bridge::{Bridge, Progress, SocketTransport},
     gallery::{Filter, Gallery},
     preview::Preview,
 };
@@ -20,6 +20,7 @@ pub struct Controller {
     pub device_error: Option<String>,
     pub preview_error: Option<String>,
     pub progress: Option<Progress>,
+    progress_lane: ProgressLane,
     pub media: Value,
     pub capacity: Value,
     pub overlay: Value,
@@ -55,6 +56,11 @@ pub struct Controller {
     community_intent: Option<SaveIntent>,
 }
 #[derive(PartialEq, Eq)]
+enum ProgressLane {
+    Files,
+    Owner,
+}
+#[derive(PartialEq, Eq)]
 enum SaveIntent {
     Save,
     Apply,
@@ -75,8 +81,12 @@ impl Controller {
     ) -> Result<Self, String> {
         let files = Bridge::with_transport(Backend::new(resources.clone()), Arc::clone(&repaint))
             .map_err(|error| error.to_string())?;
-        let owner = Bridge::start(resources.socket.clone(), Arc::clone(&repaint))
-            .map_err(|error| error.to_string())?;
+        let connect = resources.launch.is_some();
+        let owner = Bridge::with_transport(
+            SocketTransport(resources.socket.clone(), resources.launch.clone()),
+            Arc::clone(&repaint),
+        )
+        .map_err(|error| error.to_string())?;
         let community_preview = Preview::start(resources.library.clone(), Arc::clone(&repaint))
             .map_err(|error| error.to_string())?;
         let preview = Preview::start_live(
@@ -86,13 +96,17 @@ impl Controller {
             repaint,
         )
         .map_err(|error| error.to_string())?;
-        Self::with_clients(
+        let mut controller = Self::with_clients(
             files,
             owner,
             preview,
             community_preview,
             resources.cache_dir.join("community/v1"),
-        )
+        )?;
+        if connect {
+            controller.owner.submit("connect", json!({}))?;
+        }
+        Ok(controller)
     }
     fn with_clients(
         mut files: Bridge,
@@ -110,6 +124,7 @@ impl Controller {
             device_error: None,
             preview_error: None,
             progress: None,
+            progress_lane: ProgressLane::Owner,
             media: Value::Null,
             capacity: Value::Null,
             overlay: Value::Null,
@@ -147,15 +162,18 @@ impl Controller {
     }
 
     pub fn poll(&mut self) {
-        if let Some(progress) = self
-            .files
-            .take_progress()
-            .or_else(|| self.owner.take_progress())
-        {
+        if let Some(progress) = self.owner.take_progress() {
             self.progress = Some(progress);
+            self.progress_lane = ProgressLane::Owner;
+        }
+        if let Some(progress) = self.files.take_progress() {
+            self.progress = Some(progress);
+            self.progress_lane = ProgressLane::Files;
         }
         if let Some(completed) = self.files.poll() {
-            self.progress = None;
+            if self.progress_lane == ProgressLane::Files {
+                self.progress = None;
+            }
             match completed.result {
                 Ok(value) => {
                     self.error = None;
@@ -200,7 +218,9 @@ impl Controller {
                     Err(error) => self.device_error = Some(error),
                 }
             }
-            self.progress = None;
+            if self.progress_lane == ProgressLane::Owner {
+                self.progress = None;
+            }
         }
         if self.reload_due && !self.files.is_busy() {
             match self.files.submit("desktop.snapshot", json!({})) {
@@ -266,6 +286,15 @@ impl Controller {
 
     fn owner_completed(&mut self, operation: &str, value: Value) {
         match operation {
+            "connect" => {
+                self.notice = if value["state"] == "ready" {
+                    "Panel connected."
+                } else {
+                    "Lumi is running; waiting for the panel."
+                }
+                .into();
+                self.status = value;
+            }
             "metrics" => {
                 self.sensor_samples = value["samples"].clone();
                 self.notice = format!(
@@ -673,6 +702,7 @@ mod tests {
             config_dir: path.into(),
             cache_dir: path.join("cache"),
             socket: path.join("unused.sock"),
+            launch: None,
         }
     }
 

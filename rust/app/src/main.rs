@@ -214,7 +214,7 @@ fn rotation(value: &str) -> std::result::Result<u16, String> {
 
 fn main() -> std::process::ExitCode {
     match run(Args::parse()) {
-        Ok(()) => std::process::ExitCode::SUCCESS,
+        Ok(code) => code,
         Err(error) => {
             eprintln!("lumi: {error}");
             std::process::ExitCode::FAILURE
@@ -236,15 +236,55 @@ fn library() -> Result<FaceLibrary> {
     ))
 }
 
+fn launch(args: &Args) -> Result<lumi_service::launcher::Launch> {
+    let executable = std::env::current_exe()?;
+    let program = std::env::args_os()
+        .next()
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute() && path.canonicalize().ok().as_ref() == Some(&executable))
+        .unwrap_or(executable);
+    let socket = args
+        .socket
+        .clone()
+        .unwrap_or_else(lumi_service::default_control_path);
+    let mut arguments = vec![
+        "--port".into(),
+        args.port.clone().into(),
+        "--size".into(),
+        args.size.clone().into(),
+        "--socket".into(),
+        socket.clone().into_os_string(),
+    ];
+    for (flag, value) in [("--width", args.width), ("--height", args.height)] {
+        if let Some(value) = value {
+            arguments.extend([flag.into(), value.to_string().into()]);
+        }
+    }
+    if args.reset {
+        arguments.push("--reset".into());
+    }
+    arguments.push("daemon".into());
+    Ok(lumi_service::launcher::Launch {
+        program,
+        arguments,
+        environment: std::collections::BTreeMap::default(),
+        socket,
+        log: home()?.join(".cache/lumi/service.log"),
+        activation: Some(home()?.join(".local/share/lumi/activation.lock")),
+        prefer_systemd: args.socket.is_none()
+            && args.port == "AUTO"
+            && args.size == "2.1\""
+            && args.width.is_none()
+            && args.height.is_none()
+            && !args.reset,
+        ready_timeout: Duration::from_secs(5),
+    })
+}
+
 #[allow(clippy::needless_pass_by_value)] // Callers build temporary parameter objects.
 fn request(args: &Args, operation: &str, params: Value) -> Result<Value> {
-    if args.port != "AUTO"
-        || args.size != "2.1\""
-        || args.width.is_some()
-        || args.height.is_some()
-        || args.reset
-    {
-        return Err(io::Error::other("Device options configure the owner service: use them with lumi daemon. Client commands attach to that service without opening another device.").into());
+    if !matches!(operation, "status" | "ping" | "performance" | "shutdown") {
+        launch(args)?.ensure()?;
     }
     Ok(lumi_service::client_request(
         args.socket
@@ -267,7 +307,7 @@ fn text<'a>(value: &'a Value, key: &str) -> &'a str {
 }
 
 #[allow(clippy::too_many_lines, clippy::needless_pass_by_value)] // Own parsed arguments for this process; keep reference CLI mapping together.
-fn run(args: Args) -> Result<()> {
+fn run(args: Args) -> Result<std::process::ExitCode> {
     match &args.command {
         Command::Doctor {
             json,
@@ -291,7 +331,7 @@ fn run(args: Args) -> Result<()> {
                 print!("{}", report.text());
             }
             if !report.ok() {
-                return Err("Resolve the diagnostic errors above, then retry.".into());
+                return Ok(std::process::ExitCode::FAILURE);
             }
         }
         Command::Gui => {
@@ -300,6 +340,7 @@ fn run(args: Args) -> Result<()> {
                 library: library()?,
                 config_dir: home()?.join(".config/lumi"),
                 cache_dir: home()?.join(".cache/lumi"),
+                launch: Some(launch(&args)?),
                 socket: args
                     .socket
                     .clone()
@@ -461,6 +502,18 @@ fn run(args: Args) -> Result<()> {
             action,
             keep_display,
         } => {
+            let socket = args
+                .socket
+                .clone()
+                .unwrap_or_else(lumi_service::default_control_path);
+            if lumi_service::launcher::probe(&socket)?.is_none() {
+                println!("Panel service is not running.");
+                return Ok(if action == "status" {
+                    std::process::ExitCode::FAILURE
+                } else {
+                    std::process::ExitCode::SUCCESS
+                });
+            }
             if action == "status" {
                 let status = request(&args, "status", json!({}))?;
                 println!(
@@ -485,10 +538,21 @@ fn run(args: Args) -> Result<()> {
                 }
                 request(&args, "shutdown", json!({"power_off": !keep_display}))?;
                 println!("Finishing any active transfer and stopping the service…");
+                let deadline = std::time::Instant::now() + Duration::from_secs(300);
+                while socket.exists() {
+                    if std::time::Instant::now() >= deadline {
+                        return Err(
+                            "Service is still stopping; an active transfer may still be finishing."
+                                .into(),
+                        );
+                    }
+                    std::thread::sleep(Duration::from_millis(100));
+                }
+                println!("Service stopped.");
             }
         }
     }
-    Ok(())
+    Ok(std::process::ExitCode::SUCCESS)
 }
 
 fn performance_report(result: &Value, json: bool) -> Result<()> {

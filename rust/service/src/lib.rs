@@ -3,6 +3,7 @@
 //! This intentionally implements the current Python service's newline JSON
 //! protocol before taking ownership of sockets or panel operations.
 
+pub mod launcher;
 pub mod performance;
 pub mod server;
 pub mod session;
@@ -13,7 +14,7 @@ use std::collections::VecDeque;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufRead, BufReader, Write};
 use std::os::fd::AsRawFd;
-use std::os::unix::fs::OpenOptionsExt;
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
@@ -70,18 +71,7 @@ impl ControlSocket {
                 "control socket path has no parent",
             )
         })?;
-        fs::create_dir_all(parent)?;
-        fs::set_permissions(parent, fs::Permissions::from_mode(0o700))?;
-        let metadata = fs::metadata(parent)?;
-        if metadata.uid() != current_uid()? || metadata.mode() & 0o077 != 0 {
-            return Err(io::Error::new(
-                io::ErrorKind::PermissionDenied,
-                format!(
-                    "service directory must be owned by this user and private: {}",
-                    parent.display()
-                ),
-            ));
-        }
+        private_directory(parent)?;
         let lock_path = parent.join("service.lock");
         let lock = OpenOptions::new()
             .create(true)
@@ -112,6 +102,24 @@ impl ControlSocket {
             _lock: lock,
         })
     }
+}
+
+fn private_directory(path: &Path) -> io::Result<()> {
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(path)?;
+    let metadata = fs::metadata(path)?;
+    if metadata.uid() != current_uid()? || metadata.mode() & 0o077 != 0 {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            format!(
+                "service directory must be owned by this user and private: {}",
+                path.display()
+            ),
+        ));
+    }
+    Ok(())
 }
 
 fn current_uid() -> io::Result<u32> {
@@ -290,12 +298,25 @@ pub fn client_request<F>(
     path: impl AsRef<Path>,
     request: &Value,
     timeout: Duration,
+    on_event: F,
+) -> Result<Value, ProtocolError>
+where
+    F: FnMut(&str, &[Value]),
+{
+    let stream = lumi_platform::connect_local(path.as_ref(), timeout)
+        .map_err(|error| ProtocolError(error.to_string()))?;
+    client_request_stream(stream, request, timeout, on_event)
+}
+
+fn client_request_stream<F>(
+    mut stream: UnixStream,
+    request: &Value,
+    timeout: Duration,
     mut on_event: F,
 ) -> Result<Value, ProtocolError>
 where
     F: FnMut(&str, &[Value]),
 {
-    let mut stream = UnixStream::connect(path).map_err(|error| ProtocolError(error.to_string()))?;
     stream
         .set_read_timeout(Some(timeout))
         .map_err(|error| ProtocolError(error.to_string()))?;
@@ -886,6 +907,16 @@ mod tests {
         drop(owner);
         assert!(!path.exists());
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn insecure_existing_runtime_directories_are_rejected_without_changing_permissions() {
+        let root = tempfile::tempdir().unwrap();
+        fs::set_permissions(root.path(), fs::Permissions::from_mode(0o755)).unwrap();
+        let result = ControlSocket::bind(root.path().join("control.sock"));
+        assert!(matches!(result,Err(error) if error.kind()==io::ErrorKind::PermissionDenied));
+        assert_eq!(fs::metadata(root.path()).unwrap().mode() & 0o777, 0o755);
+        assert!(!root.path().join("control.sock").exists());
     }
 
     #[test]
