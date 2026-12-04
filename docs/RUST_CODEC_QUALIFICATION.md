@@ -1,0 +1,67 @@
+# Native codec qualification
+
+The `lumi-media` codec path is under qualification. It is not yet a replacement
+for the installed app's complete media conversion pipeline.
+
+## Current implementation
+
+- H.264: `rusty_h264-encoder` 0.17.4, Constrained Baseline, I420, 24 fps,
+  2.4 Mbps target. The scalar Rust path is selected explicitly; assembly and
+  the crate's process-wide allocator feature are disabled.
+- MP4: `mp4` 0.14.0, one AVC video track, no audio, explicit sync samples and
+  one tick per frame at a 24 Hz track timescale.
+- Encoding streams frames rather than collecting a whole source video. Output
+  is limited to 512 MiB, encoding to 600 seconds, and sample tables to one
+  million frames. The latter bounds metadata growth independently of compressed
+  byte size and still permits over eleven hours at the output frame rate.
+- Image upload: Rust decoders, clockwise rotation, aspect-preserving thumbnails
+  without enlargement, JPEG quality 92 and 4:2:0 sampling. Thumbnail dimensions
+  and unscaled rotation/BGRA buffers have captured Python reference fixtures.
+
+Encoder configuration and implementation were checked in the upstream
+[encoder source](https://github.com/remade-with-rust/rusty_h264) and the downloaded
+crate sources. Dependency feature inspection confirms the codec route does not
+enable `rusty_h264-accel` or `rusty_alloc`.
+
+## Recorded independent check
+
+On 2026-12-03, the qualification example generated a 48-frame moving gradient
+at 480x480. The output was 62,369 bytes, with encoding taking 0.135 seconds on
+the development machine. This is a synthetic correctness check, not a general
+performance comparison.
+
+FFprobe reported H.264 Constrained Baseline, yuv420p, 480x480, 24/1 fps,
+48 frames, and a 2.000-second duration. FFmpeg decoded every frame without
+reporting errors. The complete decoded I420 stream matched the Rust decoder's
+output byte for byte using `cmp`.
+
+Reproduce with a new empty output directory:
+
+```sh
+mkdir -p /tmp/lumi-codec-check
+cargo run --release -p lumi-media --example qualify_encoder -- /tmp/lumi-codec-check/pattern.mp4
+ffprobe -v error -select_streams v:0 \
+  -show_entries stream=codec_name,profile,width,height,pix_fmt,avg_frame_rate,nb_frames \
+  -show_entries format=duration,size -of json /tmp/lumi-codec-check/pattern.mp4
+ffmpeg -v error -i /tmp/lumi-codec-check/pattern.mp4 -an \
+  -pix_fmt yuv420p -f rawvideo /tmp/lumi-codec-check/pattern.ffmpeg-i420
+cmp /tmp/lumi-codec-check/pattern.mp4.rust-i420 /tmp/lumi-codec-check/pattern.ffmpeg-i420
+```
+
+FFmpeg is used here only as an independent verification tool. The native
+encoder and its unit tests do not execute FFmpeg or Python.
+
+## Remaining gates
+
+- Decode and normalize current supported video/GIF inputs with bounded memory.
+- Preserve source timestamps, frame-rate conversion, crop/positioning,
+  rotation, color conversion, conversion-cache leases, and metadata handling.
+- Compare scaled image pixels and encoded-image appearance against reference
+  fixtures. The current Catmull-Rom resampling path has not been declared
+  pixel-equivalent to Pillow's complete reduction/resampling pipeline.
+- Compare real clips and edge cases against the stable pipeline, including
+  short/long durations, motion, high-detail sources, corrupt inputs and errors.
+- Qualify the produced MP4 on the physical supported panel, including looping,
+  overlay persistence, suspend/resume, and restore after service restart.
+
+The complete media port is not finished until these gates pass.

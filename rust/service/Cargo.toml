@@ -16,6 +16,8 @@ lumi-device = { path = "../device" }
 lumi-renderer = { path = "../renderer" }
 lumi-face-core = { path = "../face-core" }
 lumi-protocol = { path = "../protocol" }
+lumi-media = { path = "../media" }
+sha2 = "0.10"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 
 [lints]

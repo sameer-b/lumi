@@ -1,0 +1,217 @@
+//! Image preparation for stored JPEGs and full-panel bitmap transfers.
+
+use image::{DynamicImage, ImageReader, Limits, RgbImage, imageops::FilterType};
+use std::io::{self, BufReader, Read, Seek, Write};
+
+const MAX_DECODE_BYTES: u64 = 512 * 1024 * 1024;
+
+fn decode<R: Read + Seek>(source: R) -> io::Result<DynamicImage> {
+    let mut reader = ImageReader::new(BufReader::new(source)).with_guessed_format()?;
+    let mut limits = Limits::default();
+    limits.max_image_width = Some(65_535);
+    limits.max_image_height = Some(65_535);
+    limits.max_alloc = Some(MAX_DECODE_BYTES);
+    reader.limits(limits);
+    reader.decode().map_err(io::Error::other)
+}
+
+fn rotate(image: DynamicImage, clockwise: u16) -> io::Result<DynamicImage> {
+    match clockwise {
+        0 => Ok(image),
+        90 => Ok(image.rotate90()),
+        180 => Ok(image.rotate180()),
+        270 => Ok(image.rotate270()),
+        _ => Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Rotation must be 0, 90, 180, or 270.",
+        )),
+    }
+}
+
+/// Prepare a stored image with the reference's rotate/convert/thumbnail order.
+/// Thumbnail geometry preserves aspect ratio and never enlarges a small input.
+///
+/// # Errors
+/// Returns decode, resource-limit, or rotation errors.
+pub fn prepare_stored<R: Read + Seek>(source: R, clockwise: u16) -> io::Result<RgbImage> {
+    let image = rotate(decode(source)?, clockwise)?.to_rgb8();
+    let (width, height) = thumbnail_dimensions(image.width(), image.height());
+    if (width, height) == image.dimensions() {
+        Ok(image)
+    } else {
+        Ok(image::imageops::resize(
+            &image,
+            width,
+            height,
+            FilterType::CatmullRom,
+        ))
+    }
+}
+
+/// Encode the panel's stored JPEG format: quality 92 and 4:2:0 chroma sampling.
+///
+/// # Errors
+/// Returns dimension, JPEG, or output I/O errors.
+pub fn write_stored_jpeg(image: &RgbImage, output: impl Write) -> io::Result<()> {
+    if image.width() == 0 || image.height() == 0 || image.width() > 480 || image.height() > 480 {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Stored images must fit the 480x480 thumbnail bound.",
+        ));
+    }
+    let mut encoder = jpeg_encoder::Encoder::new(output, 92);
+    encoder.set_sampling_factor(jpeg_encoder::SamplingFactor::F_2_2);
+    encoder
+        .encode(
+            image.as_raw(),
+            u16::try_from(image.width()).map_err(io::Error::other)?,
+            u16::try_from(image.height()).map_err(io::Error::other)?,
+            jpeg_encoder::ColorType::Rgb,
+        )
+        .map_err(io::Error::other)
+}
+
+/// Prepare the rotated BGRA byte order consumed by the rev C full-bitmap path.
+/// The 8.8-inch panel uses its reference 180-degree orientation correction;
+/// other portrait rev C panels use a 90-degree counterclockwise correction.
+///
+/// # Errors
+/// Returns decode, rotation, or panel-dimension errors.
+pub fn full_panel_bgra<R: Read + Seek>(
+    source: R,
+    clockwise: u16,
+    width: u16,
+    height: u16,
+    eight_inch: bool,
+) -> io::Result<Vec<u8>> {
+    if width == 0 || height == 0 || usize::from(width) * usize::from(height) > 480 * 1920 {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Bitmap dimensions exceed the supported panel bound.",
+        ));
+    }
+    let mut image = rotate(decode(source)?, clockwise)?.to_rgb8();
+    if image.dimensions() != (u32::from(width), u32::from(height)) {
+        image = image::imageops::resize(
+            &image,
+            u32::from(width),
+            u32::from(height),
+            FilterType::CatmullRom,
+        );
+    }
+    let image = if eight_inch {
+        image::imageops::rotate180(&image)
+    } else {
+        image::imageops::rotate270(&image)
+    };
+    let mut bytes = Vec::with_capacity(usize::from(width) * usize::from(height) * 4);
+    for pixel in image.pixels() {
+        bytes.extend_from_slice(&[pixel[2], pixel[1], pixel[0], 255]);
+    }
+    Ok(bytes)
+}
+
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Candidate sizes are clamped to 1..480.
+fn thumbnail_dimensions(width: u32, height: u32) -> (u32, u32) {
+    if width <= 480 && height <= 480 {
+        return (width, height);
+    }
+    let aspect = f64::from(width) / f64::from(height);
+    let candidate = if aspect <= 1.0 {
+        480.0 * aspect
+    } else {
+        480.0 / aspect
+    };
+    let error = |value: f64| {
+        if aspect <= 1.0 {
+            (aspect - value / 480.0).abs()
+        } else if value == 0.0 {
+            0.0
+        } else {
+            (aspect - 480.0 / value).abs()
+        }
+    };
+    let rounded = if error(candidate.floor()) <= error(candidate.ceil()) {
+        candidate.floor()
+    } else {
+        candidate.ceil()
+    };
+    let rounded = rounded.clamp(1.0, 480.0) as u32;
+    if aspect <= 1.0 {
+        (rounded, 480)
+    } else {
+        (480, rounded)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Cursor;
+
+    #[test]
+    fn thumbnails_match_python_geometry_and_preserve_small_image_dimensions() {
+        let cases: Vec<([u32; 2], [u32; 2])> =
+            serde_json::from_str(include_str!("../fixtures/thumbnail-dimensions.json")).unwrap();
+        for (source, expected) in cases {
+            assert_eq!(
+                thumbnail_dimensions(source[0], source[1]),
+                (expected[0], expected[1]),
+                "{source:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn rotations_and_alpha_drop_match_reference_before_jpeg_encoding() {
+        let source = include_bytes!("../fixtures/rgba.png");
+        let cases: Vec<(u16, [u32; 2], Vec<u8>)> =
+            serde_json::from_str(include_str!("../fixtures/rgba-rotations.json")).unwrap();
+        for (rotation, dimensions, expected) in cases {
+            let pixels = prepare_stored(Cursor::new(source), rotation).unwrap();
+            assert_eq!(pixels.dimensions(), (dimensions[0], dimensions[1]));
+            assert_eq!(pixels.into_raw(), expected);
+        }
+        assert!(prepare_stored(Cursor::new(source), 45).is_err());
+    }
+
+    #[test]
+    fn native_jpeg_roundtrips_with_reference_sampling_and_quality() {
+        let image = RgbImage::from_pixel(32, 24, image::Rgb([200, 40, 20]));
+        let mut bytes = Vec::new();
+        write_stored_jpeg(&image, &mut bytes).unwrap();
+        let frame_header = bytes
+            .windows(2)
+            .position(|bytes| bytes == [0xFF, 0xC0])
+            .unwrap();
+        assert_eq!(bytes[frame_header + 11], 0x22);
+        let decoded = image::load_from_memory(&bytes).unwrap().to_rgb8();
+        assert_eq!(decoded.dimensions(), (32, 24));
+        for pixel in decoded.pixels() {
+            for (actual, expected) in pixel.0.into_iter().zip([200_u8, 40, 20]) {
+                assert!(actual.abs_diff(expected) <= 3);
+            }
+        }
+    }
+
+    #[test]
+    fn physical_bitmap_orientation_and_channel_order_match_python_fixtures() {
+        let source = include_bytes!("../fixtures/rgba.png");
+        let cases: Vec<(u16, [u16; 2], bool, Vec<u8>)> =
+            serde_json::from_str(include_str!("../fixtures/rgba-bitmaps.json")).unwrap();
+        for (rotation, dimensions, eight_inch, expected) in cases {
+            let actual = full_panel_bgra(
+                Cursor::new(source),
+                rotation,
+                dimensions[0],
+                dimensions[1],
+                eight_inch,
+            )
+            .unwrap();
+            assert_eq!(
+                actual, expected,
+                "rotation={rotation}, eight_inch={eight_inch}"
+            );
+        }
+    }
+}

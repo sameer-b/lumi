@@ -3,6 +3,7 @@
 //! Media restoration and overlay operations are integrated separately; this
 //! core is not yet an executor for the full service operation surface.
 
+mod media_files;
 pub mod owner;
 
 use lumi_device::{PanelIo, RevCPanel, SubRevision};

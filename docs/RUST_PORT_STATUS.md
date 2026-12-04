@@ -23,6 +23,10 @@ only qualified application and the panel's only production owner.
   failures; integration tests send into a fake sink rather than the panel.
 - `lumi-protocol`: serial command packet, 249-byte bulk packet, BGRA, RGB565,
   brightness, and overlay alpha-mask encoders.
+- `lumi-media`: bounded native H.264/MP4 encoding prototype, independent
+  FFmpeg decode comparison for a generated clip, and Rust image preparation
+  for JPEG uploads/full-panel bitmaps. See `RUST_CODEC_QUALIFICATION.md` for
+  evidence and remaining input/resampling/panel gates.
 - `lumi-platform`: safe Rust interfaces for Linux USB reset, monotonic time,
   and filesystem block counters. Documented FFI calls are isolated in this leaf
   crate; the rest of the workspace retains its unsafe-code ban. Non-USB reset
@@ -83,8 +87,11 @@ only qualified application and the panel's only production owner.
   resume-after-delete, overlay enable/disable, and transactional Face apply with
   rollback. Shared sensor handles serve the metrics endpoint without owning
   the worker's lifetime. Remaining operation adapters are listed below.
+  Image/raw-video uploads, a bounded 128-entry upload-reuse cache, atomic local
+  preview copies, and local bitmap restoration are connected and tested through
+  fake panels. Failed transfers retain the last good local media copy.
 
-Current automated validation: **118 Rust tests pass** and strict workspace
+Current automated validation: **131 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 
@@ -113,15 +120,15 @@ the existing Python test suite or exercise the physical panel.
   isolated Linux syscall boundary, but have not been tested on the physical
   panel. ACK and timing logic also has only fake-I/O coverage. Full restoration
   after reconnect remains for local image and legacy-layout paths.
-- The owner executor still needs upload/cache, local-image rendering/restore,
-  legacy overlay layouts, complete performance diagnostics, and all media
-  adapters. The service loop/executor have not yet been exercised together on
+- The owner executor still needs legacy overlay layouts, complete performance
+  diagnostics, and the complete native conversion/cache adapters. The service
+  loop/executor have not yet been exercised together on
   the physical device. CLI and desktop GUI are also missing.
-- Media inspection, GIF handling, crop / orientation behavior, cache parity,
-  and H.264 encoding are not ported. The current implementation requires
-  FFmpeg with `libx264`; a fully Rust-owned encoder that meets panel playback
-  behavior has not been proven. This is a release blocker for the stated
-  all-Rust target, not an approved dependency exception.
+- Native H.264 encoding now produces independently decoded MP4 samples, but
+  video inspection/decode, GIF timing, positioning, complete cache parity, and
+  scaled-image pixel parity remain. Physical playback of native codec output
+  has not been proven. The installed Python app still uses FFmpeg/libx264;
+  the native media path must pass its remaining gates before replacing it.
 - Existing settings, media, Faces, favorites, tags, and applied state have not
   been migrated or tested from a clean account. No Rust package or installer is
   built. Python has not been removed from the tree or runtime.

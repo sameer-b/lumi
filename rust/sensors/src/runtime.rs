@@ -84,8 +84,17 @@ impl HubRuntime {
 
     /// Stop the worker and wait for its current provider poll to finish.
     pub fn close(&mut self) {
-        self.shared.stop.store(true, Ordering::Release);
-        self.shared.wake.notify_all();
+        {
+            // Hold the wait mutex while changing the predicate. Otherwise a
+            // worker can observe stop=false, miss notify_all, then sleep forever.
+            let _guard = self
+                .shared
+                .hub
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            self.shared.stop.store(true, Ordering::Release);
+            self.shared.wake.notify_all();
+        }
         if let Some(worker) = self.worker.take() {
             let _ = worker.join();
         }
@@ -221,6 +230,23 @@ mod tests {
                 },
             )])
         }
+    }
+
+    #[test]
+    fn idle_workers_never_miss_shutdown_notification() {
+        let (completed, observed) = std::sync::mpsc::channel();
+        let worker = thread::spawn(move || {
+            for _ in 0..200 {
+                let mut runtime = HubRuntime::start(Vec::new()).unwrap();
+                thread::yield_now();
+                runtime.close();
+            }
+            completed.send(()).unwrap();
+        });
+        observed
+            .recv_timeout(Duration::from_secs(10))
+            .expect("idle sensor shutdown lost its wake notification");
+        worker.join().unwrap();
     }
 
     #[test]
