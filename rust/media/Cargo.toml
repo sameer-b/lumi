@@ -7,6 +7,11 @@ rust-version.workspace = true
 description = "Rust media preparation for Lumi panels"
 
 [dependencies]
+fs2 = "0.4"
+sha2 = "0.10"
+serde_json = "1"
+tempfile = "3"
+libc = "0.2"
 mp4 = "0.14"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp", "tiff"] }
 jpeg-encoder = "0.6.1"
@@ -14,7 +19,6 @@ rusty_h264-common = { version = "=0.17.4", default-features = false, features = 
 rusty_h264-encoder = { version = "=0.17.4", default-features = false, features = ["std"] }
 
 [dev-dependencies]
-serde_json = "1"
 rusty_h264-decoder = { version = "=0.17.4", default-features = false, features = ["std"] }
 
 [lints]

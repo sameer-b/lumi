@@ -17,6 +17,16 @@ for the installed app's complete media conversion pipeline.
 - Image upload: Rust decoders, clockwise rotation, aspect-preserving thumbnails
   without enlargement, JPEG quality 92 and 4:2:0 sampling. Thumbnail dimensions
   and unscaled rotation/BGRA buffers have captured Python reference fixtures.
+- GIF prototype: one-pass streaming decode, fixed-size scaling, clockwise
+  rotation, limited-range BT.601 conversion, and constant-rate frame selection.
+  Its variable-delay regression fixture includes zero/10/20 ms delays and a
+  long hold. The native and reference clips both produce 45 frames with the
+  same color sequence; captured luma values agree within one byte. This does
+  not yet qualify arbitrary GIF disposal/transparency or scaled pixels.
+- Conversion cache: serialized leases, SHA-256 verification, atomic output and
+  metadata publication, changed-source detection, 128-entry/512 MiB pruning,
+  and failure cleanup. Native recipes have a separate key namespace so they
+  cannot reuse old libx264 output during qualification.
 
 Encoder configuration and implementation were checked in the upstream
 [encoder source](https://github.com/remade-with-rust/rusty_h264) and the downloaded
@@ -53,7 +63,8 @@ encoder and its unit tests do not execute FFmpeg or Python.
 
 ## Remaining gates
 
-- Decode and normalize current supported video/GIF inputs with bounded memory.
+- Decode and normalize current supported video inputs with bounded memory;
+  broaden GIF disposal, transparency, timing, and malicious-input coverage.
 - Preserve source timestamps, frame-rate conversion, crop/positioning,
   rotation, color conversion, conversion-cache leases, and metadata handling.
 - Compare scaled image pixels and encoded-image appearance against reference

@@ -25,7 +25,11 @@ only qualified application and the panel's only production owner.
   brightness, and overlay alpha-mask encoders.
 - `lumi-media`: bounded native H.264/MP4 encoding prototype, independent
   FFmpeg decode comparison for a generated clip, and Rust image preparation
-  for JPEG uploads/full-panel bitmaps. See `RUST_CODEC_QUALIFICATION.md` for
+  for JPEG uploads/full-panel bitmaps. A leased, hash-verified conversion cache
+  now has atomic publication, changed-source rejection, bounded LRU eviction,
+  and cross-process locking. Native GIF conversion streams decoded frames into
+  the encoder; a variable-delay fixture matches reference frame selection.
+  See `RUST_CODEC_QUALIFICATION.md` for
   evidence and remaining input/resampling/panel gates.
 - `lumi-platform`: safe Rust interfaces for Linux USB reset, monotonic time,
   and filesystem block counters. Documented FFI calls are isolated in this leaf
@@ -91,7 +95,7 @@ only qualified application and the panel's only production owner.
   preview copies, and local bitmap restoration are connected and tested through
   fake panels. Failed transfers retain the last good local media copy.
 
-Current automated validation: **131 Rust tests pass** and strict workspace
+Current automated validation: **138 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 
