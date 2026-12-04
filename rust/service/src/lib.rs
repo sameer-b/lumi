@@ -151,6 +151,29 @@ pub fn wire_metrics(
     params: &Value,
     now: f64,
 ) -> Result<Value, ProtocolError> {
+    let keys = metric_keys(params)?;
+    let Some(hub) = hub else {
+        return Ok(json!({"available": false, "samples": {}}));
+    };
+    encode_metric_samples(&hub.snapshot(&keys, true, now))
+}
+
+/// Serialize live metrics through a shared sampler handle without owning its worker.
+///
+/// # Errors
+/// Returns the same validation and response-size errors as [`wire_metrics`].
+pub fn wire_metrics_from_handle(
+    hub: Option<&lumi_sensors::runtime::HubHandle>,
+    params: &Value,
+) -> Result<Value, ProtocolError> {
+    let keys = metric_keys(params)?;
+    let Some(hub) = hub else {
+        return Ok(json!({"available": false, "samples": {}}));
+    };
+    encode_metric_samples(&hub.snapshot(&keys, true))
+}
+
+fn metric_keys(params: &Value) -> Result<Vec<String>, ProtocolError> {
     let Some(object) = params.as_object() else {
         return Err(ProtocolError(
             "Metrics requests need at most 64 printable channel IDs.".into(),
@@ -189,14 +212,16 @@ pub fn wire_metrics(
             "Metrics requests need at most 64 printable channel IDs.".into(),
         ));
     }
-    let Some(hub) = hub else {
-        return Ok(json!({"available": false, "samples": {}}));
-    };
-    let samples = hub.snapshot(&keys, true, now);
+    Ok(keys)
+}
+
+fn encode_metric_samples(
+    samples: &std::collections::BTreeMap<String, lumi_sensors::Sample>,
+) -> Result<Value, ProtocolError> {
     let mut history_limit = lumi_sensors::HISTORY;
     loop {
         let mut encoded_samples = Map::new();
-        for (key, sample) in &samples {
+        for (key, sample) in samples {
             let history: Vec<f64> = sample
                 .history
                 .iter()
@@ -887,6 +912,30 @@ mod tests {
             );
         }
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn shared_runtime_metrics_keep_wire_contract_and_stop_with_owner() {
+        let mut runtime = lumi_sensors::runtime::HubRuntime::start(vec![Box::new(
+            lumi_sensors::hub::ClockProvider,
+        )])
+        .unwrap();
+        let handle = runtime.handle();
+        let metrics =
+            wire_metrics_from_handle(Some(&handle), &json!({"keys":["clock.time"]})).unwrap();
+        assert_eq!(metrics["available"], true);
+        assert!(metrics["samples"]["clock.time"]["text"].is_string());
+        assert_eq!(metrics["samples"]["clock.time"]["age_s"], 0.0);
+        assert_eq!(metrics["samples"]["clock.time"]["stale"], false);
+        assert!(wire_metrics_from_handle(Some(&handle), &json!({"extra":true})).is_err());
+        runtime.close();
+        let stopped =
+            wire_metrics_from_handle(Some(&handle), &json!({"keys":["clock.time"]})).unwrap();
+        assert_eq!(stopped["samples"], json!({}));
+        assert_eq!(
+            wire_metrics_from_handle(None, &json!({})).unwrap(),
+            json!({"available":false,"samples":{}})
+        );
     }
 
     #[test]

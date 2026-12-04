@@ -78,9 +78,13 @@ only qualified application and the panel's only production owner.
   retain their descriptor until execution completes, even after client exit.
   A panel session core now ports lazy connection, power/backlight distinctions,
   explicit wake, shutdown policy, status, and five-second reconnect delays.
-  This core is not yet the complete operation executor or restore pipeline.
+  An `OwnerSession` executor now connects that core to live Face rendering,
+  saved selections, timestamps, stored-media playback/list/capacity/delete,
+  resume-after-delete, overlay enable/disable, and transactional Face apply with
+  rollback. Shared sensor handles serve the metrics endpoint without owning
+  the worker's lifetime. Remaining operation adapters are listed below.
 
-Current automated validation: **109 Rust tests pass** and strict workspace
+Current automated validation: **118 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 
@@ -94,24 +98,25 @@ the existing Python test suite or exercise the physical panel.
   still an exit gate.
 - The renderer has no production preview GUI, clipping / mask golden harness,
   or on-panel visual qualification. Its frame-refresh and clock-boundary
-  policies are tested but are not wired into a running panel session.
+  policies are connected to the owner executor and tested through fake panels;
+  no production Rust daemon executable is installed.
 - The Rust settings store supports playback/activity and overlay schemas, but
   is not connected to default paths or the complete restore workflow. State validators
   still need exhaustive Python ISO timestamp fixtures. Application names and
   identifiers use a Rust Unicode 16 printability table captured from the Python
   reference, including private-use and separator rejection.
-- The Rust SensorHub runner is connected to the live Face controller, but no
-  running daemon owns that controller yet.
+- The Rust SensorHub runner is connected to the live Face controller and owner
+  executor, with separately cloneable service snapshot handles.
   Default providers now include lm-sensors and NVIDIA. Exhaustive reference
   fixtures for channel aliases and preview UI flow remain.
 - USB reset/cooldown recovery and startup retry are implemented through the
   isolated Linux syscall boundary, but have not been tested on the physical
   panel. ACK and timing logic also has only fake-I/O coverage. Full restoration
-  after reconnect remains, and the service executor is not connected to this crate.
-- The Rust service loop has only a generic executor contract; no Rust panel
-  session currently implements the operations. Applied timestamps are persisted
-  by the settings facade but are not wired into operation results. CLI and
-  desktop GUI are also missing.
+  after reconnect remains for local image and legacy-layout paths.
+- The owner executor still needs upload/cache, local-image rendering/restore,
+  legacy overlay layouts, complete performance diagnostics, and all media
+  adapters. The service loop/executor have not yet been exercised together on
+  the physical device. CLI and desktop GUI are also missing.
 - Media inspection, GIF handling, crop / orientation behavior, cache parity,
   and H.264 encoding are not ported. The current implementation requires
   FFmpeg with `libx264`; a fully Rust-owned encoder that meets panel playback

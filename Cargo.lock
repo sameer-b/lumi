@@ -459,9 +459,13 @@ dependencies = [
 name = "lumi-service"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "fs2",
  "libc",
  "lumi-device",
+ "lumi-face-core",
+ "lumi-protocol",
+ "lumi-renderer",
  "lumi-sensors",
  "lumi-settings",
  "serde_json",

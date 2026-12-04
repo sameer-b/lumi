@@ -1,0 +1,1177 @@
+//! Service owner integrating persistence, stored media, and live Face rendering.
+
+use super::{ConnectionState, PanelPower, PanelSessionCore};
+use crate::{ProgressSender, Request, server::OperationExecutor};
+use chrono::Local;
+use lumi_device::{Capacity, OverlayProfile, OverlayTiming, OverlayTransfer, PanelIo, RevCPanel};
+use lumi_face_core::{FaceDocument, editor::FaceEditor, library::FaceLibrary};
+use lumi_protocol::EncodedOverlay;
+use lumi_renderer::{
+    RenderAssets,
+    live::{LiveError, LiveFace},
+    refresh::FrameOutcome,
+};
+use lumi_sensors::runtime::{HubHandle, HubRuntime};
+use lumi_settings::{overlay::OverlayStore, state::StateStore};
+use serde_json::{Map, Value, json};
+use std::io;
+use std::time::{Duration, Instant};
+
+pub trait PanelBackend: PanelPower {
+    /// Play a stored media path, optionally stopping the decoder first.
+    ///
+    /// # Errors
+    /// Returns a panel transport error.
+    fn play(&mut self, path: &str, image: bool, stop_first: bool) -> io::Result<bool>;
+    /// Stop the decoder and confirm its acknowledgment.
+    ///
+    /// # Errors
+    /// Returns a panel transport error.
+    fn stop(&mut self) -> io::Result<bool>;
+    /// Read the panel's directory listing.
+    ///
+    /// # Errors
+    /// Returns a panel transport error.
+    fn list(&mut self, path: &str) -> io::Result<(Vec<String>, Vec<String>)>;
+    /// Read storage counters.
+    ///
+    /// # Errors
+    /// Returns a panel transport error.
+    fn capacity(&mut self) -> io::Result<Vec<Capacity>>;
+    /// Delete a stored path; this firmware does not acknowledge deletion.
+    ///
+    /// # Errors
+    /// Returns a panel transport error.
+    fn delete(&mut self, path: &str) -> io::Result<()>;
+    /// Establish/refresh the persistent overlay.
+    ///
+    /// # Errors
+    /// Returns a panel transport error.
+    fn overlay(
+        &mut self,
+        frame: &EncodedOverlay,
+        timing: OverlayTiming,
+    ) -> io::Result<OverlayTransfer>;
+    /// Hide the persistent overlay using the firmware-safe nonempty mask.
+    ///
+    /// # Errors
+    /// Returns a panel transport error.
+    fn clear_overlay(&mut self) -> io::Result<()>;
+}
+
+impl<T: PanelIo> PanelBackend for RevCPanel<T> {
+    fn play(&mut self, path: &str, image: bool, stop_first: bool) -> io::Result<bool> {
+        if image {
+            self.play_image(path, stop_first)
+        } else {
+            self.play_video(path, stop_first)
+        }
+    }
+    fn stop(&mut self) -> io::Result<bool> {
+        self.stop_media(20)
+    }
+    fn list(&mut self, path: &str) -> io::Result<(Vec<String>, Vec<String>)> {
+        self.list_directory(path)
+    }
+    fn capacity(&mut self) -> io::Result<Vec<Capacity>> {
+        RevCPanel::capacity(self)
+    }
+    fn delete(&mut self, path: &str) -> io::Result<()> {
+        self.delete_file(path)
+    }
+    fn overlay(
+        &mut self,
+        frame: &EncodedOverlay,
+        timing: OverlayTiming,
+    ) -> io::Result<OverlayTransfer> {
+        self.push_overlay_with_timing(frame, timing)
+    }
+    fn clear_overlay(&mut self) -> io::Result<()> {
+        RevCPanel::clear_overlay(self)
+    }
+}
+
+enum OwnerError {
+    Message(String),
+    Transport(io::Error),
+}
+type Result<T> = std::result::Result<T, OwnerError>;
+
+impl From<io::Error> for OwnerError {
+    fn from(error: io::Error) -> Self {
+        Self::Transport(error)
+    }
+}
+impl From<lumi_settings::SettingsError> for OwnerError {
+    fn from(error: lumi_settings::SettingsError) -> Self {
+        Self::Message(error.to_string())
+    }
+}
+impl From<lumi_face_core::FaceError> for OwnerError {
+    fn from(error: lumi_face_core::FaceError) -> Self {
+        Self::Message(error.to_string())
+    }
+}
+impl From<LiveError> for OwnerError {
+    fn from(error: LiveError) -> Self {
+        match error {
+            LiveError::Transport(error) => Self::Transport(error),
+            error => Self::Message(error.to_string()),
+        }
+    }
+}
+
+/// Not yet installable: upload/conversion, local images, legacy layouts and
+/// diagnostics still need their remaining adapters before production cutover.
+pub struct OwnerSession<P: PanelBackend, F> {
+    core: PanelSessionCore<P>,
+    factory: F,
+    state: StateStore,
+    overlay: OverlayStore,
+    library: FaceLibrary,
+    hub: HubRuntime,
+    live: Option<LiveFace>,
+    face_id: Option<String>,
+    playing: Option<String>,
+    next_frame: Option<Instant>,
+    size: String,
+    timing: OverlayTiming,
+    last_profile: Option<OverlayProfile>,
+}
+
+impl<P, F> OwnerSession<P, F>
+where
+    P: PanelBackend,
+    F: FnMut(u8) -> io::Result<P>,
+{
+    #[must_use]
+    pub fn new(
+        factory: F,
+        state: StateStore,
+        overlay: OverlayStore,
+        library: FaceLibrary,
+        hub: HubRuntime,
+        size: &str,
+        dimensions: (u16, u16),
+    ) -> Self {
+        Self {
+            core: PanelSessionCore::new(state.clone(), dimensions.0, dimensions.1),
+            factory,
+            state,
+            overlay,
+            library,
+            hub,
+            size: size.into(),
+            live: None,
+            face_id: None,
+            playing: None,
+            next_frame: None,
+            timing: OverlayTiming::Conservative,
+            last_profile: None,
+        }
+    }
+
+    #[must_use]
+    pub fn sensor_handle(&self) -> HubHandle {
+        self.hub.handle()
+    }
+
+    fn status(&mut self) -> Result<Value> {
+        let mut status = self.core.status().map_err(OwnerError::Message)?;
+        status["face_id"] = json!(self.face_id);
+        status["playing"] = json!(self.playing);
+        Ok(status)
+    }
+
+    fn deactivate(&mut self) {
+        let _ = self.hub.activate(Vec::<String>::new(), None);
+        self.live = None;
+        self.face_id = None;
+        self.next_frame = None;
+    }
+
+    fn lost(&mut self, error: &str) {
+        self.deactivate();
+        self.playing = None;
+        self.core.lost(error, Instant::now());
+    }
+
+    fn prepare_overlay(&self, config: &Value) -> Result<Option<LiveFace>> {
+        if config["enabled"] == false {
+            return Ok(None);
+        }
+        if config["layout"] != "face" {
+            return Err(OwnerError::Message(
+                "Legacy overlay layout is not yet connected to the Rust owner.".into(),
+            ));
+        }
+        if self.size != "2.1\"" || self.core.dimensions != (480, 480) {
+            return Err(OwnerError::Message(
+                "Faces currently support the 2.1-inch round 480×480 panel only.".into(),
+            ));
+        }
+        let definition = FaceDocument::from_value(config["face"]["definition"].clone())?;
+        let options = &config["face"]["options"];
+        let compiled = definition.compile(Some(options))?;
+        let explicit_interval = options.get("update_interval").is_some()
+            || definition.as_value()["defaults"]
+                .get("update_interval")
+                .is_some();
+        let interval = explicit_interval.then_some(compiled.interval_seconds);
+        let assets = RenderAssets::with_system_default(self.library.render_assets(&definition)?)
+            .map_err(|error| OwnerError::Message(error.to_string()))?;
+        Ok(Some(LiveFace::new(compiled, assets, interval)?))
+    }
+
+    fn restore_overlay(&mut self, config: &Value, prepared: Option<LiveFace>) {
+        self.live = prepared;
+        self.face_id = if config["enabled"] == true && config["layout"] == "face" {
+            config["face"]["id"].as_str().map(str::to_owned)
+        } else {
+            None
+        };
+        self.timing = if config["transfer_mode"] != "conservative" && self.size == "2.1\"" {
+            OverlayTiming::Rom89TwoInch
+        } else {
+            OverlayTiming::Conservative
+        };
+        self.next_frame = self
+            .live
+            .as_ref()
+            .map(|_| Instant::now() + Duration::from_secs(2));
+        if self.live.is_none() {
+            let _ = self.hub.activate(Vec::<String>::new(), None);
+        }
+    }
+
+    fn connect(&mut self) -> Result<Value> {
+        if self.core.panel.is_some() || self.core.state == ConnectionState::PoweredOff {
+            return self.status();
+        }
+        if self
+            .core
+            .next_connect
+            .is_some_and(|deadline| Instant::now() < deadline)
+        {
+            return Err(OwnerError::Message(self.core.error.clone()));
+        }
+        let setup = (|| {
+            let config = self.overlay.read()?.value;
+            let prepared = self.prepare_overlay(&config)?;
+            self.core
+                .connect(Instant::now(), &mut self.factory)
+                .map_err(OwnerError::Message)?;
+            let last = self.state.playback()?.value;
+            if let Some(path) = last["device_name"].as_str() {
+                if self.panel()?.play(path, last["kind"] == "image", false)? {
+                    self.playing = Some(path.into());
+                }
+            }
+            self.restore_overlay(&config, prepared);
+            self.status()
+        })();
+        if let Err(error) = &setup {
+            let message = match error {
+                OwnerError::Message(message) => message.clone(),
+                OwnerError::Transport(error) => error.to_string(),
+            };
+            self.lost(&message);
+        }
+        setup
+    }
+
+    fn panel(&mut self) -> Result<&mut P> {
+        self.core.panel_mut().map_err(OwnerError::Message)
+    }
+
+    fn ensure(&mut self) -> Result<()> {
+        self.connect()?;
+        self.panel()?;
+        Ok(())
+    }
+
+    fn record(&mut self, kind: &str, name: &str, id: Option<&str>) {
+        match self.state.record_application(kind, name, id) {
+            Ok(()) => self.core.activity_error.clear(),
+            Err(error) => self.core.activity_error = error.to_string().chars().take(320).collect(),
+        }
+    }
+
+    fn send_live(&mut self, live: &mut LiveFace, timing: OverlayTiming) -> Result<FrameOutcome> {
+        let panel = self
+            .core
+            .panel
+            .as_mut()
+            .ok_or_else(|| OwnerError::Message("Panel is not connected.".into()))?;
+        let mut profile = None;
+        let result = live.tick(&self.hub, Local::now().naive_local(), |frame| {
+            profile = Some(panel.overlay(frame, timing)?.profile);
+            Ok(())
+        })?;
+        if let Some(profile) = profile {
+            self.last_profile = Some(profile);
+        }
+        Ok(result)
+    }
+
+    fn face_selection(
+        &self,
+        id: &str,
+        options: Option<&Value>,
+    ) -> Result<(Value, Value, FaceDocument, LiveFace)> {
+        let definition = self.library.get(id)?;
+        let old = self.overlay.read()?.value;
+        let previous = old
+            .get("face_options")
+            .and_then(Value::as_object)
+            .and_then(|options| options.get(id));
+        let chosen =
+            definition.normalized_options(options.filter(|value| !value.is_null()).or(previous))?;
+        let requested = chosen.clone();
+        let mut raw = definition.as_value().clone();
+        if ["backing_enabled", "backing_color", "backing_opacity"]
+            .iter()
+            .any(|field| chosen.get(*field).is_some())
+        {
+            raw["schema_version"] = json!(definition.schema_version().max(4));
+        }
+        let definition = FaceDocument::from_value(raw)?;
+        let bake = [
+            "font_family",
+            "font_style",
+            "time_format",
+            "update_interval",
+            "backing_shape_enabled",
+            "backing_padding",
+            "backing_radius",
+            "backing_border_color",
+            "backing_border_width",
+        ]
+        .iter()
+        .any(|field| chosen.get(*field).is_some());
+        let (definition, active_options) = if bake {
+            let editor = FaceEditor::new(&definition, Some(&chosen), Some(id))?;
+            let definition = FaceDocument::from_value(editor.document().clone())?;
+            let active = definition.normalized_options(None)?;
+            (definition, active)
+        } else {
+            (definition, chosen)
+        };
+        let mut candidate = old.clone();
+        candidate["enabled"] = json!(true);
+        candidate["layout"] = json!("face");
+        candidate["face"] =
+            json!({"id":id,"definition":definition.as_value(),"options":active_options});
+        let mut saved = candidate
+            .get("face_options")
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default();
+        saved.insert(id.into(), requested);
+        candidate["face_options"] = Value::Object(saved);
+        let mut live = self
+            .prepare_overlay(&candidate)?
+            .ok_or_else(|| OwnerError::Message("Face renderer is unavailable.".into()))?;
+        live.check_budget()?;
+        Ok((old, candidate, definition, live))
+    }
+
+    fn apply_face(&mut self, id: &str, options: Option<&Value>) -> Result<Value> {
+        let (old, candidate, definition, mut live) = self.face_selection(id, options)?;
+        if self.core.panel.is_none() {
+            self.overlay.save_face_selection(&candidate, id)?;
+            return self.status();
+        }
+        let old_timing = self.timing;
+        let timing = if candidate["transfer_mode"] != "conservative" && self.size == "2.1\"" {
+            OverlayTiming::Rom89TwoInch
+        } else {
+            OverlayTiming::Conservative
+        };
+        let attempt = (|| {
+            if self.send_live(&mut live, timing)? != FrameOutcome::Sent {
+                return Err(OwnerError::Message(
+                    "Face frame could not be sent; see the service log.".into(),
+                ));
+            }
+            self.overlay.save_face_selection(&candidate, id)?;
+            Ok(())
+        })();
+        if let Err(error) = attempt {
+            if matches!(error, OwnerError::Transport(_)) {
+                return Err(error);
+            }
+            let OwnerError::Message(message) = error else {
+                unreachable!()
+            };
+            let recovered = (|| {
+                if old["enabled"] == true {
+                    let mut previous = match self.live.take() {
+                        Some(live) => live,
+                        None => self.prepare_overlay(&old)?.ok_or_else(|| {
+                            OwnerError::Message("Previous renderer is unavailable.".into())
+                        })?,
+                    };
+                    previous.reset();
+                    if self.send_live(&mut previous, old_timing)? != FrameOutcome::Sent {
+                        return Err(OwnerError::Message(
+                            "Previous overlay could not be sent.".into(),
+                        ));
+                    }
+                    self.live = Some(previous);
+                } else {
+                    self.panel()?.clear_overlay()?;
+                    self.deactivate();
+                }
+                self.overlay.save_face_selection(&old, id)?;
+                self.next_frame = self.live.as_ref().map(|live| {
+                    Instant::now()
+                        + live
+                            .interval(Local::now().naive_local())
+                            .max(Duration::from_millis(100))
+                });
+                Ok(())
+            })();
+            return match recovered {
+                Ok(()) => Err(OwnerError::Message(format!(
+                    "Face change failed ({message}); previous overlay restored."
+                ))),
+                Err(OwnerError::Transport(error)) => Err(OwnerError::Transport(error)),
+                Err(OwnerError::Message(recovery)) => Err(OwnerError::Message(format!(
+                    "Face change failed ({message}); recovery also failed ({recovery}). Check the service log."
+                ))),
+            };
+        }
+        self.timing = timing;
+        self.face_id = Some(id.into());
+        self.next_frame = Some(
+            Instant::now()
+                + live
+                    .interval(Local::now().naive_local())
+                    .max(Duration::from_millis(100)),
+        );
+        self.live = Some(live);
+        self.record("face", definition.name(), Some(id));
+        self.status()
+    }
+
+    fn play(&mut self, path: &str, image: bool) -> Result<Value> {
+        self.ensure()?;
+        if !self.panel()?.play(path, image, true)? {
+            return Err(OwnerError::Message(
+                "Panel did not confirm playback.".into(),
+            ));
+        }
+        self.state.save_playback(&json!({"kind":if image {"image"} else {"video"},"path":path,"device_name":path,"rotate":0}))?;
+        self.playing = Some(path.into());
+        let config = self.overlay.read()?.value;
+        let live = self.prepare_overlay(&config)?;
+        self.restore_overlay(&config, live);
+        self.record(
+            if image { "img" } else { "video" },
+            path.rsplit('/').next().unwrap_or(path),
+            Some(path),
+        );
+        self.status()
+    }
+
+    fn library(&mut self, image: bool, requested: Option<&str>) -> Result<Value> {
+        self.ensure()?;
+        let directory = if image {
+            "/mnt/SDCARD/img"
+        } else {
+            "/mnt/SDCARD/video"
+        };
+        let (mut directories, mut files) = self.panel()?.list(requested.unwrap_or(directory))?;
+        if requested.is_none() {
+            directories.clear();
+            if !image {
+                let uploads = self.state.uploads()?.value;
+                for upload in uploads
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                {
+                    if upload.starts_with("/mnt/SDCARD/video/") {
+                        let base = upload.rsplit('/').next().unwrap_or(upload).to_owned();
+                        if !files.contains(&base) {
+                            files.push(base);
+                        }
+                    }
+                }
+            }
+        }
+        let capacity = capacities(self.panel()?.capacity()?);
+        Ok(json!({"files":files,"directories":directories,"capacity":capacity}))
+    }
+
+    fn set_brightness(&mut self, value: Option<&Value>) -> Result<Value> {
+        let level = value
+            .and_then(Value::as_u64)
+            .filter(|level| *level <= 100)
+            .ok_or_else(|| {
+                OwnerError::Message("Brightness must be an integer between 0 and 100.".into())
+            })?;
+        self.ensure()?;
+        self.panel()?.brightness(
+            u8::try_from(level).map_err(|_| OwnerError::Message("Invalid brightness.".into()))?,
+        )?;
+        self.state.save_brightness(&json!(level))?;
+        self.status()
+    }
+
+    fn dispatch(&mut self, request: &Request, progress: &ProgressSender) -> Result<Value> {
+        let params = Params(&request.params);
+        match request.operation.as_str() {
+            "status" => {
+                params.only(&[])?;
+                self.status()
+            }
+            "connect" => {
+                params.only(&[])?;
+                self.connect()
+            }
+            "brightness" => {
+                params.only(&["level"])?;
+                self.set_brightness(request.params.get("level"))
+            }
+            "screen_on" => {
+                params.only(&[])?;
+                self.core.request_screen_on();
+                self.ensure()?;
+                let brightness = self.state.brightness()?.value.as_u64().unwrap_or(100);
+                self.panel()?
+                    .brightness(u8::try_from(brightness).unwrap_or(100))?;
+                self.status()
+            }
+            "screen_off" => {
+                params.only(&[])?;
+                self.ensure()?;
+                self.panel()?.brightness(0)?;
+                self.status()
+            }
+            "power_off" => {
+                params.only(&[])?;
+                self.ensure()?;
+                self.panel()?.power_off()?;
+                self.core.panel = None;
+                self.core.state = ConnectionState::PoweredOff;
+                self.playing = None;
+                self.deactivate();
+                self.status()
+            }
+            "stop" => {
+                params.only(&[])?;
+                self.ensure()?;
+                if !self.panel()?.stop()? {
+                    return Err(OwnerError::Message(
+                        "Panel did not confirm stopping playback.".into(),
+                    ));
+                }
+                self.playing = None;
+                self.status()
+            }
+            "play" => {
+                params.only(&["name", "mode"])?;
+                let image = params.image_mode()?;
+                let path = media_path(params.string("name", None)?, image)?;
+                self.play(&path, image)
+            }
+            "capacity" => {
+                params.only(&[])?;
+                self.ensure()?;
+                Ok(capacities(self.panel()?.capacity()?))
+            }
+            "library" => {
+                params.only(&["mode", "path"])?;
+                self.library(params.image_mode()?, params.optional_string("path")?)
+            }
+            "apply_face" => {
+                params.only(&["face_id", "options"])?;
+                progress.publish(json!({"event":"progress","args":["Applying Face…",-1.0]}));
+                self.apply_face(
+                    params.string("face_id", None)?,
+                    request.params.get("options"),
+                )
+            }
+            "configure_overlay" => {
+                params.only(&["enabled"])?;
+                let enabled = params.boolean("enabled", true)?;
+                self.configure_overlay(enabled)
+            }
+            "delete" => {
+                params.only(&["names", "mode", "all_files", "resume"])?;
+                self.delete(
+                    request.params.get("names").unwrap_or(&Value::Null),
+                    params.image_mode()?,
+                    params.boolean("all_files", false)?,
+                    params.boolean("resume", false)?,
+                    progress,
+                )
+            }
+            _ => Err(OwnerError::Message(format!(
+                "Operation {} is not yet connected to the Rust owner.",
+                request.operation
+            ))),
+        }
+    }
+
+    fn delete(
+        &mut self,
+        names: &Value,
+        image: bool,
+        all_files: bool,
+        resume: bool,
+        progress: &ProgressSender,
+    ) -> Result<Value> {
+        let names = names
+            .as_array()
+            .filter(|names| names.len() <= 256 && names.iter().all(Value::is_string))
+            .ok_or_else(|| OwnerError::Message("Provide at most 256 file names.".into()))?;
+        let mut names: Vec<String> = names
+            .iter()
+            .filter_map(Value::as_str)
+            .map(str::to_owned)
+            .collect();
+        self.ensure()?;
+        if all_files {
+            names = self.library(image, None)?["files"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(str::to_owned)
+                .collect();
+        }
+        let targets = names
+            .iter()
+            .map(|name| media_path(name, image))
+            .collect::<Result<Vec<_>>>()?;
+        let killed = self
+            .playing
+            .as_ref()
+            .is_some_and(|playing| targets.contains(playing));
+        if killed {
+            let _ = self.panel()?.stop()?;
+        }
+        let count = u32::try_from(targets.len())
+            .map_err(|_| OwnerError::Message("Too many media files.".into()))?;
+        for (index, path) in targets.iter().enumerate() {
+            self.panel()?.delete(path)?;
+            self.state.forget_upload(path)?;
+            let current = u32::try_from(index + 1)
+                .map_err(|_| OwnerError::Message("Too many media files.".into()))?;
+            progress.publish(json!({"event":"progress", "args":[format!("Deleting {current}/{count}…"),f64::from(current)/f64::from(count)]}));
+        }
+        if killed {
+            self.state.clear_playback()?;
+            self.playing = None;
+            if resume {
+                let files = self.library(image, None)?;
+                for name in files["files"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                {
+                    let path = media_path(name, image)?;
+                    if !targets.contains(&path) {
+                        self.play(&path, image)?;
+                        break;
+                    }
+                }
+            }
+        }
+        Ok(json!({"deleted":targets,"status":self.status()?}))
+    }
+
+    fn configure_overlay(&mut self, enabled: bool) -> Result<Value> {
+        let config = self.overlay.set_enabled(enabled)?;
+        self.face_id = None;
+        if self.core.panel.is_none() {
+            self.deactivate();
+            return self.status();
+        }
+        if enabled {
+            let mut live = self
+                .prepare_overlay(&config)?
+                .ok_or_else(|| OwnerError::Message("Overlay renderer is unavailable.".into()))?;
+            let timing = if config["transfer_mode"] != "conservative" && self.size == "2.1\"" {
+                OverlayTiming::Rom89TwoInch
+            } else {
+                OverlayTiming::Conservative
+            };
+            if self.send_live(&mut live, timing)? != FrameOutcome::Sent {
+                return Err(OwnerError::Message(
+                    "Overlay frame could not be sent; see the service log.".into(),
+                ));
+            }
+            self.restore_overlay(&config, Some(live));
+            self.next_frame = self.live.as_ref().map(|live| {
+                Instant::now()
+                    + live
+                        .interval(Local::now().naive_local())
+                        .max(Duration::from_millis(100))
+            });
+        } else {
+            self.deactivate();
+            self.panel()?.clear_overlay()?;
+        }
+        let name = if enabled {
+            config["face"]["definition"]["name"]
+                .as_str()
+                .unwrap_or("Overlay")
+        } else {
+            "Overlay off"
+        };
+        self.record("overlay", name, None);
+        self.status()
+    }
+
+    fn idle(&mut self) -> Result<()> {
+        if self.core.state == ConnectionState::PoweredOff {
+            return Ok(());
+        }
+        if self.core.panel.is_none() {
+            if self
+                .core
+                .next_connect
+                .is_none_or(|deadline| Instant::now() >= deadline)
+            {
+                self.connect()?;
+            }
+            return Ok(());
+        }
+        if self.live.as_ref().is_some_and(|live| {
+            self.next_frame
+                .is_some_and(|deadline| Instant::now() >= deadline)
+                || live.clock_changed(Local::now().naive_local())
+        }) {
+            if let Some(mut live) = self.live.take() {
+                let result = self.send_live(&mut live, self.timing);
+                self.next_frame = Some(
+                    Instant::now()
+                        + live
+                            .interval(Local::now().naive_local())
+                            .max(Duration::from_millis(100)),
+                );
+                self.live = Some(live);
+                result?;
+            }
+        }
+        Ok(())
+    }
+}
+
+impl<P, F> OperationExecutor for OwnerSession<P, F>
+where
+    P: PanelBackend + 'static,
+    F: FnMut(u8) -> io::Result<P> + Send + 'static,
+{
+    fn execute(
+        &mut self,
+        request: Request,
+        progress: ProgressSender,
+    ) -> std::result::Result<Value, String> {
+        match self.dispatch(&request, &progress) {
+            Ok(value) => Ok(value),
+            Err(OwnerError::Message(message)) => Err(message),
+            Err(OwnerError::Transport(error)) => {
+                self.lost(&error.to_string());
+                Err(error.to_string())
+            }
+        }
+    }
+    fn tick(&mut self) -> std::result::Result<(), String> {
+        match self.idle() {
+            Ok(()) => Ok(()),
+            Err(OwnerError::Message(message)) => Err(message),
+            Err(OwnerError::Transport(error)) => {
+                self.lost(&error.to_string());
+                Err(error.to_string())
+            }
+        }
+    }
+    fn close(&mut self, power_off: bool) {
+        self.deactivate();
+        self.hub.close();
+        let _ = self.core.close(power_off);
+        self.playing = None;
+    }
+}
+
+fn capacities(values: Vec<Capacity>) -> Value {
+    Value::Array(values.into_iter().map(|value| json!({"total_kb":value.total_kb,"used_kb":value.used_kb,"free_kb":value.free_kb})).collect())
+}
+
+fn media_path(name: &str, image: bool) -> Result<String> {
+    if name.is_empty() || name.chars().count() > 4096 {
+        return Err(OwnerError::Message(
+            "A nonempty file name is required (maximum 4096 characters).".into(),
+        ));
+    }
+    if !name.is_ascii() {
+        return Err(OwnerError::Message(
+            "Panel file names must use ASCII characters.".into(),
+        ));
+    }
+    Ok(if name.starts_with('/') {
+        name.into()
+    } else {
+        format!("/mnt/SDCARD/{}/{name}", if image { "img" } else { "video" })
+    })
+}
+
+struct Params<'a>(&'a Map<String, Value>);
+impl<'a> Params<'a> {
+    fn only(&self, allowed: &[&str]) -> Result<()> {
+        if let Some(key) = self.0.keys().find(|key| !allowed.contains(&key.as_str())) {
+            return Err(OwnerError::Message(format!("Unexpected parameter: {key}")));
+        }
+        Ok(())
+    }
+    fn string(&self, key: &str, fallback: Option<&'a str>) -> Result<&'a str> {
+        self.0
+            .get(key)
+            .map_or(fallback, Value::as_str)
+            .ok_or_else(|| OwnerError::Message(format!("{key} must be a string.")))
+    }
+    fn optional_string(&self, key: &str) -> Result<Option<&'a str>> {
+        match self.0.get(key) {
+            None | Some(Value::Null) => Ok(None),
+            Some(Value::String(value)) => Ok(Some(value)),
+            _ => Err(OwnerError::Message(format!("{key} must be a string."))),
+        }
+    }
+    fn boolean(&self, key: &str, fallback: bool) -> Result<bool> {
+        self.0
+            .get(key)
+            .map_or(Some(fallback), Value::as_bool)
+            .ok_or_else(|| OwnerError::Message(format!("{key} must be a boolean.")))
+    }
+    fn image_mode(&self) -> Result<bool> {
+        match self.string("mode", Some("video"))? {
+            "video" => Ok(false),
+            "image" => Ok(true),
+            _ => Err(OwnerError::Message(
+                "Library must be video or image.".into(),
+            )),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use std::path::PathBuf;
+    use std::sync::{Arc, Mutex};
+
+    #[derive(Default)]
+    struct FakeState {
+        events: Vec<String>,
+        overlays: usize,
+        fail_overlay: bool,
+        sabotage_lock: Option<PathBuf>,
+    }
+    struct FakePanel(Arc<Mutex<FakeState>>);
+    impl PanelPower for FakePanel {
+        fn brightness(&mut self, level: u8) -> io::Result<()> {
+            self.0
+                .lock()
+                .unwrap()
+                .events
+                .push(format!("brightness:{level}"));
+            Ok(())
+        }
+        fn power_off(&mut self) -> io::Result<()> {
+            self.0.lock().unwrap().events.push("power_off".into());
+            Ok(())
+        }
+        fn dimensions(&self) -> (u16, u16) {
+            (480, 480)
+        }
+        fn info(&self) -> String {
+            "Fake connected panel".into()
+        }
+    }
+    impl PanelBackend for FakePanel {
+        fn play(&mut self, path: &str, image: bool, stop_first: bool) -> io::Result<bool> {
+            self.0
+                .lock()
+                .unwrap()
+                .events
+                .push(format!("play:{path}:{image}:{stop_first}"));
+            Ok(true)
+        }
+        fn stop(&mut self) -> io::Result<bool> {
+            self.0.lock().unwrap().events.push("stop".into());
+            Ok(true)
+        }
+        fn list(&mut self, path: &str) -> io::Result<(Vec<String>, Vec<String>)> {
+            self.0.lock().unwrap().events.push(format!("list:{path}"));
+            Ok((vec!["folder".into()], vec!["visible.mp4".into()]))
+        }
+        fn capacity(&mut self) -> io::Result<Vec<Capacity>> {
+            Ok(vec![Capacity {
+                total_kb: 100,
+                used_kb: 40,
+                free_kb: 60,
+            }])
+        }
+        fn delete(&mut self, path: &str) -> io::Result<()> {
+            self.0.lock().unwrap().events.push(format!("delete:{path}"));
+            Ok(())
+        }
+        fn overlay(
+            &mut self,
+            frame: &EncodedOverlay,
+            _: OverlayTiming,
+        ) -> io::Result<OverlayTransfer> {
+            assert_eq!(frame.bgra.len(), 480 * 480 * 4);
+            let mut state = self.0.lock().unwrap();
+            state.overlays += 1;
+            if state.fail_overlay {
+                state.fail_overlay = false;
+                return Err(io::Error::from(io::ErrorKind::BrokenPipe));
+            }
+            if let Some(path) = &state.sabotage_lock {
+                if state.overlays == 1 {
+                    fs::remove_file(path)?;
+                    fs::create_dir(path)?;
+                } else if state.overlays == 2 {
+                    fs::remove_dir(path)?;
+                }
+            }
+            Ok(OverlayTransfer {
+                profile: OverlayProfile::Responsive,
+                color_reply: "seq_png_init_sucess".into(),
+                mask_reply: "mask_success".into(),
+            })
+        }
+        fn clear_overlay(&mut self) -> io::Result<()> {
+            self.0.lock().unwrap().events.push("clear_overlay".into());
+            Ok(())
+        }
+    }
+    type Factory = Box<dyn FnMut(u8) -> io::Result<FakePanel> + Send>;
+    type TestOwner = OwnerSession<FakePanel, Factory>;
+
+    fn owner() -> (TestOwner, PathBuf, Arc<Mutex<FakeState>>) {
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!("lumi-owner-{unique}"));
+        let state = Arc::new(Mutex::new(FakeState::default()));
+        let factory_state = Arc::clone(&state);
+        let factory: Factory = Box::new(move |brightness| {
+            factory_state
+                .lock()
+                .unwrap()
+                .events
+                .push(format!("connect:{brightness}"));
+            Ok(FakePanel(Arc::clone(&factory_state)))
+        });
+        let library = FaceLibrary::new(
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../src/lumi/face_data"),
+            root.join("faces"),
+        )
+        .with_asset_dir(root.join("assets"));
+        let overlay = OverlayStore::new(root.join("overlay.json")).unwrap();
+        let hub = HubRuntime::start(vec![Box::new(lumi_sensors::hub::ClockProvider)]).unwrap();
+        (
+            OwnerSession::new(
+                factory,
+                StateStore::new(&root),
+                overlay,
+                library,
+                hub,
+                "2.1\"",
+                (480, 480),
+            ),
+            root,
+            state,
+        )
+    }
+
+    fn call(
+        owner: &mut TestOwner,
+        operation: &str,
+        params: Value,
+    ) -> std::result::Result<Value, String> {
+        let (progress, _reader) = ProgressSender::channel();
+        let Value::Object(params) = params else {
+            panic!("test parameters must be an object");
+        };
+        owner.execute(
+            Request {
+                operation: operation.into(),
+                params,
+            },
+            progress,
+        )
+    }
+
+    #[test]
+    fn disconnected_selection_restores_then_applies_with_timestamp_and_live_frames() {
+        let (mut owner, root, state) = owner();
+        assert_eq!(
+            call(&mut owner, "status", json!({})).unwrap()["state"],
+            "disconnected"
+        );
+        let saved = call(
+            &mut owner,
+            "apply_face",
+            json!({"face_id":"builtin:minimal-focus"}),
+        )
+        .unwrap();
+        assert_eq!(saved["state"], "disconnected");
+        assert_eq!(state.lock().unwrap().overlays, 0);
+        let connected = call(&mut owner, "connect", json!({})).unwrap();
+        assert_eq!(connected["face_id"], "builtin:minimal-focus");
+        owner.next_frame = Some(Instant::now());
+        owner.tick().unwrap();
+        assert_eq!(state.lock().unwrap().overlays, 1);
+        let applied = call(
+            &mut owner,
+            "apply_face",
+            json!({"face_id":"builtin:minimal-focus"}),
+        )
+        .unwrap();
+        assert_eq!(applied["last_applied"]["kind"], "face");
+        assert_eq!(applied["last_applied"]["id"], "builtin:minimal-focus");
+        owner.close(false);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn serial_failure_drops_owner_without_sending_restore_into_broken_stream() {
+        let (mut owner, root, state) = owner();
+        call(&mut owner, "connect", json!({})).unwrap();
+        state.lock().unwrap().fail_overlay = true;
+        assert!(
+            call(
+                &mut owner,
+                "apply_face",
+                json!({"face_id":"builtin:minimal-focus"})
+            )
+            .is_err()
+        );
+        assert_eq!(state.lock().unwrap().overlays, 1);
+        let status = call(&mut owner, "status", json!({})).unwrap();
+        assert_eq!(status["state"], "recovering");
+        assert!(owner.live.is_none());
+        assert_eq!(
+            owner.overlay.read().unwrap().value["face"]["id"],
+            "builtin:default-performance"
+        );
+        owner.tick().unwrap();
+        assert_eq!(state.lock().unwrap().overlays, 1);
+        owner.close(false);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn persistence_failure_restores_previous_visual_and_saved_selection() {
+        let (mut owner, root, state) = owner();
+        call(&mut owner, "connect", json!({})).unwrap();
+        state.lock().unwrap().sabotage_lock = Some(root.join("overlay.json.lock"));
+        let error = call(
+            &mut owner,
+            "apply_face",
+            json!({"face_id":"builtin:minimal-focus"}),
+        )
+        .unwrap_err();
+        assert!(error.contains("previous overlay restored"), "{error}");
+        assert_eq!(state.lock().unwrap().overlays, 2);
+        assert_eq!(
+            owner.face_id.as_deref(),
+            Some("builtin:default-performance")
+        );
+        assert_eq!(
+            owner.overlay.read().unwrap().value["face"]["id"],
+            "builtin:default-performance"
+        );
+        owner.close(false);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn library_merges_hidden_video_uploads_and_image_paths_use_firmware_img_directory() {
+        let (mut owner, root, state) = owner();
+        owner
+            .state
+            .log_upload("/mnt/SDCARD/video/hidden.mp4")
+            .unwrap();
+        let library = call(&mut owner, "library", json!({})).unwrap();
+        assert_eq!(library["files"], json!(["visible.mp4", "hidden.mp4"]));
+        assert_eq!(library["directories"], json!([]));
+        let played = call(
+            &mut owner,
+            "play",
+            json!({"name":"photo.jpg","mode":"image"}),
+        )
+        .unwrap();
+        assert_eq!(played["playing"], "/mnt/SDCARD/img/photo.jpg");
+        assert!(
+            state
+                .lock()
+                .unwrap()
+                .events
+                .iter()
+                .any(|event| event == "play:/mnt/SDCARD/img/photo.jpg:true:true")
+        );
+        owner.close(false);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn invalid_parameters_are_rejected_before_opening_panel() {
+        let (mut owner, root, state) = owner();
+        assert!(call(&mut owner, "brightness", json!({"level":true})).is_err());
+        assert!(call(&mut owner, "connect", json!({"unexpected":1})).is_err());
+        assert!(call(&mut owner, "play", json!({"name":"file", "mode":"invalid"})).is_err());
+        assert_eq!(state.lock().unwrap().events, Vec::<String>::new());
+        owner.close(false);
+        if root.exists() {
+            fs::remove_dir_all(root).unwrap();
+        }
+    }
+
+    #[test]
+    fn deleting_playing_media_stops_first_updates_history_and_resumes_remaining_file() {
+        let (mut owner, root, state) = owner();
+        owner
+            .state
+            .log_upload("/mnt/SDCARD/video/visible.mp4")
+            .unwrap();
+        owner
+            .state
+            .log_upload("/mnt/SDCARD/video/hidden.mp4")
+            .unwrap();
+        call(&mut owner, "play", json!({"name":"visible.mp4"})).unwrap();
+        let deleted = call(
+            &mut owner,
+            "delete",
+            json!({"names":["visible.mp4"],"resume":true}),
+        )
+        .unwrap();
+        assert_eq!(deleted["deleted"], json!(["/mnt/SDCARD/video/visible.mp4"]));
+        assert_eq!(deleted["status"]["playing"], "/mnt/SDCARD/video/hidden.mp4");
+        assert_eq!(
+            owner.state.uploads().unwrap().value,
+            json!(["/mnt/SDCARD/video/hidden.mp4"])
+        );
+        let events = state.lock().unwrap().events.clone();
+        let stop = events.iter().position(|event| event == "stop").unwrap();
+        let deletion = events
+            .iter()
+            .position(|event| event == "delete:/mnt/SDCARD/video/visible.mp4")
+            .unwrap();
+        assert!(stop < deletion);
+        owner.close(false);
+        fs::remove_dir_all(root).unwrap();
+    }
+}

@@ -179,7 +179,18 @@ pub fn default_hub() -> SensorHub {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum HubError {
     InvalidInterval,
+    Closed,
 }
+
+impl std::fmt::Display for HubError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(match self {
+            Self::InvalidInterval => "Sensor update delay must be between 2 and 60 seconds.",
+            Self::Closed => "Sensor hub is closed.",
+        })
+    }
+}
+impl std::error::Error for HubError {}
 
 struct ProviderState {
     provider: Option<Box<dyn SensorProvider>>,
@@ -222,6 +233,18 @@ pub struct SensorHub {
 }
 
 impl SensorHub {
+    pub(crate) fn clear(&mut self) {
+        self.active.clear();
+        self.active_interval = None;
+        self.preview_expiry.clear();
+        self.registry.clear();
+        self.fresh.clear();
+        for state in &mut self.providers {
+            state.data.clear();
+            state.sampled_at = None;
+            state.due_at = 0.0;
+        }
+    }
     #[must_use]
     pub fn new(providers: Vec<Box<dyn SensorProvider>>) -> Self {
         Self {

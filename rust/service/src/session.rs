@@ -3,6 +3,8 @@
 //! Media restoration and overlay operations are integrated separately; this
 //! core is not yet an executor for the full service operation surface.
 
+pub mod owner;
+
 use lumi_device::{PanelIo, RevCPanel, SubRevision};
 use lumi_settings::state::StateStore;
 use serde_json::{Value, json};

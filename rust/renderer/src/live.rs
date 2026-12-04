@@ -95,6 +95,71 @@ impl LiveFace {
         &self.keys
     }
 
+    /// Check normal and extreme reference readings before committing a Face.
+    ///
+    /// # Errors
+    /// Returns render errors or a Face-mask budget violation.
+    pub fn check_budget(&mut self) -> Result<(), LiveError> {
+        for extreme in [false, true] {
+            let mut metrics = RenderMetrics::default();
+            for (key, value, unit, rate) in [
+                (
+                    "cpu.freq",
+                    if extreme { 5999.0 } else { 4250.0 },
+                    "MHz",
+                    0.0,
+                ),
+                ("cpu.temp", if extreme { 100.0 } else { 55.0 }, "°C", 0.55),
+                ("gpu.temp", if extreme { 100.0 } else { 60.0 }, "°C", 0.6),
+                (
+                    "cpu.load",
+                    if extreme { 100.0 } else { 42.0 },
+                    "%",
+                    if extreme { 1.0 } else { 0.42 },
+                ),
+                (
+                    "mem.load",
+                    if extreme { 100.0 } else { 36.0 },
+                    "%",
+                    if extreme { 1.0 } else { 0.36 },
+                ),
+                ("mem.used", if extreme { 128.0 } else { 12.5 }, "GB", 0.36),
+            ] {
+                metrics.samples.insert(
+                    key.into(),
+                    crate::Sample {
+                        value: Some(value),
+                        unit: unit.into(),
+                        rate,
+                        text: None,
+                    },
+                );
+            }
+            for (key, text) in [
+                ("clock.time", if extreme { "23:58" } else { "14:35" }),
+                ("clock.date", "Nov 29"),
+            ] {
+                metrics.samples.insert(
+                    key.into(),
+                    crate::Sample {
+                        text: Some(text.into()),
+                        ..crate::Sample::default()
+                    },
+                );
+            }
+            let pixels = self
+                .renderer
+                .render(&self.face, &metrics, &self.assets, 480, 480)
+                .map_err(LiveError::Render)?;
+            let frame = lumi_protocol::encode_overlay(&pixels, 480, 480, 65_000)
+                .map_err(|error| LiveError::Invalid(error.to_string()))?;
+            if frame.mask.len() / 5 > crate::refresh::FACE_MASK_BUDGET {
+                return Err(LiveError::Invalid("Face is too complex for the panel's overlay mask (limit 350 runs). Simplify its widgets or backings.".into()));
+            }
+        }
+        Ok(())
+    }
+
     /// Poll through the shared hub, render, and send only changed/due frames.
     ///
     /// # Errors
@@ -107,9 +172,7 @@ impl LiveFace {
         send: impl FnMut(&EncodedOverlay) -> io::Result<()>,
     ) -> Result<FrameOutcome, LiveError> {
         hub.activate(self.keys.clone(), self.sensor_interval)
-            .map_err(|_| {
-                LiveError::Invalid("Sensor update delay must be between 2 and 60 seconds.".into())
-            })?;
+            .map_err(|error| LiveError::Invalid(error.to_string()))?;
         let metrics = RenderMetrics::from(&hub.snapshot(&self.keys, false));
         self.render_tick(&metrics, now, send)
     }
@@ -291,5 +354,12 @@ mod tests {
             restored.keys(),
             ["clock.custom", "clock.date", "clock.time"]
         );
+    }
+
+    #[test]
+    fn preflight_rejects_fragmented_faces_before_transfer() {
+        let mut live = clock_face();
+        live.face.widgets = (0..32).map(|index| json!({"type":"plate", "rect":[index * 2,0,1,400],"radius":0,"color":"#FFFFFF","alpha":255})).collect();
+        assert!(matches!(live.check_budget(), Err(LiveError::Invalid(_))));
     }
 }

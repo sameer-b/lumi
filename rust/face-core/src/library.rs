@@ -328,6 +328,36 @@ impl FaceLibrary {
         crate::bundle::write_bundle(path, &face, &assets, None)
     }
 
+    /// Load validated assets for an active Face snapshot, materializing packaged
+    /// fonts/artwork only when their content-addressed user copy is absent.
+    ///
+    /// # Errors
+    /// Returns an error for missing, changed, symlinked, or invalid assets.
+    pub fn render_assets(
+        &self,
+        face: &FaceDocument,
+    ) -> Result<BTreeMap<String, Vec<u8>>, FaceError> {
+        let mut output = BTreeMap::new();
+        if let Some(manifest) = face.as_value().get("assets").and_then(Value::as_object) {
+            for (name, asset) in manifest {
+                let path = self
+                    .asset_dir
+                    .join(asset["sha256"].as_str().unwrap_or_default());
+                let data = match fs::symlink_metadata(path) {
+                    Ok(_) => self.read_asset(asset)?,
+                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                        let data = self.read_packaged_asset(asset)?;
+                        self.install_asset(asset, &data)?;
+                        data
+                    }
+                    Err(error) => return Err(io_error(error)),
+                };
+                output.insert(name.clone(), data);
+            }
+        }
+        Ok(output)
+    }
+
     fn read_asset(&self, manifest: &Value) -> Result<Vec<u8>, FaceError> {
         let digest = manifest
             .get("sha256")
@@ -721,6 +751,11 @@ mod tests {
         let edited = crate::editor::FaceEditor::new(&source, None, None).unwrap();
         let face = FaceDocument::from_value(edited.document().clone()).unwrap();
         let library = FaceLibrary::new(&builtin, &user).with_asset_dir(&asset_root);
+        let render_assets = library.render_assets(&face).unwrap();
+        assert_eq!(
+            render_assets["lumi-oxanium"],
+            crate::font_catalog::bytes("oxanium").unwrap()
+        );
         let id = library.save_new(&face).unwrap();
         let digest = face.as_value()["assets"]["lumi-oxanium"]["sha256"]
             .as_str()

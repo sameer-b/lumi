@@ -21,6 +21,12 @@ pub struct HubRuntime {
     worker: Option<JoinHandle<()>>,
 }
 
+/// Cloneable access to snapshots/activation without owning the sampler thread.
+#[derive(Clone)]
+pub struct HubHandle {
+    shared: Arc<Shared>,
+}
+
 impl HubRuntime {
     /// Start a scheduler worker. It remains idle until a layout or preview asks
     /// for sensor channels.
@@ -61,29 +67,19 @@ impl HubRuntime {
         I: IntoIterator<Item = S>,
         S: Into<String>,
     {
-        let now = self.shared.epoch.elapsed().as_secs_f64();
-        self.shared
-            .hub
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .activate(keys, interval, now)?;
-        self.shared.wake.notify_one();
-        Ok(())
+        self.handle().activate(keys, interval)
     }
 
     /// Read a stable snapshot. Preview reads acquire a temporary fast-sampling lease.
     pub fn snapshot<S: AsRef<str>>(&self, keys: &[S], preview: bool) -> BTreeMap<String, Sample> {
-        let now = self.shared.epoch.elapsed().as_secs_f64();
-        let result = self
-            .shared
-            .hub
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .snapshot(keys, preview, now);
-        if preview {
-            self.shared.wake.notify_one();
+        self.handle().snapshot(keys, preview)
+    }
+
+    #[must_use]
+    pub fn handle(&self) -> HubHandle {
+        HubHandle {
+            shared: Arc::clone(&self.shared),
         }
-        result
     }
 
     /// Stop the worker and wait for its current provider poll to finish.
@@ -93,6 +89,57 @@ impl HubRuntime {
         if let Some(worker) = self.worker.take() {
             let _ = worker.join();
         }
+        self.shared
+            .hub
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
+    }
+}
+
+impl HubHandle {
+    /// Activate channels without acquiring ownership of the worker's lifetime.
+    ///
+    /// # Errors
+    /// Returns `HubError::Closed` after owner shutdown, or `InvalidInterval`.
+    pub fn activate<I, S>(&self, keys: I, interval: Option<f64>) -> Result<(), HubError>
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        let mut hub = self
+            .shared
+            .hub
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if self.shared.stop.load(Ordering::Acquire) {
+            return Err(HubError::Closed);
+        }
+        hub.activate(keys, interval, self.shared.epoch.elapsed().as_secs_f64())?;
+        self.shared.wake.notify_one();
+        Ok(())
+    }
+
+    /// Read snapshots for rendering or service clients; shutdown returns no samples.
+    pub fn snapshot<S: AsRef<str>>(&self, keys: &[S], preview: bool) -> BTreeMap<String, Sample> {
+        if self.shared.stop.load(Ordering::Acquire) {
+            return BTreeMap::new();
+        }
+        let now = self.shared.epoch.elapsed().as_secs_f64();
+        let mut hub = self
+            .shared
+            .hub
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if self.shared.stop.load(Ordering::Acquire) {
+            return BTreeMap::new();
+        }
+        let result = hub.snapshot(keys, preview, now);
+        drop(hub);
+        if preview {
+            self.shared.wake.notify_one();
+        }
+        result
     }
 }
 
@@ -241,5 +288,22 @@ mod tests {
             assert!(!snapshot.contains_key("test.value"));
         });
         runtime.close();
+    }
+
+    #[test]
+    fn cloned_handles_cannot_restart_sampling_after_owner_shutdown() {
+        let mut runtime = HubRuntime::start(vec![Box::new(crate::hub::ClockProvider)]).unwrap();
+        let handle = runtime.handle();
+        let second = handle.clone();
+        assert!(
+            handle
+                .snapshot(&["clock.time"], true)
+                .contains_key("clock.time")
+        );
+        runtime.close();
+        assert!(second.snapshot(&["clock.time"], true).is_empty());
+        assert_eq!(handle.activate(["clock.time"], None), Err(HubError::Closed));
+        drop(runtime);
+        assert!(handle.snapshot(&["clock.time"], false).is_empty());
     }
 }
