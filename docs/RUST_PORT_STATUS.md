@@ -59,6 +59,10 @@ only qualified application and the panel's only production owner.
   fallback. Newer embedded Face schemas remain protected from fallback or
   overwrite. Settings symlinks retain the target's locks/backups and are not
   replaced by atomic writes.
+  Gallery favorites/tags now use the same locked store, preserve extension
+  fields and favorite ordering, enforce the reference's Face/tag/ASCII-storage
+  budgets, and normalize with captured Unicode 16 full case folding. There are
+  54 captured Python normalization fixtures plus persistence/schema tests.
 - `lumi-sensors`: initial Linux `/proc` and `sysfs` CPU, memory, frequency,
   temperature, disk/swap, and clock sampling, plus a deterministic scheduler
   core matching
@@ -106,9 +110,14 @@ only qualified application and the panel's only production owner.
   Bounded shared performance recording exposes process CPU/RSS/context switches,
   operation durations/failures, and owner tick durations through the v1 endpoint.
 
-Current automated validation: **143 Rust tests pass** and strict workspace
+Current automated validation: **148 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
+
+The workspace requires Rust 1.88 because its current image/compression
+dependencies require that compiler. All targets also pass a locked dependency
+check and workspace tests on 1.88.0. CI now includes stable and 1.88.0 native test jobs, with strict
+Clippy and formatting checks on stable.
 
 ## Known parity gaps
 

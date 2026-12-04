@@ -1,5 +1,7 @@
 //! Atomic, process-locked JSON settings with schema guards and backup recovery.
 
+mod casefold;
+pub mod gallery;
 pub mod overlay;
 mod printable;
 pub mod state;
