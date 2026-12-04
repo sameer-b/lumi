@@ -17,8 +17,6 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 jpeg-encoder = "0.6.1"
 rusty_h264-common = { version = "=0.17.4", default-features = false, features = ["std"] }
 rusty_h264-encoder = { version = "=0.17.4", default-features = false, features = ["std"] }
-
-[dev-dependencies]
 rusty_h264-decoder = { version = "=0.17.4", default-features = false, features = ["std"] }
 
 [lints]

@@ -40,6 +40,15 @@ only qualified application and the panel's only production owner.
   now has atomic publication, changed-source rejection, bounded LRU eviction,
   and cross-process locking. Native GIF conversion streams decoded frames into
   the encoder; a variable-delay fixture matches reference frame selection.
+  Native AVC MP4 inspection and incremental decoding now bound metadata,
+  sample offsets, codec parameters, reference memory, and display reordering.
+  High-profile B-frame and trimmed-edit fixtures decode byte-for-byte against
+  independent FFmpeg captures. Streaming conversion applies container/user
+  rotations and scales I420 planes without a lossy RGB round trip; 5/24/30/60
+  fps and variable-rate fixtures match reference CFR output before encoding.
+  The new `qualify_video` example performs offline conversion only. Other
+  codecs/containers, scaling parity, color metadata, positioning, and physical
+  playback still need qualification before connecting source-video uploads.
   See `RUST_CODEC_QUALIFICATION.md` for
   evidence and remaining input/resampling/panel gates.
 - `lumi-platform`: safe Rust interfaces for Linux USB reset, monotonic time,
@@ -141,7 +150,7 @@ only qualified application and the panel's only production owner.
   file picking, visual polish, and accessibility qualification remain. This is
   still a development GUI; no physical display or panel was used to qualify it.
 
-Current automated validation: **175 Rust tests pass** and strict workspace
+Current automated validation: **184 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 

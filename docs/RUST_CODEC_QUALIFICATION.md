@@ -63,6 +63,16 @@ encoder and its unit tests do not execute FFmpeg or Python.
 
 ## Remaining gates
 
+The native AVC input path now has committed synthetic High-profile/B-frame,
+trimmed-edit, 5/24/30/60-fps, and variable-rate fixtures. Decoded pixels and
+unscaled CFR selection match independently captured FFmpeg output byte for byte.
+The VFR fixture caught and now guards against using decode-order durations for
+presentation-order frames. MP4 inspection rejects fragmented/non-AVC input and
+bounds input bytes, metadata, sample tables, offsets, and NAL sizes. Decoder
+reference memory and presentation reordering are also bounded. `qualify_video`
+converts an AVC MP4 offline without opening a panel. This qualifies the recorded
+fixtures, not arbitrary AVC input or scaled-image equivalence.
+
 - Decode and normalize current supported video inputs with bounded memory;
   broaden GIF disposal, transparency, timing, and malicious-input coverage.
 - Preserve source timestamps, frame-rate conversion, crop/positioning,

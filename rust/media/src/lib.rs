@@ -2,6 +2,9 @@
 //! connected to the installed application or panel owner yet.
 
 pub mod cache;
+pub mod decode;
 pub mod frames;
 pub mod images;
+pub mod mp4_source;
+pub mod transcode;
 pub mod video;
