@@ -498,10 +498,8 @@ impl SensorHub {
 
 fn period(state: &ProviderState, interval: Option<f64>, active: bool, preview: bool) -> f64 {
     let mut delay: f64 = if state.metadata.external { 15.0 } else { 10.0 };
-    if active {
-        if let Some(interval) = interval {
-            delay = delay.max(interval);
-        }
+    if active && let Some(interval) = interval {
+        delay = delay.max(interval);
     }
     if preview {
         delay.min(if state.metadata.external { 5.0 } else { 2.0 })

@@ -501,13 +501,12 @@ fn validate_defaults(
     if let Some(accent) = defaults.get("accent") {
         validate_color(accent, false)?;
     }
-    if let Some(unit) = defaults.get("frequency_unit") {
-        if unit
+    if let Some(unit) = defaults.get("frequency_unit")
+        && unit
             .as_str()
             .is_none_or(|value| value != "MHz" && value != "GHz")
-        {
-            return Err(invalid("Frequency unit must be MHz or GHz."));
-        }
+    {
+        return Err(invalid("Frequency unit must be MHz or GHz."));
     }
     if let Some(sources) = defaults.get("sources") {
         let sources = sources
@@ -522,13 +521,12 @@ fn validate_defaults(
             validate_text_value(source, "Sensor channel", 256, false)?;
         }
     }
-    if let Some(value) = defaults.get("time_format") {
-        if value
+    if let Some(value) = defaults.get("time_format")
+        && value
             .as_str()
             .is_none_or(|value| value != "12h" && value != "24h")
-        {
-            return Err(invalid("Time format must be 12h (AM/PM) or 24h."));
-        }
+    {
+        return Err(invalid("Time format must be 12h (AM/PM) or 24h."));
     }
     for (name, max) in [
         ("backing_opacity", 100),
@@ -543,10 +541,10 @@ fn validate_defaults(
         }
     }
     for name in ["backing_enabled", "backing_shape_enabled"] {
-        if let Some(value) = defaults.get(name) {
-            if !value.is_boolean() {
-                return Err(invalid(format!("{name} must be a boolean.")));
-            }
+        if let Some(value) = defaults.get(name)
+            && !value.is_boolean()
+        {
+            return Err(invalid(format!("{name} must be a boolean.")));
         }
     }
     for name in ["backing_color", "background_color", "backing_border_color"] {
@@ -568,10 +566,10 @@ fn validate_defaults(
         {
             return Err(invalid("Choose a font from the font picker."));
         }
-        if let Some(asset) = selector.strip_prefix("asset:") {
-            if assets.get(asset).and_then(|v| v["kind"].as_str()) != Some("font") {
-                return Err(invalid("The selected font is not bundled with this Face."));
-            }
+        if let Some(asset) = selector.strip_prefix("asset:")
+            && assets.get(asset).and_then(|v| v["kind"].as_str()) != Some("font")
+        {
+            return Err(invalid("The selected font is not bundled with this Face."));
         }
         if let Some(builtin) = selector.strip_prefix("builtin:") {
             let catalog: Value =
@@ -586,13 +584,12 @@ fn validate_defaults(
             }
         }
     }
-    if let Some(value) = defaults.get("font_style") {
-        if value
+    if let Some(value) = defaults.get("font_style")
+        && value
             .as_str()
             .is_none_or(|style| style != "file-default" && style != "Regular")
-        {
-            return Err(invalid("Unsupported font style."));
-        }
+    {
+        return Err(invalid("Unsupported font style."));
     }
     Ok(())
 }
@@ -943,13 +940,12 @@ fn offset_widget(widget: &mut Value, dx: i64, dy: i64) {
     } else {
         "rect"
     };
-    if let Some(coords) = widget.get_mut(field).and_then(Value::as_array_mut) {
-        if coords.len() >= 2 {
-            if let (Some(x), Some(y)) = (coords[0].as_i64(), coords[1].as_i64()) {
-                coords[0] = Value::from(x + dx);
-                coords[1] = Value::from(y + dy);
-            }
-        }
+    if let Some(coords) = widget.get_mut(field).and_then(Value::as_array_mut)
+        && coords.len() >= 2
+        && let (Some(x), Some(y)) = (coords[0].as_i64(), coords[1].as_i64())
+    {
+        coords[0] = Value::from(x + dx);
+        coords[1] = Value::from(y + dy);
     }
 }
 
@@ -981,10 +977,10 @@ fn validate_text_widget(
         allowed.push("backing_override");
     }
     validate_fields(widget, &allowed, "text widget")?;
-    if let Some(value) = widget.get("backing_override") {
-        if !value.is_boolean() {
-            return Err(invalid("Text background override must be a boolean."));
-        }
+    if let Some(value) = widget.get("backing_override")
+        && !value.is_boolean()
+    {
+        return Err(invalid("Text background override must be a boolean."));
     }
     if let Some(font) = widget.get("font") {
         let font = font
@@ -994,14 +990,13 @@ fn validate_text_widget(
             return Err(invalid("Text fonts must reference bundled font assets."));
         }
     }
-    if let Some(style) = widget.get("font_style") {
-        if !widget.contains_key("font")
+    if let Some(style) = widget.get("font_style")
+        && (!widget.contains_key("font")
             || style
                 .as_str()
-                .is_none_or(|style| style != "file-default" && style != "Regular")
-        {
-            return Err(invalid("Font styles require a bundled font reference."));
-        }
+                .is_none_or(|style| style != "file-default" && style != "Regular"))
+    {
+        return Err(invalid("Font styles require a bundled font reference."));
     }
     if widget.contains_key("text") == widget.contains_key("data") {
         return Err(invalid("Text needs either static text or a sensor role."));
@@ -1009,10 +1004,10 @@ fn validate_text_widget(
     if let Some(text) = widget.get("text") {
         validate_text_value(text, "Static text", 80, false)?;
     }
-    if let Some(data) = widget.get("data") {
-        if data.as_str().is_none_or(|role| !is_sensor_role(role)) {
-            return Err(invalid("Unknown sensor role."));
-        }
+    if let Some(data) = widget.get("data")
+        && data.as_str().is_none_or(|role| !is_sensor_role(role))
+    {
+        return Err(invalid("Unknown sensor role."));
     }
     if let Some(format) = widget.get("format") {
         let role = widget
@@ -1034,12 +1029,12 @@ fn validate_text_widget(
     if let Some(size) = widget.get("size") {
         validate_integer(size, "Font size", 8, 96)?;
     }
-    if let Some(anchor) = widget.get("anchor") {
-        if anchor.as_str().is_none_or(|value| {
+    if let Some(anchor) = widget.get("anchor")
+        && anchor.as_str().is_none_or(|value| {
             !["center", "n", "s", "e", "w", "nw", "ne", "sw", "se"].contains(&value)
-        }) {
-            return Err(invalid("Unknown text anchor."));
-        }
+        })
+    {
+        return Err(invalid("Unknown text anchor."));
     }
     if let Some(color) = widget.get("color") {
         validate_color(color, true)?;

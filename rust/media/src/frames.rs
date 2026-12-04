@@ -192,8 +192,8 @@ pub fn rgb_to_i420(image: &RgbImage) -> io::Result<YuvFrame> {
 fn dimensions(width: u16, height: u16) -> io::Result<()> {
     if width < 16
         || height < 16
-        || width % 2 != 0
-        || height % 2 != 0
+        || !width.is_multiple_of(2)
+        || !height.is_multiple_of(2)
         || usize::from(width) * usize::from(height) > 480 * 1920
     {
         return Err(invalid("Frames must have even supported panel dimensions."));

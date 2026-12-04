@@ -227,10 +227,10 @@ fn request(args: &Args, operation: &str, params: Value) -> Result<Value> {
         &json!({"version":lumi_service::API_VERSION,"operation":operation,"params":params}),
         Duration::from_secs(600),
         |event, values| {
-            if event == "progress" {
-                if let Some(message) = values.first().and_then(Value::as_str) {
-                    eprintln!("{message}");
-                }
+            if event == "progress"
+                && let Some(message) = values.first().and_then(Value::as_str)
+            {
+                eprintln!("{message}");
             }
         },
     )?)

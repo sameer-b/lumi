@@ -282,7 +282,7 @@ impl Surface {
     }
 
     fn into_straight_rgba(mut self) -> Vec<u8> {
-        for pixel in self.pixels.chunks_exact_mut(4) {
+        for pixel in self.pixels.as_chunks_mut::<4>().0 {
             let alpha = u16::from(pixel[3]);
             if alpha == 0 {
                 continue;
@@ -570,22 +570,22 @@ fn text_for(widget: &Value, metrics: &RenderMetrics) -> String {
         return widget["placeholder"].as_str().unwrap_or("--").to_owned();
     };
     if let Some(mut text) = sample.text.clone() {
-        if role == "clock.time" && widget["clock_format"] == "12h" {
-            if let Some((hour, minute)) = text
+        if role == "clock.time"
+            && widget["clock_format"] == "12h"
+            && let Some((hour, minute)) = text
                 .split_once(':')
                 .and_then(|(h, m)| Some((h.parse::<u32>().ok()?, m.parse::<u32>().ok()?)))
-            {
-                if hour < 24 && minute < 60 {
-                    let display_hour = match hour % 12 {
-                        0 => 12,
-                        value => value,
-                    };
-                    text = format!(
-                        "{display_hour}:{minute:02} {}",
-                        if hour < 12 { "AM" } else { "PM" }
-                    );
-                }
-            }
+            && hour < 24
+            && minute < 60
+        {
+            let display_hour = match hour % 12 {
+                0 => 12,
+                value => value,
+            };
+            text = format!(
+                "{display_hour}:{minute:02} {}",
+                if hour < 12 { "AM" } else { "PM" }
+            );
         }
         return text;
     }
@@ -920,7 +920,7 @@ mod tests {
         };
         let rendered = render(&compiled, &metrics, &default_assets(), 480, 480).unwrap();
         assert_eq!(rendered.len(), 480 * 480 * 4);
-        assert!(rendered.chunks_exact(4).any(|pixel| pixel[3] > 0));
+        assert!(rendered.as_chunks::<4>().0.iter().any(|pixel| pixel[3] > 0));
         assert_eq!(
             &rendered[(240 * 480 + 240) * 4..(240 * 480 + 240) * 4 + 4],
             &[0, 0, 0, 0]
@@ -1102,7 +1102,7 @@ mod tests {
                 .unwrap();
             assert_eq!(pixels.len(), 480 * 480 * 4, "{}", document.id());
             assert!(
-                pixels.chunks_exact(4).any(|pixel| pixel[3] > 0),
+                pixels.as_chunks::<4>().0.iter().any(|pixel| pixel[3] > 0),
                 "{} rendered empty",
                 document.id()
             );

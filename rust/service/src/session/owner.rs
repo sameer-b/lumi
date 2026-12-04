@@ -341,27 +341,26 @@ where
                 if self.panel()?.play(path, last["kind"] == "image", false)? {
                     self.playing = Some(path.into());
                 }
-            } else if last["kind"] == "image" {
-                if let Some(path) = last["path"]
+            } else if last["kind"] == "image"
+                && let Some(path) = last["path"]
                     .as_str()
                     .filter(|path| Path::new(path).is_file())
-                {
-                    let source = super::media_files::input(path).map_err(file_error)?;
-                    let rotate = last["rotate"]
-                        .as_u64()
-                        .and_then(|value| u16::try_from(value).ok())
-                        .unwrap_or(0);
-                    let (width, height) = self.core.dimensions;
-                    let bytes = lumi_media::images::full_panel_bgra(
-                        source,
-                        rotate,
-                        width,
-                        height,
-                        (width, height) == (480, 1920),
-                    )
-                    .map_err(file_error)?;
-                    self.panel()?.bitmap(&bytes)?;
-                }
+            {
+                let source = super::media_files::input(path).map_err(file_error)?;
+                let rotate = last["rotate"]
+                    .as_u64()
+                    .and_then(|value| u16::try_from(value).ok())
+                    .unwrap_or(0);
+                let (width, height) = self.core.dimensions;
+                let bytes = lumi_media::images::full_panel_bgra(
+                    source,
+                    rotate,
+                    width,
+                    height,
+                    (width, height) == (480, 1920),
+                )
+                .map_err(file_error)?;
+                self.panel()?.bitmap(&bytes)?;
             }
             self.restore_overlay(&config, prepared);
             self.status()
@@ -737,12 +736,12 @@ where
             .ok_or_else(|| OwnerError::Rejected("Panel did not confirm the upload.".into()))?;
         // Panel effects have completed. Local preview/history failures must not
         // turn a successful upload into a second potentially expensive retry.
-        if !request.image {
-            if let Err(error) = source.seek(SeekFrom::Start(0)).and_then(|_| {
+        if !request.image
+            && let Err(error) = source.seek(SeekFrom::Start(0)).and_then(|_| {
                 super::media_files::cache(&self.media_dir, &destination, &mut source).map(|_| ())
-            }) {
-                self.core.activity_error = error.to_string().chars().take(320).collect();
-            }
+            })
+        {
+            self.core.activity_error = error.to_string().chars().take(320).collect();
         }
         if let Err(error) = self.state.log_upload(&destination) {
             self.core.activity_error = error.to_string().chars().take(320).collect();
@@ -1027,18 +1026,17 @@ where
             self.next_frame
                 .is_some_and(|deadline| Instant::now() >= deadline)
                 || live.clock_changed(Local::now().naive_local())
-        }) {
-            if let Some(mut live) = self.live.take() {
-                let result = self.send_live(&mut live, self.timing);
-                self.next_frame = Some(
-                    Instant::now()
-                        + live
-                            .interval(Local::now().naive_local())
-                            .max(Duration::from_millis(100)),
-                );
-                self.live = Some(live);
-                result?;
-            }
+        }) && let Some(mut live) = self.live.take()
+        {
+            let result = self.send_live(&mut live, self.timing);
+            self.next_frame = Some(
+                Instant::now()
+                    + live
+                        .interval(Local::now().naive_local())
+                        .max(Duration::from_millis(100)),
+            );
+            self.live = Some(live);
+            result?;
         }
         Ok(())
     }

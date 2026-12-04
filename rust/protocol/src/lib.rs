@@ -85,7 +85,7 @@ pub fn encode_overlay(
         return Err(ProtocolError::InvalidColorBuffer);
     }
     let mut bgra = Vec::with_capacity(rgba.len());
-    for pixel in rgba.chunks_exact(4) {
+    for pixel in rgba.as_chunks::<4>().0 {
         bgra.extend_from_slice(&[pixel[2], pixel[1], pixel[0], pixel[3]]);
     }
     let mask = encode_mask(&bgra, width, height, cap)?;
@@ -251,7 +251,7 @@ mod tests {
     #[test]
     fn capped_runs_skip_one_visible_pixel_before_resuming() {
         let mut bgra = vec![0_u8; 12 * 4];
-        for pixel in bgra.chunks_exact_mut(4) {
+        for pixel in bgra.as_chunks_mut::<4>().0 {
             pixel[3] = 255;
         }
         assert_eq!(

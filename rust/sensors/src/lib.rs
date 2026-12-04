@@ -162,18 +162,18 @@ impl SensorSampler {
             ),
         );
 
-        if let Ok(contents) = fs::read_to_string(&self.paths.proc_stat) {
-            if let Some(current) = parse_cpu_ticks(&contents) {
-                if let Some(previous) = self.previous_cpu {
-                    if let Some(load) = cpu_load(previous, current) {
-                        fresh.insert(
-                            "cpu.load".into(),
-                            Sample::new("cpu.load", load, "%", load / 100.0, None),
-                        );
-                    }
-                }
-                self.previous_cpu = Some(current);
+        if let Ok(contents) = fs::read_to_string(&self.paths.proc_stat)
+            && let Some(current) = parse_cpu_ticks(&contents)
+        {
+            if let Some(previous) = self.previous_cpu
+                && let Some(load) = cpu_load(previous, current)
+            {
+                fresh.insert(
+                    "cpu.load".into(),
+                    Sample::new("cpu.load", load, "%", load / 100.0, None),
+                );
             }
+            self.previous_cpu = Some(current);
         }
         if let Ok(contents) = fs::read_to_string(&self.paths.proc_meminfo) {
             if let Some(percent) = parse_swap(&contents) {
@@ -200,17 +200,17 @@ impl SensorSampler {
                 );
             }
         }
-        if let Ok(space) = lumi_platform::filesystem_space(&self.paths.disk_root) {
-            if let Some((used_gb, percent)) = disk_metrics(space) {
-                fresh.insert(
-                    "disk.used".into(),
-                    Sample::new("disk.used", used_gb, "GB", percent / 100.0, None),
-                );
-                fresh.insert(
-                    "disk.load".into(),
-                    Sample::new("disk.load", percent, "%", percent / 100.0, None),
-                );
-            }
+        if let Ok(space) = lumi_platform::filesystem_space(&self.paths.disk_root)
+            && let Some((used_gb, percent)) = disk_metrics(space)
+        {
+            fresh.insert(
+                "disk.used".into(),
+                Sample::new("disk.used", used_gb, "GB", percent / 100.0, None),
+            );
+            fresh.insert(
+                "disk.load".into(),
+                Sample::new("disk.load", percent, "%", percent / 100.0, None),
+            );
         }
         if let Some(frequencies) = cpu_frequencies(&self.paths) {
             for (index, mhz) in &frequencies {
@@ -362,13 +362,13 @@ fn cpu_frequencies(paths: &SensorPaths) -> Option<Vec<(usize, f64)>> {
         for (index, cpu) in cpus {
             let mut frequency = None;
             for file in ["scaling_cur_freq", "cpuinfo_cur_freq"] {
-                if let Ok(raw) = fs::read_to_string(cpu.join("cpufreq").join(file)) {
-                    if let Ok(khz) = raw.trim().parse::<f64>() {
-                        if khz.is_finite() && khz > 0.0 {
-                            frequency = Some(khz / 1000.0);
-                            break;
-                        }
-                    }
+                if let Ok(raw) = fs::read_to_string(cpu.join("cpufreq").join(file))
+                    && let Ok(khz) = raw.trim().parse::<f64>()
+                    && khz.is_finite()
+                    && khz > 0.0
+                {
+                    frequency = Some(khz / 1000.0);
+                    break;
                 }
             }
             if let Some(mhz) = frequency {
@@ -376,23 +376,24 @@ fn cpu_frequencies(paths: &SensorPaths) -> Option<Vec<(usize, f64)>> {
             }
         }
     }
-    if values.is_empty() {
-        if let Ok(contents) = fs::read_to_string(&paths.proc_cpuinfo) {
-            let mut current_processor = None;
-            for line in contents.lines() {
-                if let Some(raw) = line.strip_prefix("processor") {
-                    current_processor = raw
-                        .split_once(':')
-                        .and_then(|(_, value)| value.trim().parse().ok());
-                } else if let Some(raw) = line.strip_prefix("cpu MHz") {
-                    let mhz = raw
-                        .split_once(':')
-                        .and_then(|(_, value)| value.trim().parse::<f64>().ok());
-                    if let (Some(index), Some(mhz)) = (current_processor, mhz) {
-                        if mhz.is_finite() && mhz > 0.0 {
-                            values.push((index, mhz));
-                        }
-                    }
+    if values.is_empty()
+        && let Ok(contents) = fs::read_to_string(&paths.proc_cpuinfo)
+    {
+        let mut current_processor = None;
+        for line in contents.lines() {
+            if let Some(raw) = line.strip_prefix("processor") {
+                current_processor = raw
+                    .split_once(':')
+                    .and_then(|(_, value)| value.trim().parse().ok());
+            } else if let Some(raw) = line.strip_prefix("cpu MHz") {
+                let mhz = raw
+                    .split_once(':')
+                    .and_then(|(_, value)| value.trim().parse::<f64>().ok());
+                if let (Some(index), Some(mhz)) = (current_processor, mhz)
+                    && mhz.is_finite()
+                    && mhz > 0.0
+                {
+                    values.push((index, mhz));
                 }
             }
         }

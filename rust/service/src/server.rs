@@ -119,13 +119,13 @@ where
                 .unwrap_or_else(|_| Err("Panel operation failed unexpectedly.".into()))
                 {
                     Ok(mut result) => {
-                        if operation == "apply_face" {
-                            if let Some(object) = result.as_object_mut() {
-                                object.insert("apply_timing".into(), json!({
+                        if operation == "apply_face"
+                            && let Some(object) = result.as_object_mut()
+                        {
+                            object.insert("apply_timing".into(), json!({
                                     "queue_ms": queue_ms,
                                     "operation_ms": operation_started.elapsed().as_secs_f64() * 1000.0,
                                 }));
-                            }
                         }
                         queued.progress.complete(&result);
                     }

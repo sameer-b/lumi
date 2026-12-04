@@ -30,8 +30,8 @@ where
     let height_usize = usize::from(height);
     if width < 16
         || height < 16
-        || width % 2 != 0
-        || height % 2 != 0
+        || !width.is_multiple_of(2)
+        || !height.is_multiple_of(2)
         || width_usize
             .checked_mul(height_usize)
             .is_none_or(|pixels| pixels > MAX_PIXELS)

@@ -159,10 +159,10 @@ fn playback(value: &Value) -> Result<Value, String> {
     {
         return Err("Playback state requires a local path.".into());
     }
-    if let Some(name) = object.get("device_name").filter(|name| !name.is_null()) {
-        if name.as_str().is_none_or(str::is_empty) {
-            return Err("Stored-media name must be a nonempty string.".into());
-        }
+    if let Some(name) = object.get("device_name").filter(|name| !name.is_null())
+        && name.as_str().is_none_or(str::is_empty)
+    {
+        return Err("Stored-media name must be a nonempty string.".into());
     }
     let rotate = object.get("rotate").unwrap_or(&Value::Null);
     let rotate = if object.contains_key("rotate") {
@@ -228,12 +228,12 @@ fn application(value: &Value) -> Result<Value, String> {
     {
         return Err("Application name must be bounded printable text.".into());
     }
-    if let Some(id) = object.get("id").filter(|id| !id.is_null()) {
-        if !id.as_str().is_some_and(|id| {
+    if let Some(id) = object.get("id").filter(|id| !id.is_null())
+        && !id.as_str().is_some_and(|id| {
             !id.is_empty() && id.chars().count() <= 256 && id.chars().all(is_printable)
-        }) {
-            return Err("Invalid application identifier.".into());
-        }
+        })
+    {
+        return Err("Invalid application identifier.".into());
     }
     let time = object
         .get("applied_at")

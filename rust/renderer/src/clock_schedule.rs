@@ -78,23 +78,21 @@ impl ClockSchedule {
             return;
         }
         let mut bucket = self.bucket(now);
-        if self.fields.has_time() {
-            if let Some(text) = metrics
+        if self.fields.has_time()
+            && let Some(text) = metrics
                 .samples
                 .get("clock.time")
                 .and_then(|sample| sample.text.as_ref())
-            {
-                bucket.time = Some(text.clone());
-            }
+        {
+            bucket.time = Some(text.clone());
         }
-        if self.fields.has_date() {
-            if let Some(text) = metrics
+        if self.fields.has_date()
+            && let Some(text) = metrics
                 .samples
                 .get("clock.date")
                 .and_then(|sample| sample.text.as_ref())
-            {
-                bucket.date = Some(text.clone());
-            }
+        {
+            bucket.date = Some(text.clone());
         }
         self.checked = Some(bucket);
     }

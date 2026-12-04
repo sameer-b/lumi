@@ -666,7 +666,9 @@ impl<T: PanelIo> RevCPanel<T> {
             .filter_map(|part| part.trim().parse().ok())
             .collect();
         Ok(numbers
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|values| Capacity {
                 total_kb: values[0],
                 used_kb: values[1],
@@ -719,7 +721,7 @@ impl<T: PanelIo> RevCPanel<T> {
             || frame.height != u32::from(self.height)
             || frame.bgra.len() != usize::from(self.width) * usize::from(self.height) * 4
             || frame.mask.is_empty()
-            || frame.mask.len() % 5 != 0
+            || !frame.mask.len().is_multiple_of(5)
         {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
