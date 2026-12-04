@@ -56,6 +56,27 @@ impl OverlayStore {
         self.store.write(value, normalize_config, false)
     }
 
+    /// Commit a prepared overlay only if no other client edited its source.
+    ///
+    /// # Errors
+    /// Rejects stale drafts, invalid settings, or persistence failures.
+    pub fn replace_if_unchanged(
+        &self,
+        expected: &Value,
+        replacement: &Value,
+    ) -> Result<Value, SettingsError> {
+        let expected = normalize_config(expected)?;
+        let replacement = normalize_config(replacement)?;
+        self.update(|current| {
+            if current != expected {
+                return Err(
+                    "Overlay settings changed in another client; reload before applying.".into(),
+                );
+            }
+            Ok(replacement)
+        })
+    }
+
     fn update(
         &self,
         change: impl FnOnce(Value) -> Result<Value, String>,
@@ -391,6 +412,31 @@ mod tests {
                 assert!(result.is_err(), "reference case {index}");
             }
         }
+    }
+
+    #[test]
+    fn prepared_overlay_commit_rejects_concurrent_sensor_edits() {
+        let (store, root) = store("overlay-conflict");
+        let original = store.read().unwrap().value;
+        let mut draft = original.clone();
+        draft["layout"] = json!("sensors");
+        store
+            .set_stats(&Map::from_iter([("cpu.freq".into(), json!({"size":44}))]))
+            .unwrap();
+        assert!(
+            store
+                .replace_if_unchanged(&original, &draft)
+                .unwrap_err()
+                .to_string()
+                .contains("changed")
+        );
+        assert_eq!(store.read().unwrap().value["stats"]["cpu.freq"]["size"], 44);
+        let updated = store.read().unwrap().value;
+        let mut candidate = updated.clone();
+        candidate["layout"] = json!("sensors");
+        store.replace_if_unchanged(&updated, &candidate).unwrap();
+        assert_eq!(store.read().unwrap().value["layout"], "sensors");
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

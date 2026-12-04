@@ -22,6 +22,9 @@ pub struct Controller {
     pub progress: Option<Progress>,
     pub media: Value,
     pub capacity: Value,
+    pub overlay: Value,
+    pub layouts: Value,
+    pub overlay_revision: u64,
     pub setup_seen: bool,
     files: Bridge,
     owner: Bridge,
@@ -56,8 +59,12 @@ impl Controller {
             .map_err(|error| error.to_string())?;
         let owner = Bridge::start(resources.socket.clone(), Arc::clone(&repaint))
             .map_err(|error| error.to_string())?;
-        let preview =
-            Preview::start(resources.library, repaint).map_err(|error| error.to_string())?;
+        let preview = Preview::start_with_layouts(
+            resources.library,
+            resources.config_dir.join("overlays"),
+            repaint,
+        )
+        .map_err(|error| error.to_string())?;
         Self::with_clients(files, owner, preview)
     }
     fn with_clients(mut files: Bridge, owner: Bridge, preview: Preview) -> Result<Self, String> {
@@ -72,6 +79,9 @@ impl Controller {
             progress: None,
             media: Value::Null,
             capacity: Value::Null,
+            overlay: Value::Null,
+            layouts: Value::Null,
+            overlay_revision: 0,
             setup_seen: false,
             files,
             owner,
@@ -189,6 +199,17 @@ impl Controller {
 
     fn owner_completed(&mut self, operation: &str, value: Value) {
         match operation {
+            "apply_overlay" => {
+                self.status = value["status"].clone();
+                self.overlay = value["overlay"].clone();
+                self.overlay_revision = self.overlay_revision.saturating_add(1);
+                self.notice = if self.status["state"] == "ready" {
+                    "Overlay sent to panel."
+                } else {
+                    "Overlay saved; it will resume when the panel connects."
+                }
+                .into();
+            }
             "library" => {
                 self.capacity = value["capacity"].clone();
                 self.media = value;
@@ -238,6 +259,8 @@ impl Controller {
                     gallery.reconcile_selection();
                     self.gallery = Some(gallery);
                     self.setup_seen = value["setup_seen"] == true;
+                    self.overlay = value["overlay"].clone();
+                    self.layouts = value["layouts"].clone();
                     self.preview_key = None;
                     if self.notice == "Loading Faces…" {
                         self.notice = "Faces loaded.".into();
@@ -269,6 +292,11 @@ impl Controller {
                         self.error = Some(error);
                     }
                 }
+            }
+            "desktop.overlay" => {
+                self.overlay = value["overlay"].clone();
+                self.layouts = value["layouts"].clone();
+                self.overlay_revision = self.overlay_revision.saturating_add(1);
             }
             "desktop.finish_setup" => self.setup_seen = true,
             "desktop.export" => self.notice = "Face exported.".into(),
@@ -395,6 +423,18 @@ impl Controller {
     /// Returns preview generation or worker submission errors.
     pub fn editor_preview(&mut self, face: FaceDocument) -> Result<(), String> {
         self.request_preview(face, json!({}))?;
+        self.editor_preview = true;
+        Ok(())
+    }
+    /// # Errors
+    /// Rejects exhausted preview generations or a closed worker.
+    pub fn overlay_preview(&mut self, config: &Value) -> Result<(), String> {
+        self.preview_token = self
+            .preview_token
+            .checked_add(1)
+            .ok_or("Preview generation exhausted.")?;
+        self.preview
+            .request_overlay(self.preview_token, config.clone())?;
         self.editor_preview = true;
         Ok(())
     }

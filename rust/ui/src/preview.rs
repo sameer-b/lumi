@@ -4,12 +4,16 @@ use lumi_face_core::{FaceDocument, library::FaceLibrary};
 use lumi_renderer::{FaceRenderer, RenderAssets, RenderMetrics, Sample};
 use serde_json::Value;
 use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
 
 struct Job {
     token: u64,
-    face: FaceDocument,
-    options: Value,
+    content: Content,
+}
+enum Content {
+    Face(FaceDocument, Value),
+    Overlay(Value),
 }
 pub struct Frame {
     pub token: u64,
@@ -34,6 +38,20 @@ impl Preview {
     /// Returns a worker-thread creation error.
     pub fn start(
         library: FaceLibrary,
+        repaint: Arc<dyn Fn() + Send + Sync>,
+    ) -> std::io::Result<Self> {
+        Self::start_with_layouts(
+            library,
+            PathBuf::from("/does-not-exist/lumi-preview-layouts"),
+            repaint,
+        )
+    }
+
+    /// # Errors
+    /// Returns a worker-thread creation error.
+    pub fn start_with_layouts(
+        library: FaceLibrary,
+        layout_dir: PathBuf,
         repaint: Arc<dyn Fn() + Send + Sync>,
     ) -> std::io::Result<Self> {
         let shared = Arc::new(Shared {
@@ -66,7 +84,7 @@ impl Preview {
                         continue;
                     };
                     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                        render(&library, &mut renderer, &job)
+                        render(&library, &layout_dir, &mut renderer, &job)
                     }))
                     .unwrap_or_else(|_| Err("Preview rendering failed unexpectedly.".into()));
                     let mut state = worker
@@ -95,6 +113,14 @@ impl Preview {
     /// # Errors
     /// Returns an error if the preview client has been closed.
     pub fn request(&self, token: u64, face: FaceDocument, options: Value) -> Result<(), String> {
+        self.submit(token, Content::Face(face, options))
+    }
+    /// # Errors
+    /// Returns an error if the worker is closed.
+    pub fn request_overlay(&self, token: u64, config: Value) -> Result<(), String> {
+        self.submit(token, Content::Overlay(config))
+    }
+    fn submit(&self, token: u64, content: Content) -> Result<(), String> {
         let mut state = self
             .shared
             .state
@@ -103,11 +129,7 @@ impl Preview {
         if state.stopped {
             return Err("Preview worker is closed.".into());
         }
-        state.pending = Some(Job {
-            token,
-            face,
-            options,
-        });
+        state.pending = Some(Job { token, content });
         state.completed = None;
         self.shared.wake.notify_one();
         Ok(())
@@ -140,19 +162,41 @@ impl Drop for Preview {
 
 fn render(
     library: &FaceLibrary,
+    layout_dir: &Path,
     renderer: &mut FaceRenderer,
     job: &Job,
 ) -> Result<Vec<u8>, String> {
-    let compiled = job
-        .face
-        .compile(Some(&job.options))
-        .map_err(|error| error.to_string())?;
-    let assets = RenderAssets::with_system_default(
-        library
-            .inspect_assets(&job.face, &BTreeMap::new())
-            .map_err(|error| error.to_string())?,
-    )
-    .map_err(|error| error.to_string())?;
+    let (compiled, blobs) = match &job.content {
+        Content::Face(face, options) => (
+            face.compile(Some(options))
+                .map_err(|error| error.to_string())?,
+            library
+                .inspect_assets(face, &BTreeMap::new())
+                .map_err(|error| error.to_string())?,
+        ),
+        Content::Overlay(config) => {
+            if config["enabled"] != true {
+                return Ok(vec![0; 480 * 480 * 4]);
+            }
+            if config["layout"] == "face" {
+                let face = FaceDocument::from_value(config["face"]["definition"].clone())
+                    .map_err(|error| error.to_string())?;
+                (
+                    face.compile(Some(&config["face"]["options"]))
+                        .map_err(|error| error.to_string())?,
+                    library
+                        .inspect_assets(&face, &BTreeMap::new())
+                        .map_err(|error| error.to_string())?,
+                )
+            } else {
+                (
+                    lumi_renderer::layouts::resolve(config, layout_dir)?,
+                    BTreeMap::new(),
+                )
+            }
+        }
+    };
+    let assets = RenderAssets::with_system_default(blobs).map_err(|error| error.to_string())?;
     renderer
         .render(&compiled, &samples(), &assets, 480, 480)
         .map_err(|error| error.to_string())
@@ -194,6 +238,55 @@ fn samples() -> RenderMetrics {
 mod tests {
     use super::*;
     use serde_json::json;
+    #[test]
+    fn overlay_previews_cover_disabled_legacy_sensors_and_saved_faces_without_persistence() {
+        let directory = tempfile::tempdir().unwrap();
+        let library = FaceLibrary::embedded(directory.path().join("faces"));
+        let mut renderer = FaceRenderer::default();
+        let layout_dir = directory.path().join("overlays");
+        let sensors =
+            lumi_settings::overlay::normalize_config(&json!({"layout":"sensors"})).unwrap();
+        for config in [json!({"enabled":false}), sensors] {
+            let disabled = config["enabled"] != true;
+            let pixels = render(
+                &library,
+                &layout_dir,
+                &mut renderer,
+                &Job {
+                    token: 1,
+                    content: Content::Overlay(config),
+                },
+            )
+            .unwrap();
+            assert_eq!(pixels.len(), 480 * 480 * 4);
+            assert_eq!(pixels.iter().all(|byte| *byte == 0), disabled);
+        }
+        let face = library.get("builtin:telemetry").unwrap();
+        let config = json!({"enabled":true,"layout":"face","face":{"definition":face.as_value(),"options":{}}});
+        let overlay = render(
+            &library,
+            &layout_dir,
+            &mut renderer,
+            &Job {
+                token: 2,
+                content: Content::Overlay(config),
+            },
+        )
+        .unwrap();
+        let expected = render(
+            &library,
+            &layout_dir,
+            &mut renderer,
+            &Job {
+                token: 3,
+                content: Content::Face(face, json!({})),
+            },
+        )
+        .unwrap();
+        assert_eq!(overlay, expected);
+        assert!(!layout_dir.exists());
+        assert!(!directory.path().join("overlay.json").exists());
+    }
     #[test]
     fn rapid_previews_keep_latest_pixels_and_shutdown_rejects_new_work() {
         let directory = tempfile::tempdir().unwrap();

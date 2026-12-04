@@ -146,7 +146,7 @@ only qualified application and the panel's only production owner.
   apply coalescing have headless tests. Changing controls returns actions rather
   than doing device I/O on the UI thread. The native host compiles on Rust 1.88;
   The integrated desktop/editor draw in isolated headless tests. Full media,
-  community, sensor-overlay/setup workflows, editor canvas interactions, native
+  community, setup workflows, editor canvas interactions, native
   file picking, visual polish, and accessibility qualification remain. This is
   still a development GUI; no physical display or panel was used to qualify it.
 
@@ -156,7 +156,16 @@ rotation/name/progress controls. Library/upload responses are kept separate
 from device status, and file lists carry their media type to prevent stale-tab
 actions. Source-video conversion/positioning and media previews remain open.
 
-Current automated validation: **185 Rust tests pass** and strict workspace
+The native Overlay screen now supports existing layout selection and individual
+sensor source, position, size, colors, background opacity, and MHz/GHz controls.
+Drafts remain local until explicit Apply, with reload and stale-edit protection.
+Previews use the bounded render worker. The owner validates and preflights before
+changing the panel, commits only against unchanged settings, and restores the
+saved visual after persistence failure. Transport failure retains saved settings
+for recovery. Sensor discovery, live preview samples, and remaining setup controls
+still need integration.
+
+Current automated validation: **190 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 

@@ -41,6 +41,7 @@ pub const OPERATIONS: &[&str] = &[
     "upload",
     "delete",
     "configure_overlay",
+    "apply_overlay",
     "apply_face",
     "performance",
 ];

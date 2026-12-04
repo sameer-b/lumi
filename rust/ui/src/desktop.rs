@@ -30,6 +30,9 @@ pub fn run(resources: Resources) -> eframe::Result {
             dragging_brightness: false,
             media: crate::media_view::Media::default(),
             media_open: false,
+            overlay: crate::overlay_view::Overlay::default(),
+            overlay_open: false,
+            overlay_preview: None,
         }))
     }))
 }
@@ -44,6 +47,9 @@ struct Desktop {
     dragging_brightness: bool,
     media: crate::media_view::Media,
     media_open: bool,
+    overlay: crate::overlay_view::Overlay,
+    overlay_open: bool,
+    overlay_preview: Option<Value>,
 }
 enum DialogKind {
     Import,
@@ -104,37 +110,25 @@ impl Desktop {
                     ui.colored_label(Color32::LIGHT_RED, error);
                 }
             });
-        let mut actions = Vec::new();
-        let applying = self.controller.applying();
-        egui::CentralPanel::default().show(context, |ui| {
-            ui.horizontal(|ui| {
-                ui.selectable_value(&mut self.media_open, false, "Faces");
-                ui.selectable_value(&mut self.media_open, true, "Media");
-            });
-            if self.media_open {
-                if let Some(request) = self.media.show(
-                    ui,
-                    &self.controller.media,
-                    &self.controller.capacity,
-                    self.controller.device_busy(),
-                ) {
-                    let result = self
-                        .controller
-                        .device_operation(request.operation, request.params);
-                    self.result(result);
-                }
-            } else if let Some(gallery) = &mut self.controller.gallery {
-                actions = view::gallery(ui, gallery, applying);
-            } else {
-                ui.spinner();
-                ui.label("Loading Faces…");
-                if ui.button("Retry").clicked() {
-                    self.controller.reload();
-                }
-            }
-        });
+        let actions = egui::CentralPanel::default()
+            .show(context, |ui| self.content(ui))
+            .inner;
         for action in actions {
             self.action(action);
+        }
+        if self.editor.is_none() && self.overlay_open {
+            if let Some(draft) = self.overlay.draft()
+                && self.overlay_preview.as_ref() != Some(draft)
+            {
+                let draft = draft.clone();
+                let result = self.controller.overlay_preview(&draft);
+                if result.is_ok() {
+                    self.overlay_preview = Some(draft);
+                }
+                self.result(result);
+            }
+        } else if self.overlay_preview.take().is_some() && self.editor.is_none() {
+            self.controller.close_editor_preview();
         }
         self.show_dialog(context);
         if let Some(editor) = &mut self.editor {
@@ -161,6 +155,67 @@ impl Desktop {
                 Duration::from_secs(2)
             },
         );
+    }
+
+    fn content(&mut self, ui: &mut egui::Ui) -> Vec<Action> {
+        let mut actions = Vec::new();
+        let applying = self.controller.applying();
+        ui.horizontal(|ui| {
+            if ui
+                .selectable_label(!self.media_open && !self.overlay_open, "Faces")
+                .clicked()
+            {
+                self.media_open = false;
+                self.overlay_open = false;
+            }
+            if ui.selectable_label(self.media_open, "Media").clicked() {
+                self.media_open = true;
+                self.overlay_open = false;
+            }
+            if ui.selectable_label(self.overlay_open, "Overlay").clicked() {
+                self.media_open = false;
+                self.overlay_open = true;
+            }
+        });
+        if self.overlay_open {
+            if let Some(request) = self.overlay.show(
+                ui,
+                &self.controller.overlay,
+                &self.controller.layouts,
+                self.controller.overlay_revision,
+                self.controller.device_busy() || self.controller.files_busy(),
+            ) {
+                let result = if request.operation.starts_with("desktop.") {
+                    self.controller
+                        .file_operation(request.operation, request.params)
+                } else {
+                    self.controller
+                        .device_operation(request.operation, request.params)
+                };
+                self.result(result);
+            }
+        } else if self.media_open {
+            if let Some(request) = self.media.show(
+                ui,
+                &self.controller.media,
+                &self.controller.capacity,
+                self.controller.device_busy(),
+            ) {
+                let result = self
+                    .controller
+                    .device_operation(request.operation, request.params);
+                self.result(result);
+            }
+        } else if let Some(gallery) = &mut self.controller.gallery {
+            actions = view::gallery(ui, gallery, applying);
+        } else {
+            ui.spinner();
+            ui.label("Loading Faces…");
+            if ui.button("Retry").clicked() {
+                self.controller.reload();
+            }
+        }
+        actions
     }
 
     fn device_controls(&mut self, ui: &mut egui::Ui) {
@@ -419,6 +474,9 @@ mod tests {
             dragging_brightness: false,
             media: crate::media_view::Media::default(),
             media_open: false,
+            overlay: crate::overlay_view::Overlay::default(),
+            overlay_open: false,
+            overlay_preview: None,
         };
         let deadline = std::time::Instant::now() + Duration::from_secs(5);
         while desktop.controller.gallery.is_none() {
@@ -434,6 +492,11 @@ mod tests {
         assert!(desktop.editor.is_some());
         desktop.media_open = true;
         let _ = context.run(egui::RawInput::default(), |context| desktop.draw(context));
+        desktop.editor = None;
+        desktop.media_open = false;
+        desktop.overlay_open = true;
+        let _ = context.run(egui::RawInput::default(), |context| desktop.draw(context));
+        assert!(desktop.overlay.draft().is_some());
         assert!(!root.path().join("application.json").exists());
         assert!(!root.path().join("nonexistent.sock").exists());
     }

@@ -52,6 +52,7 @@ impl<T: Transport> Backend<T> {
 
     fn snapshot(&self) -> Result<Value> {
         let catalog = self.resources.library.catalog();
+        let layouts = lumi_renderer::layouts::catalog(&self.resources.config_dir.join("overlays"));
         let faces: BTreeMap<_, _> = catalog
             .faces
             .into_iter()
@@ -59,7 +60,7 @@ impl<T: Transport> Backend<T> {
             .collect();
         Ok(
             json!({"faces":faces,"errors":catalog.errors,"overlay":self.overlay()?.read()?.value,
-            "organization":self.gallery().read()?.value,"setup_seen":self.desktop().setup_seen()?}),
+            "organization":self.gallery().read()?.value,"setup_seen":self.desktop().setup_seen()?,"layouts":layouts.specs,"layout_errors":layouts.warnings}),
         )
     }
 
@@ -162,6 +163,14 @@ impl<T: Transport> Backend<T> {
         progress: &mut dyn FnMut(&str, &[Value]),
     ) -> Result<Value> {
         match operation {
+            "desktop.overlay" => {
+                only(params, &[])?;
+                let layouts =
+                    lumi_renderer::layouts::catalog(&self.resources.config_dir.join("overlays"));
+                Ok(
+                    json!({"overlay":self.overlay()?.read()?.value,"layouts":layouts.specs,"layout_errors":layouts.warnings}),
+                )
+            }
             "desktop.snapshot" => {
                 only(params, &[])?;
                 self.snapshot()

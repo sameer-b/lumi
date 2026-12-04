@@ -283,7 +283,13 @@ fn slider(ui: &mut egui::Ui, options: &mut Value, key: &str, label: &str, defaul
         options[key] = Value::from(value);
     }
 }
-fn color_picker(ui: &mut egui::Ui, options: &mut Value, key: &str, label: &str, default: &str) {
+pub(crate) fn color_picker(
+    ui: &mut egui::Ui,
+    options: &mut Value,
+    key: &str,
+    label: &str,
+    default: &str,
+) {
     let value = options[key]
         .as_str()
         .unwrap_or(default)

@@ -151,6 +151,15 @@ enum OwnerError {
 }
 type Result<T> = std::result::Result<T, OwnerError>;
 
+impl std::fmt::Display for OwnerError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Message(message) | Self::Rejected(message) => formatter.write_str(message),
+            Self::Transport(error) => std::fmt::Display::fmt(error, formatter),
+        }
+    }
+}
+
 impl From<io::Error> for OwnerError {
     fn from(error: io::Error) -> Self {
         Self::Transport(error)
@@ -807,6 +816,7 @@ where
         self.status()
     }
 
+    #[allow(clippy::too_many_lines)] // Keep the bounded API parameter allowlists beside their handlers.
     fn dispatch(&mut self, request: &Request, progress: &ProgressSender) -> Result<Value> {
         let params = Params(&request.params);
         match request.operation.as_str() {
@@ -874,6 +884,13 @@ where
                 params.only(&["enabled"])?;
                 let enabled = params.boolean("enabled", true)?;
                 self.configure_overlay(enabled)
+            }
+            "apply_overlay" => {
+                params.only(&["config", "expected"])?;
+                progress.publish(json!({"event":"progress","args":["Applying overlay…",-1.0]}));
+                let config = lumi_settings::overlay::normalize_config(&request.params["config"])?;
+                let status = self.apply_overlay(&config, &request.params["expected"])?;
+                Ok(json!({"status":status,"overlay":config}))
             }
             "show_image" => {
                 params.only(&["path", "rotate"])?;
@@ -981,38 +998,82 @@ where
     }
 
     fn configure_overlay(&mut self, enabled: bool) -> Result<Value> {
-        let config = self.overlay.set_enabled(enabled)?;
-        self.face_id = None;
+        let old = self.overlay.read()?.value;
+        let mut config = old.clone();
+        config["enabled"] = json!(enabled);
+        self.apply_overlay(&config, &old)
+    }
+
+    fn apply_overlay(&mut self, config: &Value, expected: &Value) -> Result<Value> {
+        let old = self.overlay.read()?.value;
+        let expected = lumi_settings::overlay::normalize_config(expected)?;
+        if old != expected {
+            return Err(OwnerError::Message(
+                "Overlay settings changed in another client; reload before applying.".into(),
+            ));
+        }
+        let config = lumi_settings::overlay::normalize_config(config)?;
+        let mut prepared = self.prepare_overlay(&config)?;
+        if let Some(live) = &mut prepared {
+            live.check_budget()?;
+        }
         if self.core.panel.is_none() {
+            self.overlay.replace_if_unchanged(&old, &config)?;
             self.deactivate();
             return self.status();
         }
-        if enabled {
-            let mut live = self
-                .prepare_overlay(&config)?
-                .ok_or_else(|| OwnerError::Message("Overlay renderer is unavailable.".into()))?;
-            let timing = if config["transfer_mode"] != "conservative" && self.size == "2.1\"" {
-                OverlayTiming::Rom89TwoInch
-            } else {
-                OverlayTiming::Conservative
-            };
-            if self.send_live(&mut live, timing)? != FrameOutcome::Sent {
-                return Err(OwnerError::Message(
-                    "Overlay frame could not be sent; see the service log.".into(),
-                ));
-            }
-            self.restore_overlay(&config, Some(live));
-            self.next_frame = self.live.as_ref().map(|live| {
-                Instant::now()
-                    + live
-                        .interval(Local::now().naive_local())
-                        .max(Duration::from_millis(100))
-            });
+        let timing = if config["transfer_mode"] != "conservative" && self.size == "2.1\"" {
+            OverlayTiming::Rom89TwoInch
         } else {
-            self.deactivate();
-            self.panel()?.clear_overlay()?;
+            OverlayTiming::Conservative
+        };
+        let attempt = (|| {
+            if let Some(live) = &mut prepared {
+                if self.send_live(live, timing)? != FrameOutcome::Sent {
+                    return Err(OwnerError::Message(
+                        "Overlay frame could not be sent; see the service log.".into(),
+                    ));
+                }
+            } else {
+                self.panel()?.clear_overlay()?;
+            }
+            self.overlay.replace_if_unchanged(&old, &config)?;
+            Ok(())
+        })();
+        if let Err(error) = attempt {
+            if matches!(error, OwnerError::Transport(_)) {
+                return Err(error);
+            }
+            // A concurrent settings edit belongs to its writer. Restore the
+            // latest persisted configuration rather than overwriting it.
+            let persisted = self.overlay.read().map_or(old, |read| read.value);
+            let recovery = (|| {
+                let mut previous = self.prepare_overlay(&persisted)?;
+                if let Some(live) = &mut previous {
+                    live.reset();
+                    if self.send_live(live, self.timing)? != FrameOutcome::Sent {
+                        return Err(OwnerError::Message(
+                            "Previous overlay could not be sent.".into(),
+                        ));
+                    }
+                } else {
+                    self.panel()?.clear_overlay()?;
+                }
+                self.restore_overlay(&persisted, previous);
+                Ok(())
+            })();
+            return match recovery {
+                Ok(()) => Err(OwnerError::Message(format!(
+                    "Overlay change failed ({error}); saved overlay restored."
+                ))),
+                Err(OwnerError::Transport(error)) => Err(OwnerError::Transport(error)),
+                Err(recovery) => Err(OwnerError::Message(format!(
+                    "Overlay change failed ({error}); recovery failed ({recovery}). Check the service log."
+                ))),
+            };
         }
-        let name = if enabled {
+        self.restore_overlay(&config, prepared);
+        let name = if config["enabled"] == true {
             config["face"]["definition"]["name"]
                 .as_str()
                 .unwrap_or("Overlay")
@@ -1459,6 +1520,81 @@ mod tests {
         .unwrap();
         assert_eq!(applied["last_applied"]["kind"], "face");
         assert_eq!(applied["last_applied"]["id"], "builtin:minimal-focus");
+        owner.close(false);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn overlay_apply_rejects_stale_drafts_and_commits_only_after_a_successful_send() {
+        let (mut owner, root, state) = owner();
+        call(&mut owner, "connect", json!({})).unwrap();
+        let old = owner.overlay.read().unwrap().value;
+        let mut candidate = old.clone();
+        candidate["layout"] = json!("sensors");
+        let mut outdated = old.clone();
+        outdated["enabled"] = json!(false);
+        assert!(
+            call(
+                &mut owner,
+                "apply_overlay",
+                json!({"config":candidate,"expected":outdated})
+            )
+            .unwrap_err()
+            .contains("changed")
+        );
+        assert_eq!(state.lock().unwrap().overlays, 0);
+        let applied = call(
+            &mut owner,
+            "apply_overlay",
+            json!({"config":candidate,"expected":old}),
+        )
+        .unwrap();
+        assert_eq!(applied["status"]["last_applied"]["kind"], "overlay");
+        assert_eq!(owner.overlay.read().unwrap().value["layout"], "sensors");
+        let saved = owner.overlay.read().unwrap().value;
+        state.lock().unwrap().fail_overlay = true;
+        candidate["layout"] = json!("clock");
+        assert!(
+            call(
+                &mut owner,
+                "apply_overlay",
+                json!({"config":candidate,"expected":saved})
+            )
+            .is_err()
+        );
+        assert_eq!(owner.overlay.read().unwrap().value["layout"], "sensors");
+        assert_eq!(
+            call(&mut owner, "status", json!({})).unwrap()["state"],
+            "recovering"
+        );
+        owner.close(false);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn overlay_persistence_failure_restores_saved_visual_without_losing_selection() {
+        let (mut owner, root, state) = owner();
+        call(&mut owner, "connect", json!({})).unwrap();
+        let old = owner.overlay.read().unwrap().value;
+        let mut candidate = old.clone();
+        candidate["layout"] = json!("sensors");
+        state.lock().unwrap().sabotage_lock = Some(root.join("overlay.json.lock"));
+        let error = call(
+            &mut owner,
+            "apply_overlay",
+            json!({"config":candidate,"expected":old}),
+        )
+        .unwrap_err();
+        assert!(error.contains("saved overlay restored"), "{error}");
+        assert_eq!(state.lock().unwrap().overlays, 2);
+        assert_eq!(
+            owner.overlay.read().unwrap().value["face"]["id"],
+            "builtin:default-performance"
+        );
+        assert_eq!(
+            owner.face_id.as_deref(),
+            Some("builtin:default-performance")
+        );
         owner.close(false);
         fs::remove_dir_all(root).unwrap();
     }
