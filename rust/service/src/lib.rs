@@ -3,6 +3,7 @@
 //! This intentionally implements the current Python service's newline JSON
 //! protocol before taking ownership of sockets or panel operations.
 
+pub mod performance;
 pub mod server;
 pub mod session;
 

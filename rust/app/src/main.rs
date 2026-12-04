@@ -1,0 +1,523 @@
+//! Native entry point. This development binary is not installed over Lumi.
+
+use clap::{Parser, Subcommand};
+use lumi_face_core::library::FaceLibrary;
+use lumi_sensors::runtime::HubRuntime;
+use lumi_service::session::owner::{OwnerSession, SessionResources};
+use lumi_settings::{overlay::OverlayStore, state::StateStore};
+use serde_json::{Value, json};
+use std::error::Error;
+use std::io;
+use std::path::PathBuf;
+use std::sync::{Arc, atomic::AtomicBool};
+use std::time::Duration;
+
+type Result<T> = std::result::Result<T, Box<dyn Error>>;
+
+#[derive(Parser, Debug)]
+#[command(
+    name = "lumi",
+    version,
+    about = "rev C USB-CDC LCD panel driver (Rust parity build)"
+)]
+struct Args {
+    #[arg(long, default_value = "AUTO")]
+    port: String,
+    #[arg(long, default_value = "2.1\"", value_parser = ["2.1\"", "2.8\"", "3.5\"", "5\"", "8.8\""])]
+    size: String,
+    #[arg(long)]
+    width: Option<u16>,
+    #[arg(long)]
+    height: Option<u16>,
+    #[arg(long)]
+    reset: bool,
+    /// Override the control socket for isolated qualification.
+    #[arg(long, hide = true)]
+    socket: Option<PathBuf>,
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Subcommand, Debug)]
+enum Command {
+    Info,
+    Brightness {
+        #[arg(value_parser = clap::value_parser!(u8).range(0..=100))]
+        level: u8,
+    },
+    On,
+    Off,
+    Stop,
+    Play {
+        name: String,
+    },
+    PlayImg {
+        name: String,
+    },
+    Ls {
+        #[arg(default_value = "video")]
+        path: String,
+    },
+    Df,
+    Rm {
+        names: Vec<String>,
+        #[arg(long)]
+        all: bool,
+    },
+    Image {
+        path: PathBuf,
+        #[arg(long)]
+        name: Option<String>,
+        #[arg(long, default_value = "0", value_parser = rotation)]
+        rotate: u16,
+    },
+    /// Run the native persistent panel owner.
+    Daemon,
+    /// Inspect or stop an existing owner without starting it.
+    Service {
+        #[arg(value_parser = ["status", "stop"])]
+        action: String,
+        #[arg(long)]
+        keep_display: bool,
+    },
+    Fonts,
+    Face {
+        #[command(subcommand)]
+        action: FaceAction,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+enum FaceAction {
+    List,
+    Defaults,
+    Reset {
+        id: String,
+    },
+    Import {
+        path: PathBuf,
+    },
+    Duplicate {
+        id: String,
+        #[arg(long)]
+        name: Option<String>,
+    },
+    Export {
+        id: String,
+        path: PathBuf,
+        #[command(flatten)]
+        options: FaceOptions,
+    },
+    Apply {
+        id: String,
+        #[command(flatten)]
+        options: FaceOptions,
+    },
+}
+
+#[derive(clap::Args, Debug, Default)]
+struct FaceOptions {
+    #[arg(long)]
+    accent: Option<String>,
+    #[arg(long, value_parser = ["MHz","GHz"])]
+    unit: Option<String>,
+    #[arg(long, value_parser = ["12h","24h"])]
+    time_format: Option<String>,
+    #[arg(long)]
+    interval: Option<u64>,
+    #[arg(long)]
+    font: Option<String>,
+    #[arg(long)]
+    backing_color: Option<String>,
+    #[arg(long)]
+    backing_opacity: Option<u64>,
+    #[arg(long)]
+    face_backings: bool,
+}
+
+fn selected_options(id: &str, flags: &FaceOptions, reset: bool) -> Result<Value> {
+    let overlay = OverlayStore::new(home()?.join(".config/lumi/overlay.json"))?
+        .read()?
+        .value;
+    let mut options = if reset {
+        json!({})
+    } else {
+        overlay["face_options"][id]
+            .as_object()
+            .cloned()
+            .map_or_else(|| json!({}), Value::Object)
+    };
+    for (key, value) in [
+        ("accent", flags.accent.as_ref()),
+        ("frequency_unit", flags.unit.as_ref()),
+        ("time_format", flags.time_format.as_ref()),
+        ("font_family", flags.font.as_ref()),
+        ("backing_color", flags.backing_color.as_ref()),
+    ] {
+        if let Some(value) = value {
+            options[key] = json!(value);
+        }
+    }
+    if flags.font.is_some() {
+        options.as_object_mut().unwrap().remove("font_style");
+    }
+    if let Some(interval) = flags.interval {
+        options["update_interval"] = json!(interval);
+    }
+    if let Some(opacity) = flags.backing_opacity {
+        options["backing_opacity"] = json!(opacity);
+    }
+    if flags.backing_color.is_some() || flags.backing_opacity.is_some() {
+        options["backing_enabled"] = json!(true);
+    }
+    if flags.face_backings {
+        options["backing_enabled"] = json!(false);
+    }
+    Ok(library()?.get(id)?.normalized_options(Some(&options))?)
+}
+
+fn rotation(value: &str) -> std::result::Result<u16, String> {
+    match value.parse() {
+        Ok(value @ (0 | 90 | 180 | 270)) => Ok(value),
+        _ => Err("Rotation must be 0, 90, 180, or 270.".into()),
+    }
+}
+
+fn main() -> std::process::ExitCode {
+    match run(Args::parse()) {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("lumi: {error}");
+            std::process::ExitCode::FAILURE
+        }
+    }
+}
+
+fn home() -> Result<PathBuf> {
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .ok_or_else(|| io::Error::other("HOME is required to locate Lumi settings.").into())
+}
+
+fn library() -> Result<FaceLibrary> {
+    let resources = std::env::var_os("LUMI_RESOURCE_DIR").map_or_else(
+        || PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../src/lumi"),
+        PathBuf::from,
+    );
+    Ok(FaceLibrary::new(
+        resources.join("face_data"),
+        home()?.join(".config/lumi/faces"),
+    ))
+}
+
+#[allow(clippy::needless_pass_by_value)] // Callers build temporary parameter objects.
+fn request(args: &Args, operation: &str, params: Value) -> Result<Value> {
+    if args.port != "AUTO"
+        || args.size != "2.1\""
+        || args.width.is_some()
+        || args.height.is_some()
+        || args.reset
+    {
+        return Err(io::Error::other("Device options configure the owner service: use them with lumi daemon. Client commands attach to that service without opening another device.").into());
+    }
+    Ok(lumi_service::client_request(
+        args.socket
+            .clone()
+            .unwrap_or_else(lumi_service::default_control_path),
+        &json!({"version":lumi_service::API_VERSION,"operation":operation,"params":params}),
+        Duration::from_secs(600),
+        |event, values| {
+            if event == "progress" {
+                if let Some(message) = values.first().and_then(Value::as_str) {
+                    eprintln!("{message}");
+                }
+            }
+        },
+    )?)
+}
+
+fn text<'a>(value: &'a Value, key: &str) -> &'a str {
+    value[key].as_str().unwrap_or("")
+}
+
+#[allow(clippy::too_many_lines, clippy::needless_pass_by_value)] // Own parsed arguments for this process; keep reference CLI mapping together.
+fn run(args: Args) -> Result<()> {
+    match &args.command {
+        Command::Daemon => daemon(&args)?,
+        Command::Fonts => {
+            let catalog: Value = serde_json::from_str(lumi_face_core::font_catalog::CATALOG_JSON)?;
+            println!("Face default: face");
+            for font in catalog["fonts"]
+                .as_array()
+                .ok_or("Invalid embedded font catalog")?
+            {
+                println!(
+                    "builtin:{:<23} {:<10} {}",
+                    text(font, "id"),
+                    text(font, "category"),
+                    text(font, "name")
+                );
+            }
+        }
+        Command::Face { action } => face(&args, action)?,
+        Command::Info => {
+            let status = request(&args, "connect", json!({}))?;
+            println!(
+                "{}\nState      : {}\nDisplay ID : {}\nSize       : {}x{}",
+                text(&status, "info"),
+                text(&status, "state"),
+                text(&status, "display_id"),
+                status["width"],
+                status["height"]
+            );
+            if !text(&status, "error").is_empty() {
+                println!("Last error : {}", text(&status, "error"));
+            }
+        }
+        Command::Brightness { level } => {
+            request(&args, "brightness", json!({"level":level}))?;
+            println!("Brightness set to {level}");
+        }
+        Command::On => {
+            request(&args, "screen_on", json!({}))?;
+            println!("Screen on");
+        }
+        Command::Off => {
+            request(&args, "screen_off", json!({}))?;
+            println!("Screen off (backlight; the service keeps the connection)");
+        }
+        Command::Stop => {
+            request(&args, "stop", json!({}))?;
+            println!("Playback stopped");
+        }
+        Command::Play { name } | Command::PlayImg { name } => {
+            let image = matches!(args.command, Command::PlayImg { .. });
+            request(
+                &args,
+                "play",
+                json!({"name":name,"mode":if image {"image"} else {"video"}}),
+            )?;
+            println!(
+                "{} requested: {name}",
+                if image { "Image" } else { "Playback" }
+            );
+        }
+        Command::Ls { path } => {
+            let params = match path.as_str() {
+                "video" => json!({"mode":"video"}),
+                "images" | "img" => json!({"mode":"image"}),
+                _ => json!({"path":path}),
+            };
+            let result = request(&args, "library", params)?;
+            for (field, prefix, suffix) in [("directories", "d", "/"), ("files", "f", "")] {
+                if let Some(names) = result[field].as_array() {
+                    for name in names {
+                        println!("  {prefix}  {}{suffix}", name.as_str().unwrap_or(""));
+                    }
+                }
+            }
+        }
+        Command::Df => {
+            let stores = request(&args, "capacity", json!({}))?;
+            let stores = stores.as_array().ok_or("Invalid capacity response")?;
+            if stores.is_empty() {
+                println!("No capacity info returned.");
+            }
+            for (index, store) in stores.iter().enumerate() {
+                println!(
+                    "Store {}: {:.1} / {:.1} MB used  ({:.1} MB free)",
+                    index + 1,
+                    store["used_kb"].as_f64().unwrap_or(0.0) / 1024.0,
+                    store["total_kb"].as_f64().unwrap_or(0.0) / 1024.0,
+                    store["free_kb"].as_f64().unwrap_or(0.0) / 1024.0
+                );
+            }
+        }
+        Command::Rm { names, all } => {
+            let result = request(&args, "delete", json!({"names":names,"all_files":all}))?;
+            if let Some(deleted) = result["deleted"].as_array() {
+                for name in deleted {
+                    println!("Delete sent: {}", name.as_str().unwrap_or(""));
+                }
+            }
+        }
+        Command::Image { path, name, rotate } => {
+            let path = std::fs::canonicalize(path)?;
+            let result = request(
+                &args,
+                "upload",
+                json!({"path":path,"mode":"image","name":name,"rotate":rotate,"play":true}),
+            )?;
+            println!("Stored -> {}", text(&result, "destination"));
+        }
+        Command::Service {
+            action,
+            keep_display,
+        } => {
+            if action == "status" {
+                let status = request(&args, "status", json!({}))?;
+                println!(
+                    "{}\nState: {}",
+                    text(&status, "info"),
+                    text(&status, "state")
+                );
+                if !text(&status, "error").is_empty() {
+                    println!("Last error: {}", text(&status, "error"));
+                }
+            } else {
+                if *keep_display {
+                    let identity = request(&args, "ping", json!({}))?;
+                    if !identity["capabilities"].as_array().is_some_and(|items| {
+                        items.iter().any(|item| item == "shutdown_keep_display")
+                    }) {
+                        return Err(
+                            "This owner cannot preserve the display on shutdown; upgrade it first."
+                                .into(),
+                        );
+                    }
+                }
+                request(&args, "shutdown", json!({"power_off": !keep_display}))?;
+                println!("Finishing any active transfer and stopping the service…");
+            }
+        }
+    }
+    Ok(())
+}
+
+fn face(args: &Args, action: &FaceAction) -> Result<()> {
+    let library = library()?;
+    match action {
+        FaceAction::List => {
+            let catalog = library.catalog();
+            for (id, face) in catalog.faces {
+                println!("{id:<30} {}", text(face.as_value(), "name"));
+            }
+            for error in catalog.errors {
+                eprintln!("{error}");
+            }
+        }
+        FaceAction::Import { path } => {
+            let id = if path.extension().is_some_and(|ext| ext == "lumiface") {
+                library.import_bundle(path)?
+            } else {
+                library.import_json(path)?
+            };
+            println!("{id}");
+        }
+        FaceAction::Duplicate { id, name } => {
+            let options = selected_options(id, &FaceOptions::default(), false)?;
+            println!(
+                "{}",
+                library.duplicate_with_options(id, name.as_deref(), Some(&options))?
+            );
+        }
+        FaceAction::Export { id, path, options } => {
+            let options = selected_options(id, options, false)?;
+            if path.extension().is_some_and(|ext| ext == "lumiface") {
+                library.export_bundle_with_options(id, path, Some(&options))?;
+            } else {
+                library.export_json_with_options(id, path, Some(&options))?;
+            }
+            println!("Face exported: {}", path.display());
+        }
+        FaceAction::Apply { .. } | FaceAction::Reset { .. } | FaceAction::Defaults => {
+            let (id, flags, reset) = match action {
+                FaceAction::Apply { id, options } => (id.as_str(), options, false),
+                FaceAction::Reset { id } => (id.as_str(), &FaceOptions::default(), true),
+                _ => ("builtin:default-performance", &FaceOptions::default(), true),
+            };
+            let options = selected_options(id, flags, reset)?;
+            let result = request(args, "apply_face", json!({"face_id":id,"options":options}))?;
+            println!(
+                "{}",
+                if result["state"] == "ready" {
+                    "Face sent to panel."
+                } else {
+                    "Face saved; the service will restore it when a panel connects."
+                }
+            );
+        }
+    }
+    Ok(())
+}
+
+fn daemon(args: &Args) -> Result<()> {
+    let defaults = match args.size.as_str() {
+        "3.5\"" => (320, 480),
+        "5\"" => (480, 800),
+        "8.8\"" => (480, 1920),
+        _ => (480, 480),
+    };
+    let (width, height) = match (args.width, args.height) {
+        (Some(width), Some(height)) => (width, height),
+        _ => defaults,
+    };
+    if width == 0 || height == 0 || usize::from(width) * usize::from(height) > 480 * 1920 {
+        return Err("Invalid panel dimensions.".into());
+    }
+    let root = home()?.join(".config/lumi");
+    let port = args.port.clone();
+    let reset = args.reset;
+    let factory = move |level| {
+        lumi_device::connect_configured(
+            (port != "AUTO").then_some(port.as_str()),
+            width,
+            height,
+            level,
+            reset,
+        )
+        .map_err(io::Error::other)
+    };
+    let owner = OwnerSession::new(
+        factory,
+        SessionResources {
+            state: StateStore::new(&root),
+            overlay: OverlayStore::new(root.join("overlay.json"))?,
+            library: library()?,
+            media_dir: home()?.join(".local/share/lumi/media"),
+        },
+        HubRuntime::from_hub(lumi_sensors::hub::default_hub())?,
+        &args.size,
+        (width, height),
+    );
+    let sensors = owner.sensor_handle();
+    let recorder = lumi_service::performance::Recorder::new()?;
+    let owner = recorder.wrap(owner);
+    let stop = Arc::new(AtomicBool::new(false));
+    let term = signal_hook::flag::register(signal_hook::consts::SIGTERM, Arc::clone(&stop))?;
+    let interrupt = signal_hook::flag::register(signal_hook::consts::SIGINT, Arc::clone(&stop))?;
+    let result = lumi_service::server::run_with_stop(
+        args.socket
+            .clone()
+            .unwrap_or_else(lumi_service::default_control_path),
+        concat!(env!("CARGO_PKG_VERSION"), "-rust"),
+        owner,
+        move |params| {
+            lumi_service::wire_metrics_from_handle(Some(&sensors), &Value::Object(params.clone()))
+                .map_err(|error| error.to_string())
+        },
+        move || recorder.snapshot(),
+        &stop,
+    );
+    signal_hook::low_level::unregister(term);
+    signal_hook::low_level::unregister(interrupt);
+    result?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn validates_ranges_and_preserves_core_command_spellings() {
+        assert!(Args::try_parse_from(["lumi", "brightness", "101"]).is_err());
+        assert!(Args::try_parse_from(["lumi", "image", "file.png", "--rotate", "45"]).is_err());
+        for command in [
+            ["lumi", "play-img", "photo.jpg"],
+            ["lumi", "service", "status"],
+            ["lumi", "face", "list"],
+        ] {
+            assert!(Args::try_parse_from(command).is_ok());
+        }
+    }
+}

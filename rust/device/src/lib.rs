@@ -332,13 +332,49 @@ pub fn connect_auto(
     height: u16,
     brightness: u8,
 ) -> Result<RevCPanel<SerialPanelIo>, DeviceError> {
+    connect_configured(None, width, height, brightness, false)
+}
+
+/// Connect an explicit serial port or discover the panel, preserving the
+/// bounded recovery attempt and optional reset before HELLO.
+///
+/// # Errors
+/// Returns discovery, validation, opening, handshake, or initialization errors.
+pub fn connect_configured(
+    port: Option<&str>,
+    width: u16,
+    height: u16,
+    brightness: u8,
+    reset: bool,
+) -> Result<RevCPanel<SerialPanelIo>, DeviceError> {
     if brightness > 100 {
         return Err(DeviceError::InvalidBrightness(brightness));
     }
-    let mut path = wake_and_find_panel()?.ok_or(DeviceError::NoPanel)?;
+    let mut path = match port {
+        Some(path) => path.to_owned(),
+        None => wake_and_find_panel()?.ok_or(DeviceError::NoPanel)?,
+    };
     for attempt in 0..2 {
         let opened = (|| {
-            let io = SerialPanelIo::open(&path)?;
+            let mut io = SerialPanelIo::open(&path)?;
+            if reset {
+                io.write_all(&command_packet(0x84, 1, &[], 0))?;
+                drop(io);
+                // The reference reset closes serial while USB disconnects and
+                // re-enumerates. Never send HELLO through the stale descriptor.
+                for _ in 0..15 {
+                    if find_awake_panel()?.is_some() {
+                        std::thread::sleep(Duration::from_secs(1));
+                    }
+                }
+                for _ in 0..15 {
+                    if find_awake_panel()?.is_none() {
+                        std::thread::sleep(Duration::from_secs(1));
+                    }
+                }
+                path = find_awake_panel()?.unwrap_or(path.clone());
+                io = SerialPanelIo::open(&path)?;
+            }
             let mut panel = RevCPanel::connect(io, width, height)?;
             panel.initialize(brightness)?;
             Ok(panel)

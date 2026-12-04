@@ -10,6 +10,8 @@ only qualified application and the panel's only production owner.
 - `lumi-face-core`: Face schema validation for the current formats, option
   normalization, group/design expansion, editor state and undo, font catalog,
   Face library operations, asset persistence, and bounded `.lumiface` import / export.
+  Duplicate/export operations can now bake selected options into portable
+  defaults, including embedded licensed fonts, with a bundle round-trip test.
 - `lumi-renderer`: render-plan compilation and pure Rust text, plate, bar, and
   image rendering, with bounded font and decoded-image caches. A frame-refresh
   policy skips unchanged frames, reestablishes every 60 ticks, retains the last
@@ -32,7 +34,7 @@ only qualified application and the panel's only production owner.
   See `RUST_CODEC_QUALIFICATION.md` for
   evidence and remaining input/resampling/panel gates.
 - `lumi-platform`: safe Rust interfaces for Linux USB reset, monotonic time,
-  and filesystem block counters. Documented FFI calls are isolated in this leaf
+  process resource usage, and filesystem block counters. Documented FFI calls are isolated in this leaf
   crate; the rest of the workspace retains its unsafe-code ban. Non-USB reset
   rejection is tested.
 - `lumi-device`: Linux serial-port enumeration and awake/dormant panel ID
@@ -81,8 +83,7 @@ only qualified application and the panel's only production owner.
   handling, plus a v1-compatible metrics snapshot serializer with channel and
   response-size limits. Its generic local owner loop handles `ping`, metrics,
   performance, shutdown policy, bounded operation dispatch, progress delivery,
-  apply timings, and idle ticks. It still needs the Rust panel session as its
-  executor. Queued uploads pin nonempty regular inputs before acceptance and
+  apply timings, and idle ticks. Queued uploads pin nonempty regular inputs before acceptance and
   retain their descriptor until execution completes, even after client exit.
   A panel session core now ports lazy connection, power/backlight distinctions,
   explicit wake, shutdown policy, status, and five-second reconnect delays.
@@ -94,8 +95,18 @@ only qualified application and the panel's only production owner.
   Image/raw-video uploads, a bounded 128-entry upload-reuse cache, atomic local
   preview copies, and local bitmap restoration are connected and tested through
   fake panels. Failed transfers retain the last good local media copy.
+- `lumi-app`: a development `lumi-rust` executable now joins the owner, native
+  serial factory, settings, library, sensor hub, local API, and SIGINT/SIGTERM
+  shutdown. Process-level tests use a temporary HOME/socket and a nonexistent
+  serial path; status, metrics, measured performance, and graceful shutdown
+  pass without opening hardware. Core device CLI commands, image upload, offline
+  font/catalog browsing, and Face apply/reset/defaults/import/export/duplicate
+  are present. Face flags preserve saved options and portable selected fonts.
+  CLI parity remains incomplete; this binary is not installed over Lumi.
+  Bounded shared performance recording exposes process CPU/RSS/context switches,
+  operation durations/failures, and owner tick durations through the v1 endpoint.
 
-Current automated validation: **138 Rust tests pass** and strict workspace
+Current automated validation: **143 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 
@@ -111,8 +122,9 @@ the existing Python test suite or exercise the physical panel.
   or on-panel visual qualification. Its frame-refresh and clock-boundary
   policies are connected to the owner executor and tested through fake panels;
   no production Rust daemon executable is installed.
-- The Rust settings store supports playback/activity and overlay schemas, but
-  is not connected to default paths or the complete restore workflow. State validators
+- The Rust settings store supports playback/activity and overlay schemas, and
+  the development executable connects the existing default paths. The complete
+  restore workflow still needs qualification. State validators
   still need exhaustive Python ISO timestamp fixtures. Application names and
   identifiers use a Rust Unicode 16 printability table captured from the Python
   reference, including private-use and separator rejection.
@@ -123,11 +135,14 @@ the existing Python test suite or exercise the physical panel.
 - USB reset/cooldown recovery and startup retry are implemented through the
   isolated Linux syscall boundary, but have not been tested on the physical
   panel. ACK and timing logic also has only fake-I/O coverage. Full restoration
-  after reconnect remains for local image and legacy-layout paths.
+  after reconnect has fake coverage for local images; legacy-layout paths remain.
 - The owner executor still needs legacy overlay layouts, complete performance
-  diagnostics, and the complete native conversion/cache adapters. The service
+  fine-grained renderer/transport diagnostics, and the complete native conversion/cache adapters. The service
   loop/executor have not yet been exercised together on
-  the physical device. CLI and desktop GUI are also missing.
+  the physical device. Remaining CLI commands, automatic service startup,
+  idle-image daemon options, release resource discovery, and the desktop GUI
+  are still missing. Explicit reset/re-enumeration and manual-port recovery are
+  connected in the factory but need physical qualification.
 - Native H.264 encoding now produces independently decoded MP4 samples, but
   video inspection/decode, GIF timing, positioning, complete cache parity, and
   scaled-image pixel parity remain. Physical playback of native codec output
@@ -142,14 +157,14 @@ the existing Python test suite or exercise the physical panel.
 1. Turn the 17-Face Python/Rust image comparison into a reproducible fixture
    tool. Check geometry, text metrics, per-channel pixels, masks, and protocol
    payloads; fix visual deltas before declaring renderer parity.
-2. Connect the SensorHub runner and clock/frame schedulers to the panel session
-   and service snapshots; validate the remaining channel aliases against fixtures.
-3. Implement the Rust panel session and connect it to the generic service
-   executor, including upload descriptor pinning and applied-state timestamps.
-4. Port the remaining device commands, upload/media and overlay transfers,
-   USB recovery behavior, and connect the device owner to the service loop.
-   Validate all command flows against Python fixtures before hardware testing.
-5. Resolve the media encoder gate and GUI toolkit choice before expanding those
-   subsystems. Do not call the app fully Rust while these are unresolved.
+2. Complete legacy layout/widget rendering, channel alias fixtures, and complete
+   reconnect/idle-image restoration in the integrated owner.
+3. Complete native source-video conversion, GIF edge-case qualification,
+   positioning, and client conversion-cache integration; retain live overlays
+   during preparation and qualify outputs on the supported physical panel.
+4. Finish CLI parity, fine-grained diagnostics, and resource discovery; extend
+   isolated process tests before production hardware testing.
+5. Build the desktop GUI around the qualified Rust models, preserving all
+   existing gallery/editor/media/setup workflows and accessibility behavior.
 6. Keep the existing installer and live Lumi untouched until all parity,
    restore, package, and hardware gates in the full plan pass.

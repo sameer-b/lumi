@@ -189,7 +189,20 @@ impl FaceLibrary {
     /// # Errors
     /// Returns an error if the source Face is unavailable or writing fails.
     pub fn duplicate(&self, id: &str, name: Option<&str>) -> Result<String, FaceError> {
-        let source = self.get(id)?;
+        self.duplicate_with_options(id, name, None)
+    }
+
+    /// Duplicate a Face while baking its selected options into portable defaults.
+    ///
+    /// # Errors
+    /// Returns lookup, option validation, asset, or persistence errors.
+    pub fn duplicate_with_options(
+        &self,
+        id: &str,
+        name: Option<&str>,
+        options: Option<&Value>,
+    ) -> Result<String, FaceError> {
+        let source = self.selected_document(id, options)?;
         self.with_library_lock(|| {
             let mut value = source.as_value().clone();
             let original_id = source.id();
@@ -299,7 +312,20 @@ impl FaceLibrary {
     /// # Errors
     /// Returns an error if lookup fails, the Face contains assets, or the destination cannot be written.
     pub fn export_json(&self, id: &str, path: &Path) -> Result<(), FaceError> {
-        let face = self.get(id)?;
+        self.export_json_with_options(id, path, None)
+    }
+
+    /// Export selected options as defaults, retaining the plain-JSON asset guard.
+    ///
+    /// # Errors
+    /// Returns lookup, option, asset-format, or persistence errors.
+    pub fn export_json_with_options(
+        &self,
+        id: &str,
+        path: &Path,
+        options: Option<&Value>,
+    ) -> Result<(), FaceError> {
+        let face = self.selected_document(id, options)?;
         if face
             .as_value()
             .get("assets")
@@ -318,14 +344,32 @@ impl FaceLibrary {
     /// # Errors
     /// Returns an error if lookup/assets fail validation or the destination cannot be written.
     pub fn export_bundle(&self, id: &str, path: &Path) -> Result<(), FaceError> {
-        let face = self.get(id)?;
-        let mut assets = BTreeMap::new();
-        if let Some(manifest) = face.as_value().get("assets").and_then(Value::as_object) {
-            for (name, asset) in manifest {
-                assets.insert(name.clone(), self.read_asset(asset)?);
-            }
-        }
+        self.export_bundle_with_options(id, path, None)
+    }
+
+    /// Export portable selected defaults and their validated assets.
+    ///
+    /// # Errors
+    /// Returns lookup, option, asset, or persistence errors.
+    pub fn export_bundle_with_options(
+        &self,
+        id: &str,
+        path: &Path,
+        options: Option<&Value>,
+    ) -> Result<(), FaceError> {
+        let face = self.selected_document(id, options)?;
+        let assets = self.render_assets(&face)?;
         crate::bundle::write_bundle(path, &face, &assets, None)
+    }
+
+    fn selected_document(
+        &self,
+        id: &str,
+        options: Option<&Value>,
+    ) -> Result<FaceDocument, FaceError> {
+        let source = self.get(id)?;
+        let editor = crate::editor::FaceEditor::new(&source, options, None)?;
+        FaceDocument::from_value(editor.document().clone())
     }
 
     /// Load validated assets for an active Face snapshot, materializing packaged
@@ -647,6 +691,42 @@ mod tests {
 
     fn face() -> FaceDocument {
         FaceDocument::parse(include_str!("../../../src/lumi/face_data/telemetry.json")).unwrap()
+    }
+
+    #[test]
+    fn selected_defaults_survive_duplicate_and_portable_bundle_export() {
+        let (builtin, user) = roots();
+        let library = FaceLibrary::new(&builtin, &user);
+        let id = library.save_new(&face()).unwrap();
+        let options = serde_json::json!({"frequency_unit":"GHz","time_format":"12h","font_family":"builtin:inter"});
+        let duplicate = library
+            .duplicate_with_options(&id, None, Some(&options))
+            .unwrap();
+        let copy = library.get(&duplicate).unwrap();
+        assert_eq!(copy.as_value()["defaults"]["frequency_unit"], "GHz");
+        assert_eq!(copy.as_value()["defaults"]["time_format"], "12h");
+        assert!(
+            copy.as_value()["defaults"]["font_family"]
+                .as_str()
+                .unwrap()
+                .starts_with("asset:")
+        );
+        let path = user.parent().unwrap().join("selected.lumiface");
+        library
+            .export_bundle_with_options(&id, &path, Some(&options))
+            .unwrap();
+        let receiver = FaceLibrary::new(&builtin, user.parent().unwrap().join("imported"));
+        let imported = receiver.import_bundle(&path).unwrap();
+        assert_eq!(
+            receiver.get(&imported).unwrap().as_value()["defaults"],
+            copy.as_value()["defaults"]
+        );
+        assert!(
+            library
+                .export_json_with_options(&id, &path.with_extension("json"), Some(&options))
+                .is_err()
+        );
+        fs::remove_dir_all(user.parent().unwrap()).unwrap();
     }
 
     #[test]

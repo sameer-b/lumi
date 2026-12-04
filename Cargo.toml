@@ -1,11 +1,11 @@
 [workspace]
 resolver = "2"
-members = ["rust/face-core", "rust/renderer", "rust/settings", "rust/sensors", "rust/protocol", "rust/service", "rust/device", "rust/platform", "rust/media"]
+members = ["rust/face-core", "rust/renderer", "rust/settings", "rust/sensors", "rust/protocol", "rust/service", "rust/device", "rust/platform", "rust/media", "rust/app"]
 
 [workspace.package]
 edition = "2024"
 license = "GPL-3.0-or-later"
-rust-version = "1.85"
+rust-version = "1.88"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

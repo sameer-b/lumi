@@ -23,6 +23,21 @@ pub fn monotonic_time() -> io::Result<Duration> {
 }
 
 #[derive(Clone, Copy, Debug)]
+pub struct ProcessUsage {
+    pub cpu: Duration,
+    pub voluntary_switches: u64,
+    pub involuntary_switches: u64,
+}
+
+/// Read process CPU time and context switches using the reference's getrusage.
+///
+/// # Errors
+/// Returns kernel errors or invalid resource counters.
+pub fn process_usage() -> io::Result<ProcessUsage> {
+    syscalls::process_usage()
+}
+
+#[derive(Clone, Copy, Debug)]
 pub struct FilesystemSpace {
     pub blocks: u64,
     pub free_blocks: u64,
@@ -40,8 +55,32 @@ pub fn filesystem_space(path: &Path) -> io::Result<FilesystemSpace> {
 
 #[allow(unsafe_code)]
 mod syscalls {
-    use super::{Duration, File, FilesystemSpace, Path, io};
+    use super::{Duration, File, FilesystemSpace, Path, ProcessUsage, io};
     use std::os::fd::AsRawFd;
+
+    pub(super) fn process_usage() -> io::Result<ProcessUsage> {
+        // SAFETY: rusage is a C struct of integer/timeval fields; zero is a
+        // valid initialized representation for every field on supported Linux.
+        let mut usage: libc::rusage = unsafe { std::mem::zeroed() };
+        // SAFETY: usage is writable storage for one complete rusage, and remains
+        // alive for the entire syscall. RUSAGE_SELF has no pointer arguments.
+        if unsafe { libc::getrusage(libc::RUSAGE_SELF, &raw mut usage) } != 0 {
+            return Err(io::Error::last_os_error());
+        }
+        let time = |value: libc::timeval| -> io::Result<Duration> {
+            let seconds = u64::try_from(value.tv_sec).map_err(io::Error::other)?;
+            let micros = u32::try_from(value.tv_usec).map_err(io::Error::other)?;
+            if micros >= 1_000_000 {
+                return Err(io::Error::other("Invalid process CPU timestamp."));
+            }
+            Ok(Duration::new(seconds, micros * 1000))
+        };
+        Ok(ProcessUsage {
+            cpu: time(usage.ru_utime)? + time(usage.ru_stime)?,
+            voluntary_switches: u64::try_from(usage.ru_nvcsw).map_err(io::Error::other)?,
+            involuntary_switches: u64::try_from(usage.ru_nivcsw).map_err(io::Error::other)?,
+        })
+    }
 
     pub(super) fn reset_usb_device(file: &File) -> io::Result<()> {
         const USBDEVFS_RESET: libc::c_ulong = 0x5514;

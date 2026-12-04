@@ -1,0 +1,27 @@
+[package]
+name = "lumi-app"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Native Lumi executable under parity qualification"
+
+[[bin]]
+name = "lumi-rust"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+serde_json = "1"
+signal-hook = "0.3"
+lumi-device = { path = "../device" }
+lumi-face-core = { path = "../face-core" }
+lumi-settings = { path = "../settings" }
+lumi-sensors = { path = "../sensors" }
+lumi-service = { path = "../service" }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

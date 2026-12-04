@@ -47,9 +47,16 @@ pub trait PanelPower: Send {
     fn power_off(&mut self) -> io::Result<()>;
     fn dimensions(&self) -> (u16, u16);
     fn info(&self) -> String;
+    #[allow(clippy::unnecessary_literal_bound)] // Real backends return their borrowed firmware identifier.
+    fn display_id(&self) -> &str {
+        "?"
+    }
 }
 
 impl<T: PanelIo> PanelPower for RevCPanel<T> {
+    fn display_id(&self) -> &str {
+        &self.display_id
+    }
     fn brightness(&mut self, level: u8) -> io::Result<()> {
         self.set_brightness(level).map_err(io::Error::other)
     }
@@ -246,7 +253,7 @@ impl<P: PanelPower> PanelSessionCore<P> {
                 let mut chars = text.chars();
                 chars.next().map_or(String::new(), |first| first.to_uppercase().collect::<String>() + chars.as_str())
             }, PanelPower::info),
-            "display_id": if self.panel.is_some() { json!("?") } else { Value::Null },
+            "display_id": self.panel.as_ref().map(PanelPower::display_id),
         }))
     }
 

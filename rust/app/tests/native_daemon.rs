@@ -1,0 +1,106 @@
+//! Process-level qualification without a serial device or production paths.
+use serde_json::{Value, json};
+use std::process::{Child, Command, Stdio};
+use std::time::{Duration, Instant};
+
+struct Process(Child);
+impl Drop for Process {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+#[test]
+fn isolated_native_daemon_serves_status_metrics_and_graceful_shutdown() {
+    let directory = tempfile::tempdir().unwrap();
+    let socket = directory.path().join("control.sock");
+    let mut process = Process(
+        Command::new(env!("CARGO_BIN_EXE_lumi-rust"))
+            .env("HOME", directory.path())
+            .env("XDG_RUNTIME_DIR", directory.path())
+            .args(["--port", "/does-not-exist/lumi-test-panel", "--socket"])
+            .arg(&socket)
+            .arg("daemon")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap(),
+    );
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !socket.exists() && Instant::now() < deadline {
+        assert!(
+            process.0.try_wait().unwrap().is_none(),
+            "native owner exited before binding"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let request = |operation: &str, params: Value| {
+        lumi_service::client_request(
+            &socket,
+            &json!({"version":1,"operation":operation,"params":params}),
+            Duration::from_secs(3),
+            |_, _| {},
+        )
+        .unwrap()
+    };
+    let identity = request("ping", json!({}));
+    assert!(
+        identity["lumi_version"]
+            .as_str()
+            .is_some_and(|version| version.ends_with("-rust"))
+    );
+    let status = request("status", json!({}));
+    assert_eq!(status["width"], 480);
+    assert_eq!(status["height"], 480);
+    assert_ne!(status["state"], "ready");
+    let metrics = request("metrics", json!({"keys":["clock.time"]}));
+    assert_eq!(metrics["available"], true);
+    assert!(metrics["samples"]["clock.time"].is_object());
+    let performance = request("performance", json!({}));
+    assert_eq!(performance["schema_version"], 1);
+    assert_eq!(performance["process"]["pid"], process.0.id());
+    assert!(
+        performance["stages"]["operation.status"]["count"]
+            .as_u64()
+            .unwrap()
+            > 0
+    );
+    request("shutdown", json!({"power_off":false}));
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        if let Some(status) = process.0.try_wait().unwrap() {
+            assert!(status.success());
+            break;
+        }
+        assert!(Instant::now() < deadline, "owner did not stop");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(!socket.exists());
+}
+
+#[test]
+fn font_listing_and_face_catalog_work_offline_from_an_empty_home() {
+    let directory = tempfile::tempdir().unwrap();
+    let run = |args: &[&str]| {
+        let output = Command::new(env!("CARGO_BIN_EXE_lumi-rust"))
+            .env("HOME", directory.path())
+            .env("XDG_RUNTIME_DIR", directory.path())
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8(output.stdout).unwrap()
+    };
+    let fonts = run(&["fonts"]);
+    assert!(fonts.starts_with("Face default: face\n"));
+    assert!(fonts.contains("builtin:inter"));
+    let faces = run(&["face", "list"]);
+    assert!(faces.contains("builtin:telemetry"));
+    assert!(!directory.path().join("lumi/control.sock").exists());
+}
