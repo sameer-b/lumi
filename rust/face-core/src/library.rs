@@ -19,6 +19,7 @@ pub struct FaceLibrary {
     user_dir: PathBuf,
     asset_dir: PathBuf,
     artwork_dir: PathBuf,
+    embedded: bool,
 }
 
 #[derive(Debug, Default)]
@@ -39,7 +40,16 @@ impl FaceLibrary {
             user_dir,
             asset_dir,
             artwork_dir,
+            embedded: false,
         }
+    }
+
+    /// Use packaged resources without requiring an installed resource directory.
+    #[must_use]
+    pub fn embedded(user_dir: impl Into<PathBuf>) -> Self {
+        let mut library = Self::new(PathBuf::new(), user_dir);
+        library.embedded = true;
+        library
     }
 
     /// Set the content-addressed user asset directory.
@@ -59,7 +69,22 @@ impl FaceLibrary {
     /// Read both bundled and user Faces, reporting invalid entries without hiding valid ones.
     pub fn catalog(&self) -> Catalog {
         let mut result = Catalog::default();
+        if self.embedded {
+            for source in crate::builtin::FACES {
+                match FaceDocument::parse(source) {
+                    Ok(face) => {
+                        result.faces.insert(format!("builtin:{}", face.id()), face);
+                    }
+                    Err(error) => result
+                        .errors
+                        .push(format!("Bundled Face is invalid: {error}")),
+                }
+            }
+        }
         for (namespace, directory) in [("builtin", &self.builtin_dir), ("user", &self.user_dir)] {
+            if self.embedded && namespace == "builtin" {
+                continue;
+            }
             let entries = match fs::read_dir(directory) {
                 Ok(entries) => entries,
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
@@ -461,6 +486,13 @@ impl FaceLibrary {
             .and_then(Value::as_str)
             .ok_or_else(|| invalid("Assets require a SHA-256 digest."))?;
         if manifest["kind"] == "image" {
+            if self.embedded {
+                let bytes = crate::builtin::artwork(digest)
+                    .ok_or_else(|| invalid("Packaged artwork is unavailable."))?;
+                Self::verify_asset_bytes(manifest, bytes)?;
+                crate::bundle::validate_asset_blob("image", bytes)?;
+                return Ok(bytes.to_vec());
+            }
             let path = self.artwork_dir.join(format!("{digest}.png"));
             let metadata = fs::symlink_metadata(&path).map_err(|_| {
                 invalid("A bundled asset is missing; import the original .lumiface again.")
@@ -691,6 +723,33 @@ mod tests {
 
     fn face() -> FaceDocument {
         FaceDocument::parse(include_str!("../../../src/lumi/face_data/telemetry.json")).unwrap()
+    }
+
+    #[test]
+    fn embedded_catalog_and_artwork_match_packaged_files_without_runtime_paths() {
+        let (builtin, user) = roots();
+        let embedded = FaceLibrary::embedded(&user);
+        let disk = FaceLibrary::new(
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../src/lumi/face_data"),
+            &user,
+        );
+        let catalog = embedded.catalog();
+        assert_eq!(catalog.faces.len(), 17);
+        assert_eq!(catalog.errors, Vec::<String>::new());
+        for (id, face) in catalog.faces {
+            assert_eq!(face, disk.get(&id).unwrap());
+            let blobs = embedded.render_assets(&face).unwrap();
+            if let Some(assets) = face.as_value()["assets"].as_object() {
+                for (name, manifest) in assets {
+                    assert_eq!(
+                        blobs[name].len() as u64,
+                        manifest["bytes"].as_u64().unwrap()
+                    );
+                }
+            }
+        }
+        assert!(!builtin.exists());
+        fs::remove_dir_all(user.parent().unwrap()).unwrap();
     }
 
     #[test]

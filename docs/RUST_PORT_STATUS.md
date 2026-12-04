@@ -12,6 +12,9 @@ only qualified application and the panel's only production owner.
   Face library operations, asset persistence, and bounded `.lumiface` import / export.
   Duplicate/export operations can now bake selected options into portable
   defaults, including embedded licensed fonts, with a bundle round-trip test.
+  The native application's default catalog and packaged artwork are embedded;
+  startup no longer requires a checkout or a Python resource installation.
+  A catalog/asset test checks embedded resources against the shipped files.
 - `lumi-renderer`: render-plan compilation and pure Rust text, plate, bar, and
   image rendering, with bounded font and decoded-image caches. A frame-refresh
   policy skips unchanged frames, reestablishes every 60 ticks, retains the last
@@ -127,7 +130,7 @@ only qualified application and the panel's only production owner.
   than doing device I/O on the UI thread. The native host compiles on Rust 1.88;
   GUI preview/editor/media/setup workflows and accessibility qualification remain.
 
-Current automated validation: **163 Rust tests pass** and strict workspace
+Current automated validation: **164 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 
@@ -179,7 +182,7 @@ dependency graph required selecting a Rust-1.88-compatible UUID release.
   fine-grained renderer/transport diagnostics, and the complete native conversion/cache adapters. The service
   loop/executor have not yet been exercised together on
   the physical device. Remaining CLI commands, automatic service startup,
-  release resource discovery, and the desktop GUI
+  release desktop integration, and the desktop GUI
   are still missing. Explicit reset/re-enumeration and manual-port recovery are
   connected in the factory but need physical qualification.
 - Native H.264 encoding now produces independently decoded MP4 samples, but

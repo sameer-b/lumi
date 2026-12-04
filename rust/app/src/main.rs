@@ -216,13 +216,10 @@ fn home() -> Result<PathBuf> {
 }
 
 fn library() -> Result<FaceLibrary> {
-    let resources = std::env::var_os("LUMI_RESOURCE_DIR").map_or_else(
-        || PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../src/lumi"),
-        PathBuf::from,
-    );
-    Ok(FaceLibrary::new(
-        resources.join("face_data"),
-        home()?.join(".config/lumi/faces"),
+    let user = home()?.join(".config/lumi/faces");
+    Ok(std::env::var_os("LUMI_RESOURCE_DIR").map_or_else(
+        || FaceLibrary::embedded(&user),
+        |resources| FaceLibrary::new(PathBuf::from(resources).join("face_data"), &user),
     ))
 }
 

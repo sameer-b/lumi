@@ -6,6 +6,7 @@
 use serde_json::{Map, Value};
 use std::fmt;
 
+mod builtin;
 pub mod bundle;
 pub mod compile;
 pub mod editor;
