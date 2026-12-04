@@ -44,6 +44,11 @@ only qualified application and the panel's only production owner.
   atomic writes, backups, and corrupt-file recovery. A state facade now reads
   and writes playback, legacy brightness, upload history, and application
   timestamp files at explicitly supplied paths.
+  Overlay normalization and transactional Face/readout updates now match
+  captured Python fixtures, including first-run defaults and corrupt-file
+  fallback. Newer embedded Face schemas remain protected from fallback or
+  overwrite. Settings symlinks retain the target's locks/backups and are not
+  replaced by atomic writes.
 - `lumi-sensors`: initial Linux `/proc` and `sysfs` CPU, memory, frequency,
   temperature, disk/swap, and clock sampling, plus a deterministic scheduler
   core matching
@@ -75,7 +80,7 @@ only qualified application and the panel's only production owner.
   explicit wake, shutdown policy, status, and five-second reconnect delays.
   This core is not yet the complete operation executor or restore pipeline.
 
-Current automated validation: **103 Rust tests pass** and strict workspace
+Current automated validation: **109 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 
@@ -90,8 +95,8 @@ the existing Python test suite or exercise the physical panel.
 - The renderer has no production preview GUI, clipping / mask golden harness,
   or on-panel visual qualification. Its frame-refresh and clock-boundary
   policies are tested but are not wired into a running panel session.
-- The Rust settings store is generic and is not connected to Lumi's individual
-  overlay setting schemas, default paths, or restore workflow. State validators
+- The Rust settings store supports playback/activity and overlay schemas, but
+  is not connected to default paths or the complete restore workflow. State validators
   still need exhaustive Python ISO timestamp fixtures. Application names and
   identifiers use a Rust Unicode 16 printability table captured from the Python
   reference, including private-use and separator rejection.

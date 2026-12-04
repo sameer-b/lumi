@@ -1,5 +1,6 @@
 //! Atomic, process-locked JSON settings with schema guards and backup recovery.
 
+pub mod overlay;
 mod printable;
 pub mod state;
 
@@ -19,13 +20,16 @@ static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
 pub enum SettingsError {
     Invalid(String),
     UnsupportedSchema(u64),
+    UnsupportedFormat(String),
     Persistence(String),
 }
 
 impl fmt::Display for SettingsError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Invalid(message) | Self::Persistence(message) => formatter.write_str(message),
+            Self::Invalid(message)
+            | Self::Persistence(message)
+            | Self::UnsupportedFormat(message) => formatter.write_str(message),
             Self::UnsupportedSchema(version) => write!(
                 formatter,
                 "Settings schema {version} requires a newer Lumi; this version supports up to {CURRENT_SCHEMA}. The file has been left unchanged."
@@ -34,6 +38,21 @@ impl fmt::Display for SettingsError {
     }
 }
 impl error::Error for SettingsError {}
+
+impl SettingsError {
+    fn is_protected(&self) -> bool {
+        matches!(
+            self,
+            Self::UnsupportedSchema(_) | Self::UnsupportedFormat(_)
+        )
+    }
+}
+
+impl From<String> for SettingsError {
+    fn from(message: String) -> Self {
+        Self::Invalid(message)
+    }
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SettingsRead {
@@ -45,24 +64,44 @@ pub struct SettingsRead {
 pub struct SettingsStore {
     path: PathBuf,
     plain_integer: bool,
+    path_error: Option<String>,
 }
 
 impl SettingsStore {
     #[must_use]
     pub fn new(path: impl Into<PathBuf>) -> Self {
-        Self {
-            path: path.into(),
-            plain_integer: false,
-        }
+        Self::build(path.into(), false)
     }
 
     /// Construct a store for legacy files whose entire content is one integer.
     #[must_use]
     pub fn plain_integer(path: impl Into<PathBuf>) -> Self {
-        Self {
-            path: path.into(),
-            plain_integer: true,
+        Self::build(path.into(), true)
+    }
+
+    fn build(path: PathBuf, plain_integer: bool) -> Self {
+        match resolve_settings_path(&path, 40) {
+            Ok(path) => Self {
+                path,
+                plain_integer,
+                path_error: None,
+            },
+            Err(error) => Self {
+                path,
+                plain_integer,
+                path_error: Some(error.to_string()),
+            },
         }
+    }
+
+    fn check_path(&self) -> Result<(), SettingsError> {
+        if let Some(error) = &self.path_error {
+            return Err(persistence(format!(
+                "Could not resolve settings {}: {error}",
+                self.path.display()
+            )));
+        }
+        Ok(())
     }
 
     #[must_use]
@@ -74,10 +113,10 @@ impl SettingsStore {
     ///
     /// # Errors
     /// Returns errors for a future schema, invalid default, or unrecoverable I/O failures.
-    pub fn read(
+    pub fn read<E: Into<SettingsError>>(
         &self,
         default: &Value,
-        normalize: impl Fn(&Value) -> Result<Value, String>,
+        normalize: impl Fn(&Value) -> Result<Value, E>,
     ) -> Result<SettingsRead, SettingsError> {
         self.read_unlocked(default, &normalize)
     }
@@ -86,14 +125,14 @@ impl SettingsStore {
     ///
     /// # Errors
     /// Returns errors if locking, normalization, or the atomic initial write fails.
-    pub fn read_or_create(
+    pub fn read_or_create<E: Into<SettingsError>>(
         &self,
         default: &Value,
-        normalize: impl Fn(&Value) -> Result<Value, String>,
+        normalize: impl Fn(&Value) -> Result<Value, E>,
     ) -> Result<SettingsRead, SettingsError> {
         self.with_lock(|| {
             if !self.path.exists() {
-                let normalized = normalize(default).map_err(SettingsError::Invalid)?;
+                let normalized = normalize(default).map_err(Into::into)?;
                 self.write_locked(&normalized, &normalize, false)?;
             }
             self.read_unlocked(default, &normalize)
@@ -104,10 +143,10 @@ impl SettingsStore {
     ///
     /// # Errors
     /// Returns errors for future schemas, invalid normalized data, or failed disk operations.
-    pub fn write(
+    pub fn write<E: Into<SettingsError>>(
         &self,
         value: &Value,
-        normalize: impl Fn(&Value) -> Result<Value, String>,
+        normalize: impl Fn(&Value) -> Result<Value, E>,
         reset_backup: bool,
     ) -> Result<(), SettingsError> {
         self.with_lock(|| self.write_locked(value, &normalize, reset_backup))
@@ -117,36 +156,35 @@ impl SettingsStore {
     ///
     /// # Errors
     /// Returns errors from reading, the caller's change, normalization, or persistence.
-    pub fn update(
+    pub fn update<E: Into<SettingsError>>(
         &self,
         default: &Value,
-        normalize: impl Fn(&Value) -> Result<Value, String>,
+        normalize: impl Fn(&Value) -> Result<Value, E>,
         change: impl FnOnce(Value) -> Result<Value, String>,
     ) -> Result<Value, SettingsError> {
         self.with_lock(|| {
             let current = self.read_unlocked(default, &normalize)?.value;
             let changed = change(current).map_err(SettingsError::Invalid)?;
-            let normalized = normalize(&changed).map_err(SettingsError::Invalid)?;
+            let normalized = normalize(&changed).map_err(Into::into)?;
             self.write_locked(&normalized, &normalize, false)?;
             Ok(normalized)
         })
     }
 
-    fn read_unlocked(
+    fn read_unlocked<E: Into<SettingsError>>(
         &self,
         default: &Value,
-        normalize: &impl Fn(&Value) -> Result<Value, String>,
+        normalize: &impl Fn(&Value) -> Result<Value, E>,
     ) -> Result<SettingsRead, SettingsError> {
+        self.check_path()?;
         match self.read_one(&self.path, normalize) {
             Ok((value, _)) => Ok(SettingsRead {
                 value,
                 warnings: Vec::new(),
             }),
-            Err(SettingsError::UnsupportedSchema(version)) => {
-                Err(SettingsError::UnsupportedSchema(version))
-            }
+            Err(error) if error.is_protected() => Err(error),
             Err(_primary_error) if primary_error_is_missing(&self.path) => Ok(SettingsRead {
-                value: normalize(default).map_err(SettingsError::Invalid)?,
+                value: normalize(default).map_err(Into::into)?,
                 warnings: Vec::new(),
             }),
             Err(primary_error) => {
@@ -159,11 +197,9 @@ impl SettingsStore {
                             backup.display()
                         )],
                     }),
-                    Err(SettingsError::UnsupportedSchema(version)) => {
-                        Err(SettingsError::UnsupportedSchema(version))
-                    }
+                    Err(error) if error.is_protected() => Err(error),
                     Err(_) => Ok(SettingsRead {
-                        value: normalize(default).map_err(SettingsError::Invalid)?,
+                        value: normalize(default).map_err(Into::into)?,
                         warnings: vec![format!(
                             "{primary_error}; no valid backup. Using defaults without overwriting {}.",
                             self.path.display()
@@ -174,10 +210,10 @@ impl SettingsStore {
         }
     }
 
-    fn read_one(
+    fn read_one<E: Into<SettingsError>>(
         &self,
         path: &Path,
-        normalize: &impl Fn(&Value) -> Result<Value, String>,
+        normalize: &impl Fn(&Value) -> Result<Value, E>,
     ) -> Result<(Value, Vec<u8>), SettingsError> {
         let metadata = fs::metadata(path).map_err(|error| {
             persistence(format!(
@@ -227,18 +263,24 @@ impl SettingsStore {
             check_schema(&value)?;
             value
         };
-        let normalized = normalize(&value)
-            .map_err(|error| invalid(format!("Invalid settings in {}: {error}", path.display())))?;
+        let normalized = normalize(&value).map_err(|error| {
+            let error: SettingsError = error.into();
+            if error.is_protected() {
+                error
+            } else {
+                invalid(format!("Invalid settings in {}: {error}", path.display()))
+            }
+        })?;
         Ok((normalized, data))
     }
 
-    fn write_locked(
+    fn write_locked<E: Into<SettingsError>>(
         &self,
         value: &Value,
-        normalize: &impl Fn(&Value) -> Result<Value, String>,
+        normalize: &impl Fn(&Value) -> Result<Value, E>,
         reset_backup: bool,
     ) -> Result<(), SettingsError> {
-        let normalized = normalize(value).map_err(SettingsError::Invalid)?;
+        let normalized = normalize(value).map_err(Into::into)?;
         if !self.plain_integer {
             check_schema(&normalized)?;
         }
@@ -246,16 +288,12 @@ impl SettingsStore {
         let backup = backup_path(&self.path);
         let backup_is_valid = match self.read_one(&backup, normalize) {
             Ok(_) => true,
-            Err(SettingsError::UnsupportedSchema(version)) => {
-                return Err(SettingsError::UnsupportedSchema(version));
-            }
+            Err(error) if error.is_protected() => return Err(error),
             Err(_) => false,
         };
         let current = match self.read_one(&self.path, normalize) {
             Ok((_, bytes)) => Some(bytes),
-            Err(SettingsError::UnsupportedSchema(version)) => {
-                return Err(SettingsError::UnsupportedSchema(version));
-            }
+            Err(error) if error.is_protected() => return Err(error),
             Err(_error) if primary_error_is_missing(&self.path) => None,
             Err(_) => {
                 let bytes = read_bounded(&self.path)?;
@@ -280,6 +318,7 @@ impl SettingsStore {
         &self,
         action: impl FnOnce() -> Result<T, SettingsError>,
     ) -> Result<T, SettingsError> {
+        self.check_path()?;
         let parent = self
             .path
             .parent()
@@ -303,6 +342,48 @@ impl SettingsStore {
         FileExt::unlock(&lock).map_err(io_error)?;
         result
     }
+}
+
+fn resolve_settings_path(path: &Path, remaining_links: usize) -> std::io::Result<PathBuf> {
+    use std::path::Component;
+    if remaining_links == 0 {
+        return Err(std::io::Error::other(
+            "Settings symlink chain exceeds 40 links",
+        ));
+    }
+    let absolute = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        std::env::current_dir()?.join(path)
+    };
+    let mut resolved = PathBuf::new();
+    for component in absolute.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                resolved.pop();
+            }
+            Component::Prefix(_) | Component::RootDir => resolved.push(component.as_os_str()),
+            Component::Normal(name) => {
+                resolved.push(name);
+                match fs::symlink_metadata(&resolved) {
+                    Ok(metadata) if metadata.file_type().is_symlink() => {
+                        let target = fs::read_link(&resolved)?;
+                        let target = if target.is_absolute() {
+                            target
+                        } else {
+                            resolved.parent().unwrap_or(Path::new("/")).join(target)
+                        };
+                        resolved = resolve_settings_path(&target, remaining_links - 1)?;
+                    }
+                    Ok(_) => {}
+                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                    Err(error) => return Err(error),
+                }
+            }
+        }
+    }
+    Ok(resolved)
 }
 
 /// Reject malformed and too-new settings document schema numbers.
@@ -472,5 +553,71 @@ mod tests {
             .unwrap();
         assert_eq!(updated["count"], 1);
         fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn symlinked_settings_share_target_lock_backups_and_preserve_link() {
+        use std::os::unix::fs::symlink;
+        let target = path();
+        let root = target.parent().unwrap();
+        fs::create_dir_all(root).unwrap();
+        let alias = root.join("alias.json");
+        symlink("state.json", &alias).unwrap();
+        let store = SettingsStore::new(&alias);
+        assert_eq!(store.path(), target);
+        store
+            .write(&serde_json::json!({"value":1}), identity, false)
+            .unwrap();
+        assert!(
+            fs::symlink_metadata(&alias)
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+        assert!(root.join("state.json.lock").is_file());
+        assert!(!root.join("alias.json.lock").exists());
+        assert_eq!(
+            SettingsStore::new(&target)
+                .read(&Value::Null, identity)
+                .unwrap()
+                .value,
+            serde_json::json!({"value":1})
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn cyclic_settings_links_fail_without_replacing_either_link() {
+        use std::os::unix::fs::symlink;
+        let first = path();
+        let root = first.parent().unwrap();
+        fs::create_dir_all(root).unwrap();
+        let second = root.join("second.json");
+        symlink("second.json", &first).unwrap();
+        symlink("state.json", &second).unwrap();
+        let store = SettingsStore::new(&first);
+        assert!(
+            store
+                .read_or_create(&serde_json::json!({}), identity)
+                .is_err()
+        );
+        assert!(
+            store
+                .write(&serde_json::json!({}), identity, false)
+                .is_err()
+        );
+        assert!(
+            fs::symlink_metadata(&first)
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+        assert!(
+            fs::symlink_metadata(&second)
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+        fs::remove_dir_all(root).unwrap();
     }
 }
