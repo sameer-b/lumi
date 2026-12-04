@@ -17,6 +17,10 @@ only qualified application and the panel's only production owner.
   Clock-only scheduling sleeps until the next minute/day boundary, detects
   wall-clock jumps, and retains the rendered sensor-text bucket. Sensor snapshots
   can now be converted directly into render metrics.
+  A live Face controller now combines shared sensor activation/snapshots,
+  cached rendering, mask budgets, frame comparison, and clock scheduling. It
+  preserves the last good frame after render failure and retries transport
+  failures; integration tests send into a fake sink rather than the panel.
 - `lumi-protocol`: serial command packet, 249-byte bulk packet, BGRA, RGB565,
   brightness, and overlay alpha-mask encoders.
 - `lumi-platform`: safe Rust interfaces for Linux USB reset, monotonic time,
@@ -71,7 +75,7 @@ only qualified application and the panel's only production owner.
   explicit wake, shutdown policy, status, and five-second reconnect delays.
   This core is not yet the complete operation executor or restore pipeline.
 
-Current automated validation: **98 Rust tests pass** and strict workspace
+Current automated validation: **103 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 
@@ -91,7 +95,8 @@ the existing Python test suite or exercise the physical panel.
   still need exhaustive Python ISO timestamp fixtures. Application names and
   identifiers use a Rust Unicode 16 printability table captured from the Python
   reference, including private-use and separator rejection.
-- The Rust SensorHub runner is not yet wired into the daemon or renderer.
+- The Rust SensorHub runner is connected to the live Face controller, but no
+  running daemon owns that controller yet.
   Default providers now include lm-sensors and NVIDIA. Exhaustive reference
   fixtures for channel aliases and preview UI flow remain.
 - USB reset/cooldown recovery and startup retry are implemented through the

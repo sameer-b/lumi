@@ -37,6 +37,12 @@ impl FrameRefresh {
         self.previous = None;
     }
 
+    /// Count a failed render attempt without discarding the last good frame.
+    /// The reference's 60-tick safety counter includes failed render attempts.
+    pub fn record_render_failure(&mut self) {
+        self.ticks = (self.ticks + 1) % 60;
+    }
+
     /// Compare a rendered RGBA frame and transfer it if changed or periodically due.
     ///
     /// An over-budget changed frame preserves the last successful frame. A
@@ -135,6 +141,23 @@ mod tests {
                 .tick(&valid, |_| panic!("unchanged frame reached device"))
                 .unwrap(),
             FrameOutcome::Unchanged
+        );
+    }
+
+    #[test]
+    fn safety_refresh_counter_includes_failed_render_attempts() {
+        let mut refresh = FrameRefresh::new(1, 1, true);
+        let pixels = [0, 0, 0, 255];
+        assert_eq!(
+            refresh.tick(&pixels, |_| Ok(())).unwrap(),
+            FrameOutcome::Sent
+        );
+        for _ in 2..60 {
+            refresh.record_render_failure();
+        }
+        assert_eq!(
+            refresh.tick(&pixels, |_| Ok(())).unwrap(),
+            FrameOutcome::Sent
         );
     }
 }

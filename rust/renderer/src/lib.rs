@@ -16,6 +16,7 @@
 use fontdue::{Font, FontSettings};
 
 pub mod clock_schedule;
+pub mod live;
 pub mod refresh;
 use image::{GenericImageView, ImageReader, Limits, imageops::FilterType};
 use lumi_face_core::compile::CompiledFace;
