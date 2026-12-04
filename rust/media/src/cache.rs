@@ -146,6 +146,21 @@ impl ConversionCache {
         self.cleanup()
     }
 
+    /// Inspect regenerable outputs without creating or locking an absent cache.
+    ///
+    /// # Errors
+    /// Returns directory inspection or metadata errors.
+    pub fn info(&self) -> io::Result<Value> {
+        let entries = match self.entries() {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Vec::new(),
+            Err(error) => return Err(error),
+        };
+        Ok(
+            json!({"directory":self.directory,"entries":entries.len(),"bytes":entries.iter().map(|entry|entry.2).sum::<u64>(),"max_entries":MAX_ENTRIES,"max_bytes":MAX_BYTES}),
+        )
+    }
+
     fn entries(&self) -> io::Result<Vec<(SystemTime, PathBuf, u64)>> {
         let mut entries = Vec::new();
         for item in fs::read_dir(&self.directory)? {
@@ -153,7 +168,11 @@ impl ConversionCache {
             let name = item.file_name();
             let name = name.to_string_lossy();
             if owned(&name) && item.file_type()?.is_file() {
-                let info = item.metadata()?;
+                let info = match item.metadata() {
+                    Ok(info) => info,
+                    Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+                    Err(error) => return Err(error),
+                };
                 entries.push((info.modified()?, item.path(), info.len()));
             }
         }

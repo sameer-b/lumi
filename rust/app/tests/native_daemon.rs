@@ -67,6 +67,20 @@ fn isolated_native_daemon_serves_status_metrics_and_graceful_shutdown() {
             .unwrap()
             > 0
     );
+    let output = Command::new(env!("CARGO_BIN_EXE_lumi-rust"))
+        .env("HOME", directory.path())
+        .arg("--socket")
+        .arg(&socket)
+        .args(["perf", "--json"])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["process"]["pid"], process.0.id());
     request("shutdown", json!({"power_off":false}));
     let deadline = Instant::now() + Duration::from_secs(5);
     loop {
@@ -102,5 +116,12 @@ fn font_listing_and_face_catalog_work_offline_from_an_empty_home() {
     assert!(fonts.contains("builtin:inter"));
     let faces = run(&["face", "list"]);
     assert!(faces.contains("builtin:telemetry"));
+    let cache: Value = serde_json::from_str(&run(&["cache", "--json"])).unwrap();
+    assert_eq!(cache["entries"], 0);
+    assert_eq!(cache["max_bytes"], 512 * 1024 * 1024);
+    assert!(!directory.path().join(".cache/lumi/conversions/v1").exists());
+    assert!(run(&["ls-local"]).contains("(0 files)"));
+    let cache: Value = serde_json::from_str(&run(&["cache", "clear", "--json"])).unwrap();
+    assert_eq!(cache["bytes"], 0);
     assert!(!directory.path().join("lumi/control.sock").exists());
 }

@@ -19,6 +19,7 @@ lumi-face-core = { path = "../face-core" }
 lumi-settings = { path = "../settings" }
 lumi-sensors = { path = "../sensors" }
 lumi-service = { path = "../service" }
+lumi-media = { path = "../media" }
 
 [dev-dependencies]
 tempfile = "3"

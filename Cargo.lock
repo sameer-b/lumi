@@ -606,6 +606,7 @@ dependencies = [
  "clap",
  "lumi-device",
  "lumi-face-core",
+ "lumi-media",
  "lumi-sensors",
  "lumi-service",
  "lumi-settings",

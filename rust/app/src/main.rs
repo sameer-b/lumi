@@ -81,6 +81,17 @@ enum Command {
         keep_display: bool,
     },
     Fonts,
+    Perf {
+        #[arg(long)]
+        json: bool,
+    },
+    Cache {
+        #[arg(default_value="status",value_parser=["status","clear"])]
+        action: String,
+        #[arg(long)]
+        json: bool,
+    },
+    LsLocal,
     Face {
         #[command(subcommand)]
         action: FaceAction,
@@ -244,6 +255,47 @@ fn text<'a>(value: &'a Value, key: &str) -> &'a str {
 fn run(args: Args) -> Result<()> {
     match &args.command {
         Command::Daemon => daemon(&args)?,
+        Command::Perf { json } => {
+            let result=request(&args,"performance",json!({})).map_err(|error|format!("No owner performance report is available. Start Lumi normally to collect measurements: {error}"))?;
+            performance_report(&result, *json)?;
+        }
+        Command::Cache { action, json } => {
+            let cache =
+                lumi_media::cache::ConversionCache::new(home()?.join(".cache/lumi/conversions/v1"));
+            if action == "clear" {
+                cache.clear()?;
+            }
+            let info = cache.info()?;
+            if *json {
+                println!("{}", serde_json::to_string_pretty(&info)?);
+            } else {
+                println!(
+                    "Conversion cache: {} entries, {:.2} MiB of {:.0} MiB at {}",
+                    info["entries"],
+                    info["bytes"].as_f64().unwrap_or(0.0) / 1_048_576.0,
+                    info["max_bytes"].as_f64().unwrap_or(0.0) / 1_048_576.0,
+                    text(&info, "directory")
+                );
+            }
+        }
+        Command::LsLocal => {
+            let directory = home()?.join(".local/share/lumi/media");
+            std::fs::create_dir_all(&directory)?;
+            let mut paths = std::fs::read_dir(&directory)?
+                .filter_map(std::result::Result::ok)
+                .map(|entry| entry.path())
+                .filter(|path| path.extension().is_some_and(|ext| ext == "mp4"))
+                .collect::<Vec<_>>();
+            paths.sort();
+            println!("{}  ({} files)", directory.display(), paths.len());
+            for path in paths {
+                println!(
+                    "  {}  ({} B)",
+                    path.file_name().unwrap_or_default().to_string_lossy(),
+                    path.metadata()?.len()
+                );
+            }
+        }
         Command::Fonts => {
             let catalog: Value = serde_json::from_str(lumi_face_core::font_catalog::CATALOG_JSON)?;
             println!("Face default: face");
@@ -379,6 +431,56 @@ fn run(args: Args) -> Result<()> {
                 request(&args, "shutdown", json!({"power_off": !keep_display}))?;
                 println!("Finishing any active transfer and stopping the service…");
             }
+        }
+    }
+    Ok(())
+}
+
+fn performance_report(result: &Value, json: bool) -> Result<()> {
+    if json {
+        println!("{}", serde_json::to_string_pretty(result)?);
+        return Ok(());
+    }
+    println!("Lumi owner performance (since service start)");
+    let process = &result["process"];
+    println!(
+        "Elapsed: {:.3}s; CPU: {:.3}s ({:.2}% of one core on average)",
+        result["elapsed_s"].as_f64().unwrap_or(0.0),
+        process["cpu_s"].as_f64().unwrap_or(0.0),
+        process["cpu_percent"].as_f64().unwrap_or(0.0)
+    );
+    for (key, label, missing) in [
+        ("rss_bytes", "RSS", "RSS: unavailable"),
+        (
+            "peak_rss_bytes",
+            "Peak RSS (process image)",
+            "Peak RSS: unavailable",
+        ),
+    ] {
+        if let Some(bytes) = process[key].as_f64() {
+            println!("{label}: {:.2} MiB", bytes / 1_048_576.0);
+        } else {
+            println!("{missing}");
+        }
+    }
+    println!(
+        "{:<39} {:>7} {:>10} {:>10} {:>9}",
+        "Stage", "Calls", "Mean ms", "Max ms", "Failures"
+    );
+    if let Some(stages) = result["stages"].as_object() {
+        for (name, stage) in stages {
+            println!(
+                "{name:<39} {:>7} {:>10.3} {:>10.3} {:>9}",
+                stage["count"].as_u64().unwrap_or(0),
+                stage["mean_ms"].as_f64().unwrap_or(0.0),
+                stage["max_ms"].as_f64().unwrap_or(0.0),
+                stage["failures"].as_u64().unwrap_or(0)
+            );
+        }
+    }
+    if let Some(counters) = result["counters"].as_object() {
+        for (name, value) in counters {
+            println!("{name}: {value}");
         }
     }
     Ok(())
