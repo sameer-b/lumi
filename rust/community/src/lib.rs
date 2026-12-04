@@ -16,6 +16,7 @@ use std::{
     time::SystemTime,
 };
 
+pub mod bundled;
 #[cfg(feature = "network")]
 pub mod https;
 
@@ -41,6 +42,10 @@ pub struct Entry {
     value: Value,
 }
 impl Record {
+    #[must_use]
+    pub fn revision(&self) -> &str {
+        &self.revision
+    }
     /// # Errors
     /// Rejects unsupported schemas, unsafe metadata, or an unpinned revision.
     pub fn from_value(value: &Value) -> io::Result<Self> {
@@ -209,6 +214,21 @@ impl Catalog {
             "Catalog refreshed; offline cache could not be saved."
         };
         Ok((record, message.into()))
+    }
+
+    /// Refresh explicitly, retaining the shipped examples when networking/cache fail.
+    ///
+    /// # Errors
+    /// Returns an error if neither a fetched, cached, nor bundled catalog is valid.
+    pub fn refresh_or_bundled(&self, fetch: &mut dyn Fetch) -> io::Result<(Record, String)> {
+        self.refresh(fetch).or_else(|error| {
+            Record::bundled().map(|record| {
+                (
+                    record,
+                    format!("Using bundled offline community Faces. {error}"),
+                )
+            })
+        })
     }
     /// Download the exact entry in a pinned record, checking cache and network bytes.
     ///

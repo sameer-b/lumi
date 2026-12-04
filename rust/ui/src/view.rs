@@ -20,9 +20,20 @@ pub enum Action {
 }
 
 /// Draw gallery filtering and selected Face controls without performing I/O.
-pub fn gallery(ui: &mut egui::Ui, gallery: &mut Gallery, busy: bool) -> Vec<Action> {
+pub fn gallery(
+    ui: &mut egui::Ui,
+    gallery: &mut Gallery,
+    busy: bool,
+    files_busy: bool,
+) -> Vec<Action> {
     let mut actions = Vec::new();
     ui.horizontal(|ui| {
+        if ui
+            .add_enabled(!files_busy, egui::Button::new("Community faces…"))
+            .clicked()
+        {
+            actions.push(Action::Community);
+        }
         let response = ui.add(
             egui::TextEdit::singleline(&mut gallery.filter.query)
                 .hint_text("Search faces by name or description…"),
@@ -329,7 +340,7 @@ mod tests {
         let context = egui::Context::default();
         let _ = context.run(egui::RawInput::default(), |context| {
             egui::CentralPanel::default().show(context, |ui| {
-                assert_eq!(gallery(ui, &mut model, false), Vec::new());
+                assert_eq!(gallery(ui, &mut model, false, false), Vec::new());
             });
         });
         assert!(model.selected_row().is_some());

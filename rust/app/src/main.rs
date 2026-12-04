@@ -263,6 +263,7 @@ fn run(args: Args) -> Result<()> {
             lumi_ui::desktop::run(lumi_ui::backend::Resources {
                 library: library()?,
                 config_dir: home()?.join(".config/lumi"),
+                cache_dir: home()?.join(".cache/lumi"),
                 socket: args
                     .socket
                     .clone()

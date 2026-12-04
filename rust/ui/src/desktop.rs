@@ -33,6 +33,7 @@ pub fn run(resources: Resources) -> eframe::Result {
             overlay: crate::overlay_view::Overlay::default(),
             overlay_open: false,
             overlay_preview: None,
+            community: None,
         }))
     }))
 }
@@ -50,6 +51,7 @@ struct Desktop {
     overlay: crate::overlay_view::Overlay,
     overlay_open: bool,
     overlay_preview: Option<Value>,
+    community: Option<crate::community_view::Community>,
 }
 enum DialogKind {
     Import,
@@ -84,6 +86,14 @@ impl Desktop {
             context.request_repaint_after(Duration::from_secs(2));
             return;
         }
+        if self.community.as_ref().is_some_and(|community| {
+            community.import_revision != self.controller.community_import_revision
+        }) && !self.controller.files_busy()
+        {
+            self.community = None;
+            self.controller.close_editor_preview();
+            self.texture = None;
+        }
         if let Some(pixels) = self.controller.take_pixels() {
             let image = egui::ColorImage::from_rgba_unmultiplied([480, 480], &pixels);
             if let Some(texture) = &mut self.texture {
@@ -98,7 +108,10 @@ impl Desktop {
             self.editor = None;
             self.controller.close_editor_preview();
         }
-        egui::TopBottomPanel::top("device-controls").show(context, |ui| self.device_controls(ui));
+        let modal = self.editor.is_some() || self.community.is_some();
+        egui::TopBottomPanel::top("device-controls").show(context, |ui| {
+            ui.add_enabled_ui(!modal, |ui| self.device_controls(ui));
+        });
         egui::TopBottomPanel::bottom("application-feedback").show(context, |ui| self.feedback(ui));
         egui::SidePanel::right("preview")
             .default_width(280.0)
@@ -117,7 +130,9 @@ impl Desktop {
                 }
             });
         let actions = egui::CentralPanel::default()
-            .show(context, |ui| self.content(ui))
+            .show(context, |ui| {
+                ui.add_enabled_ui(!modal, |ui| self.content(ui)).inner
+            })
             .inner;
         for action in actions {
             self.action(action);
@@ -138,6 +153,18 @@ impl Desktop {
             self.controller.close_editor_preview();
         }
         self.show_dialog(context);
+        self.show_community(context);
+        self.show_editor(context);
+        context.request_repaint_after(
+            if self.controller.applying() || self.controller.files_busy() {
+                Duration::from_millis(100)
+            } else {
+                Duration::from_secs(2)
+            },
+        );
+    }
+
+    fn show_editor(&mut self, context: &egui::Context) {
         if let Some(editor) = &mut self.editor {
             let save = editor.show(
                 context,
@@ -159,18 +186,12 @@ impl Desktop {
                 self.controller.close_editor_preview();
             }
         }
-        context.request_repaint_after(
-            if self.controller.applying() || self.controller.files_busy() {
-                Duration::from_millis(100)
-            } else {
-                Duration::from_secs(2)
-            },
-        );
     }
 
     fn content(&mut self, ui: &mut egui::Ui) -> Vec<Action> {
         let mut actions = Vec::new();
         let applying = self.controller.applying();
+        let files_busy = self.controller.files_busy();
         ui.horizontal(|ui| {
             if ui
                 .selectable_label(!self.media_open && !self.overlay_open, "Faces")
@@ -219,7 +240,7 @@ impl Desktop {
                 self.result(result);
             }
         } else if let Some(gallery) = &mut self.controller.gallery {
-            actions = view::gallery(ui, gallery, applying);
+            actions = view::gallery(ui, gallery, applying, files_busy);
         } else {
             ui.spinner();
             ui.label("Loading Faces…");
@@ -357,7 +378,16 @@ impl Desktop {
             }
             Action::Reset(id) => self.reset(&id, false),
             Action::Defaults => self.reset("builtin:default-performance", true),
-            Action::Community => {}
+            Action::Community => {
+                self.community = Some(crate::community_view::Community::new(
+                    self.controller.community_import_revision,
+                ));
+                self.texture = None;
+                let result = self
+                    .controller
+                    .file_operation("desktop.community_refresh", json!({}));
+                self.result(result);
+            }
             Action::Tags(id) => {
                 let input = self
                     .controller
@@ -387,6 +417,49 @@ impl Desktop {
             .iter()
             .find(|row| row.id == id)
             .map(|row| (row.definition.name().into(), row.options.clone()))
+    }
+
+    fn show_community(&mut self, context: &egui::Context) {
+        let Some(community) = &mut self.community else {
+            return;
+        };
+        let message = self
+            .controller
+            .error
+            .as_deref()
+            .or(self.controller.preview_error.as_deref())
+            .unwrap_or(&self.controller.community_message);
+        let actions = community.show(
+            context,
+            &self.controller.community_record,
+            message,
+            self.texture.as_ref(),
+            self.controller.files_busy()
+                || self.controller.applying()
+                || self.controller.community_busy(),
+            self.controller.community_importing(),
+        );
+        let open = community.open;
+        for action in actions {
+            let result = match action {
+                crate::community_view::Action::Refresh => self
+                    .controller
+                    .file_operation("desktop.community_refresh", json!({})),
+                crate::community_view::Action::Preview(id) => {
+                    self.texture = None;
+                    self.controller.community_preview(&id)
+                }
+                crate::community_view::Action::Import(id, apply) => {
+                    self.controller.community_import(&id, apply)
+                }
+            };
+            self.result(result);
+        }
+        if !open {
+            self.community = None;
+            self.texture = None;
+            self.controller.close_editor_preview();
+        }
     }
     fn reset(&mut self, id: &str, select: bool) {
         let result = (|| {
@@ -473,6 +546,7 @@ mod tests {
         let resources = Resources {
             library: FaceLibrary::embedded(root.path().join("faces")),
             config_dir: root.path().into(),
+            cache_dir: root.path().join("cache"),
             socket: root.path().join("nonexistent.sock"),
         };
         let controller = Controller::start(resources, Arc::new(|| {})).unwrap();
@@ -489,6 +563,7 @@ mod tests {
             overlay: crate::overlay_view::Overlay::default(),
             overlay_open: false,
             overlay_preview: None,
+            community: None,
         };
         let deadline = std::time::Instant::now() + Duration::from_secs(5);
         while desktop.controller.gallery.is_none() {

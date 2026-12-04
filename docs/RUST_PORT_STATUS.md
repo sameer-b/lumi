@@ -15,6 +15,11 @@ only qualified application and the panel's only production owner.
   provider without a C crypto helper. Loopback certificate/hostname/body/deadline
   checks and an isolated GitHub refresh passed; the upstream provider's production
   warning remains an open release gate. See `RUST_TLS_QUALIFICATION.md`.
+  The native browser now previews verified Faces without installation, offers
+  explicit import/import-and-apply, and retains bundled public examples offline.
+  Community previews use a separate bounded worker so downloads do not block
+  the editor preview. Networking is opt-in through the qualification feature;
+  browsing the bundled catalog needs no network support.
 
 - `lumi-face-core`: Face schema validation for the current formats, option
   normalization, group/design expansion, editor state and undo, font catalog,
@@ -155,7 +160,7 @@ only qualified application and the panel's only production owner.
   apply coalescing have headless tests. Changing controls returns actions rather
   than doing device I/O on the UI thread. The native host compiles on Rust 1.88;
   The integrated desktop/editor draw in isolated headless tests. Full media,
-  community, setup workflows, native
+  setup workflows, native
   file picking, visual polish, and accessibility qualification remain. This is
   still a development GUI; no physical display or panel was used to qualify it.
 
@@ -173,9 +178,10 @@ changing the panel, commits only against unchanged settings, and restores the
 saved visual after persistence failure. Transport failure retains saved settings
 for recovery. Sensor discovery now leases the shared sampler for a bounded scan
 and lists source channels without starting another panel owner. Discovery leases
-expire when unused. Face, editor, and overlay previews use shared service metrics
-and refresh periodically; offline hardware readings remain unavailable, while
-local clock previews continue. Periodic rendering waits for pending work instead
+expire when unused. Overlay previews use shared service metrics and refresh
+periodically; offline hardware readings remain unavailable, while local clock
+previews continue. Face gallery/editor previews retain the reference's fixed
+sample values and render only when selections or edits change. Periodic rendering waits for pending work instead
 of continually superseding a slow response. Remaining setup controls and preview
 resource qualification is still open. Minimized windows now pause periodic
 preview work and resume it on return without applying a Face.
@@ -194,7 +200,7 @@ variable dialogs now retain invalid drafts, validate named references, and rejec
 duplicate names/nonfinite numbers. Existing reusable groups can be inserted with
 one undoable change. Further editor visual/accessibility qualification is open.
 
-Current automated validation: **209 Rust tests pass** and strict workspace
+Current automated validation: **213 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 

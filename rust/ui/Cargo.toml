@@ -9,6 +9,7 @@ description = "Native Lumi desktop state and user interface"
 [features]
 default = []
 desktop = ["dep:eframe"]
+community-network = ["lumi-community/network"]
 
 [dependencies]
 egui = { version = "=0.33.3", features = ["accesskit"] }
@@ -20,6 +21,7 @@ lumi-settings = { path = "../settings" }
 lumi-renderer = { path = "../renderer" }
 lumi-service = { path = "../service" }
 lumi-sensors = { path = "../sensors" }
+lumi-community = { path = "../community" }
 
 [dev-dependencies]
 tempfile = "3"

@@ -26,11 +26,15 @@ pub struct Controller {
     pub layouts: Value,
     pub overlay_revision: u64,
     pub sensor_samples: Value,
+    pub community_record: Value,
+    pub community_message: String,
+    pub community_import_revision: u64,
     pub setup_seen: bool,
     files: Bridge,
     owner: Bridge,
     apply: ApplyQueue,
     preview: Preview,
+    community_preview: Preview,
     preview_token: u64,
     preview_due: Instant,
     preview_key: Option<(String, Value)>,
@@ -46,6 +50,8 @@ pub struct Controller {
     library_mode: Option<String>,
     discovery_until: Option<Instant>,
     discovery_due: Instant,
+    community_cache: std::path::PathBuf,
+    community_intent: Option<SaveIntent>,
 }
 #[derive(PartialEq, Eq)]
 enum SaveIntent {
@@ -54,8 +60,9 @@ enum SaveIntent {
 }
 enum PreviewMode {
     Gallery,
-    Editor(FaceDocument),
+    Editor,
     Overlay,
+    Community,
 }
 
 impl Controller {
@@ -69,6 +76,8 @@ impl Controller {
             .map_err(|error| error.to_string())?;
         let owner = Bridge::start(resources.socket.clone(), Arc::clone(&repaint))
             .map_err(|error| error.to_string())?;
+        let community_preview = Preview::start(resources.library.clone(), Arc::clone(&repaint))
+            .map_err(|error| error.to_string())?;
         let preview = Preview::start_live(
             resources.library,
             resources.config_dir.join("overlays"),
@@ -76,9 +85,21 @@ impl Controller {
             repaint,
         )
         .map_err(|error| error.to_string())?;
-        Self::with_clients(files, owner, preview)
+        Self::with_clients(
+            files,
+            owner,
+            preview,
+            community_preview,
+            resources.cache_dir.join("community/v1"),
+        )
     }
-    fn with_clients(mut files: Bridge, owner: Bridge, preview: Preview) -> Result<Self, String> {
+    fn with_clients(
+        mut files: Bridge,
+        owner: Bridge,
+        preview: Preview,
+        community_preview: Preview,
+        community_cache: std::path::PathBuf,
+    ) -> Result<Self, String> {
         files.submit("desktop.snapshot", json!({}))?;
         Ok(Self {
             gallery: None,
@@ -94,11 +115,15 @@ impl Controller {
             layouts: Value::Null,
             overlay_revision: 0,
             sensor_samples: json!({}),
+            community_record: Value::Null,
+            community_message: String::new(),
+            community_import_revision: 0,
             setup_seen: false,
             files,
             owner,
             apply: ApplyQueue::default(),
             preview,
+            community_preview,
             preview_token: 0,
             preview_due: Instant::now(),
             preview_key: None,
@@ -114,6 +139,8 @@ impl Controller {
             library_mode: None,
             discovery_until: None,
             discovery_due: Instant::now(),
+            community_cache,
+            community_intent: None,
         })
     }
 
@@ -135,6 +162,7 @@ impl Controller {
                 Err(error) => {
                     self.error = Some(error);
                     self.save_intent = None;
+                    self.community_intent = None;
                 }
             }
         }
@@ -178,16 +206,14 @@ impl Controller {
         self.pump_owner();
         if self.previews_active && matches!(self.preview_mode, PreviewMode::Gallery) {
             self.refresh_preview();
-        } else if self.previews_active
-            && self.preview_refresh_due()
-            && let PreviewMode::Editor(face) = &self.preview_mode
-            && let Err(error) = self.request_preview(face.clone(), json!({}))
-        {
-            self.preview_error = Some(error);
         }
-        if let Some(frame) = self.preview.poll()
-            && frame.token == self.preview_token
+        for frame in [self.preview.poll(), self.community_preview.poll()]
+            .into_iter()
+            .flatten()
         {
+            if frame.token != self.preview_token {
+                continue;
+            }
             match frame.result {
                 Ok(pixels) => {
                     self.pixels = Some(pixels);
@@ -286,6 +312,10 @@ impl Controller {
 
     fn file_completed(&mut self, operation: &str, value: Value) {
         match operation {
+            "desktop.community_refresh" => {
+                self.community_record = value["record"].clone();
+                self.community_message = value["message"].as_str().unwrap_or("").into();
+            }
             "desktop.snapshot" => match Gallery::from_snapshot(&value) {
                 Ok(mut gallery) => {
                     if let Some(old) = &self.gallery {
@@ -319,9 +349,23 @@ impl Controller {
                     gallery.reconcile_selection();
                 }
             }
-            "desktop.import" | "desktop.duplicate" | "desktop.save" => {
+            "desktop.import"
+            | "desktop.duplicate"
+            | "desktop.save"
+            | "desktop.community_import" => {
                 self.select_after_reload = value["id"].as_str().map(str::to_owned);
                 self.reload_due = true;
+                if operation == "desktop.community_import" {
+                    self.community_import_revision =
+                        self.community_import_revision.saturating_add(1);
+                    self.notice = "Community Face imported.".into();
+                    if self.community_intent.take() == Some(SaveIntent::Apply)
+                        && let Some(id) = value["id"].as_str()
+                        && let Err(error) = self.apply.select(id, value["options"].clone())
+                    {
+                        self.error = Some(error);
+                    }
+                }
                 if operation == "desktop.save" {
                     self.saved_revision = self.saved_revision.saturating_add(1);
                     self.notice = "Face saved.".into();
@@ -451,7 +495,7 @@ impl Controller {
             return;
         };
         let key = (row.id.clone(), row.options.clone());
-        if self.preview_key.as_ref() != Some(&key) || self.preview_refresh_due() {
+        if self.preview_key.as_ref() != Some(&key) {
             let face = row.definition.clone();
             let options = row.options.clone();
             if let Err(error) = self.request_preview(face, options) {
@@ -473,8 +517,8 @@ impl Controller {
     /// # Errors
     /// Returns preview generation or worker submission errors.
     pub fn editor_preview(&mut self, face: FaceDocument) -> Result<(), String> {
-        self.request_preview(face.clone(), json!({}))?;
-        self.preview_mode = PreviewMode::Editor(face);
+        self.request_preview(face, json!({}))?;
+        self.preview_mode = PreviewMode::Editor;
         Ok(())
     }
     /// # Errors
@@ -500,6 +544,51 @@ impl Controller {
     pub fn close_editor_preview(&mut self) {
         self.preview_mode = PreviewMode::Gallery;
         self.preview_key = None;
+        self.preview_token = self.preview_token.saturating_add(1);
+        self.pixels = None;
+    }
+    /// # Errors
+    /// Returns an invalid catalog selection or closed-preview-worker error.
+    pub fn community_preview(&mut self, id: &str) -> Result<(), String> {
+        let record = lumi_community::Record::from_value(&self.community_record)
+            .map_err(|error| error.to_string())?;
+        let entry = record.entry(id).ok_or("Choose a Face in this catalog.")?;
+        self.preview_token = self
+            .preview_token
+            .checked_add(1)
+            .ok_or("Preview generation exhausted.")?;
+        self.community_preview.request_community(
+            self.preview_token,
+            record,
+            entry,
+            self.community_cache.clone(),
+        )?;
+        self.pixels = None;
+        self.preview_mode = PreviewMode::Community;
+        self.preview_error = None;
+        Ok(())
+    }
+    #[must_use]
+    pub fn community_busy(&self) -> bool {
+        self.community_preview.is_busy()
+    }
+    #[must_use]
+    pub fn community_importing(&self) -> bool {
+        self.community_intent.is_some()
+    }
+    /// # Errors
+    /// Rejects another pending file operation; applying waits for successful import.
+    pub fn community_import(&mut self, id: &str, apply: bool) -> Result<(), String> {
+        self.file_operation(
+            "desktop.community_import",
+            json!({"record":self.community_record,"id":id}),
+        )?;
+        self.community_intent = Some(if apply {
+            SaveIntent::Apply
+        } else {
+            SaveIntent::Save
+        });
+        Ok(())
     }
 }
 
@@ -541,14 +630,23 @@ mod tests {
             state: Arc::clone(&state),
         };
         let files = Bridge::with_transport(
-            Backend::with_owner(resources.clone(), owner()),
+            Backend::with_owner(resources.clone(), owner())
+                .with_catalog_fetch(lumi_community::bundled::Bundled),
             Arc::new(|| {}),
         )
         .unwrap();
         let bridge = Bridge::with_transport(owner(), Arc::new(|| {})).unwrap();
         let preview = Preview::start(resources.library.clone(), Arc::new(|| {})).unwrap();
+        let community_preview = Preview::start(resources.library.clone(), Arc::new(|| {})).unwrap();
         (
-            Controller::with_clients(files, bridge, preview).unwrap(),
+            Controller::with_clients(
+                files,
+                bridge,
+                preview,
+                community_preview,
+                resources.cache_dir.join("community/v1"),
+            )
+            .unwrap(),
             state,
         )
     }
@@ -567,6 +665,7 @@ mod tests {
         Resources {
             library: FaceLibrary::embedded(path.join("faces")),
             config_dir: path.into(),
+            cache_dir: path.join("cache"),
             socket: path.join("unused.sock"),
         }
     }
@@ -615,6 +714,65 @@ mod tests {
                 .iter()
                 .any(|operation| operation == "apply_face")
         );
+    }
+
+    #[test]
+    fn community_browsing_does_not_install_or_apply_and_import_apply_publishes_first() {
+        let root = tempfile::tempdir().unwrap();
+        let resources = resources(root.path());
+        let (mut model, state) = controller(&resources);
+        wait(&mut model, |model| {
+            model.gallery.is_some() && !model.files_busy()
+        });
+        model
+            .file_operation("desktop.community_refresh", json!({}))
+            .unwrap();
+        wait(&mut model, |model| {
+            model.community_record.is_object() && !model.files_busy()
+        });
+        assert!(model.community_message.contains("bundled"));
+        model.community_preview("focus-clock").unwrap();
+        wait(&mut model, |model| {
+            model.pixels.is_some() && !model.community_busy()
+        });
+        assert!(!resources.config_dir.join("faces").exists());
+        model.community_import("focus-clock", false).unwrap();
+        wait(&mut model, |model| {
+            model.community_import_revision == 1 && !model.files_busy()
+        });
+        assert!(resources.library.get("user:focus-clock").is_ok());
+        assert!(
+            !state
+                .lock()
+                .unwrap()
+                .0
+                .iter()
+                .any(|operation| operation == "apply_face")
+        );
+        model.community_import("warm-telemetry", true).unwrap();
+        wait(&mut model, |model| {
+            model.status["face_id"] == "user:warm-telemetry"
+                && !model.applying()
+                && !model.files_busy()
+        });
+        assert_eq!(model.community_import_revision, 2);
+        assert_eq!(
+            state
+                .lock()
+                .unwrap()
+                .0
+                .iter()
+                .filter(|operation| *operation == "apply_face")
+                .count(),
+            1
+        );
+        model.community_import("missing", true).unwrap();
+        wait(&mut model, |model| {
+            model.error.is_some() && !model.files_busy()
+        });
+        assert!(!model.community_importing());
+        assert_eq!(model.status["face_id"], "user:warm-telemetry");
+        assert_eq!(model.community_import_revision, 2);
     }
 
     #[test]

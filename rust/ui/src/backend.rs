@@ -18,24 +18,39 @@ pub struct Resources {
     pub library: FaceLibrary,
     pub config_dir: PathBuf,
     pub socket: PathBuf,
+    pub cache_dir: PathBuf,
 }
 pub struct Backend<T = SocketTransport> {
     resources: Resources,
     owner: T,
+    catalog_fetch: Box<dyn lumi_community::Fetch>,
 }
 
 impl Backend<SocketTransport> {
     #[must_use]
     pub fn new(resources: Resources) -> Self {
         let owner = SocketTransport(resources.socket.clone());
-        Self { resources, owner }
+        Self {
+            resources,
+            owner,
+            catalog_fetch: lumi_community::bundled::fetcher(),
+        }
     }
 }
 
 impl<T: Transport> Backend<T> {
     #[must_use]
     pub fn with_owner(resources: Resources, owner: T) -> Self {
-        Self { resources, owner }
+        Self {
+            resources,
+            owner,
+            catalog_fetch: lumi_community::bundled::fetcher(),
+        }
+    }
+    #[must_use]
+    pub fn with_catalog_fetch(mut self, fetch: impl lumi_community::Fetch + 'static) -> Self {
+        self.catalog_fetch = Box::new(fetch);
+        self
     }
 
     fn overlay(&self) -> Result<OverlayStore> {
@@ -156,12 +171,62 @@ impl<T: Transport> Backend<T> {
         Ok(json!({"id":self.resources.library.import_document(&face,&blobs)?}))
     }
 
+    fn community(
+        &mut self,
+        operation: &str,
+        params: &Value,
+        progress: &mut dyn FnMut(&str, &[Value]),
+    ) -> Result<Value> {
+        match operation {
+            "desktop.community_refresh" => {
+                only(params, &[])?;
+                progress(
+                    "progress",
+                    &[json!("Loading a pinned community catalog…"), json!(-1.0)],
+                );
+                let (record, message) =
+                    lumi_community::Catalog::new(self.resources.cache_dir.join("community/v1"))
+                        .refresh_or_bundled(self.catalog_fetch.as_mut())?;
+                Ok(json!({"record":record.as_value(),"message":message}))
+            }
+            "desktop.community_import" => {
+                only(params, &["record", "id"])?;
+                let record = lumi_community::Record::from_value(&params["record"])?;
+                let entry = record
+                    .entry(string(params, "id")?)
+                    .ok_or("Choose a Face in this catalog.")?;
+                progress(
+                    "progress",
+                    &[
+                        json!("Verifying and importing community Face…"),
+                        json!(-1.0),
+                    ],
+                );
+                let catalog =
+                    lumi_community::Catalog::new(self.resources.cache_dir.join("community/v1"));
+                let id = catalog.install(
+                    self.catalog_fetch.as_mut(),
+                    &record,
+                    &entry,
+                    &self.resources.library,
+                )?;
+                Ok(
+                    json!({"id":id,"options":self.resources.library.get(&id)?.normalized_options(None)?}),
+                )
+            }
+            _ => Err("Unknown community operation.".into()),
+        }
+    }
+
     fn local(
         &mut self,
         operation: &str,
         params: &Value,
         progress: &mut dyn FnMut(&str, &[Value]),
     ) -> Result<Value> {
+        if operation.starts_with("desktop.community_") {
+            return self.community(operation, params, progress);
+        }
         match operation {
             "desktop.overlay" => {
                 only(params, &[])?;
@@ -308,6 +373,7 @@ mod tests {
         let resources = Resources {
             library: FaceLibrary::embedded(root.join("faces")),
             config_dir: root.into(),
+            cache_dir: root.join("cache"),
             socket: root.join("unused.sock"),
         };
         (

@@ -2393,6 +2393,7 @@ dependencies = [
  "eframe",
  "egui",
  "libc",
+ "lumi-community",
  "lumi-face-core",
  "lumi-renderer",
  "lumi-sensors",

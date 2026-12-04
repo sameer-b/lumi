@@ -3,6 +3,7 @@
 pub mod apply;
 pub mod backend;
 pub mod bridge;
+pub mod community_view;
 pub mod controller;
 pub mod editor_view;
 pub mod gallery;

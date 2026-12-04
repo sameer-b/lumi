@@ -14,6 +14,7 @@ struct Job {
 enum Content {
     Face(FaceDocument, Value),
     Overlay(Value),
+    Community(lumi_community::Record, lumi_community::Entry, PathBuf),
 }
 pub struct Frame {
     pub token: u64,
@@ -147,6 +148,17 @@ impl Preview {
     pub fn request_overlay(&self, token: u64, config: Value) -> Result<(), String> {
         self.submit(token, Content::Overlay(config))
     }
+    /// # Errors
+    /// Returns an error if the preview worker is closed.
+    pub fn request_community(
+        &self,
+        token: u64,
+        record: lumi_community::Record,
+        entry: lumi_community::Entry,
+        cache: PathBuf,
+    ) -> Result<(), String> {
+        self.submit(token, Content::Community(record, entry, cache))
+    }
     fn submit(&self, token: u64, content: Content) -> Result<(), String> {
         let mut state = self
             .shared
@@ -213,6 +225,24 @@ fn render_with_metrics(
     socket: Option<&Path>,
 ) -> Result<Vec<u8>, String> {
     let (compiled, blobs) = match &job.content {
+        Content::Community(record, entry, cache) => {
+            let mut fetch: Box<dyn lumi_community::Fetch> =
+                if record.revision() == lumi_community::bundled::REVISION {
+                    Box::new(lumi_community::bundled::Bundled)
+                } else {
+                    lumi_community::bundled::fetcher()
+                };
+            let bundle = lumi_community::Catalog::new(cache)
+                .prepared(fetch.as_mut(), record, entry, library)
+                .map_err(|error| error.to_string())?;
+            (
+                bundle
+                    .face
+                    .compile(None)
+                    .map_err(|error| error.to_string())?,
+                bundle.assets,
+            )
+        }
         Content::Face(face, options) => (
             face.compile(Some(options))
                 .map_err(|error| error.to_string())?,
@@ -243,9 +273,13 @@ fn render_with_metrics(
         }
     };
     let assets = RenderAssets::with_system_default(blobs).map_err(|error| error.to_string())?;
-    let metrics = socket.map_or_else(samples, |socket| {
-        live_metrics(socket, &lumi_renderer::live::required_keys(&compiled))
-    });
+    let metrics = if matches!(&job.content, Content::Overlay(_)) {
+        socket.map_or_else(samples, |socket| {
+            live_metrics(socket, &lumi_renderer::live::required_keys(&compiled))
+        })
+    } else {
+        samples()
+    };
     renderer
         .render(&compiled, &metrics, &assets, 480, 480)
         .map_err(|error| error.to_string())
@@ -324,6 +358,27 @@ fn samples() -> RenderMetrics {
 mod tests {
     use super::*;
     use serde_json::json;
+    #[test]
+    fn face_gallery_preview_keeps_reference_sample_pixels_and_never_requests_live_metrics() {
+        let root = tempfile::tempdir().unwrap();
+        let library = FaceLibrary::embedded(root.path().join("faces"));
+        let socket = root.path().join("unused-metrics.sock");
+        let listener = std::os::unix::net::UnixListener::bind(&socket).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let job = Job {
+            token: 1,
+            content: Content::Face(library.get("builtin:telemetry").unwrap(), json!({})),
+        };
+        let mut renderer = FaceRenderer::default();
+        let expected = render(&library, root.path(), &mut renderer, &job).unwrap();
+        let actual =
+            render_with_metrics(&library, root.path(), &mut renderer, &job, Some(&socket)).unwrap();
+        assert_eq!(actual, expected);
+        assert_eq!(
+            listener.accept().unwrap_err().kind(),
+            std::io::ErrorKind::WouldBlock
+        );
+    }
     #[test]
     fn live_preview_reads_shared_metrics_and_offline_values_never_use_demo_hardware_samples() {
         let directory = tempfile::tempdir().unwrap();

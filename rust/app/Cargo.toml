@@ -13,6 +13,7 @@ path = "src/main.rs"
 [features]
 default = ["desktop"]
 desktop = ["dep:lumi-ui","lumi-ui/desktop"]
+community-network = ["desktop","lumi-ui/community-network"]
 
 [dependencies]
 clap = { version = "4", features = ["derive"] }
