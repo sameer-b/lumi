@@ -31,6 +31,7 @@ fn candidate_text_backend_matches_948_independent_pillow_masks() {
         let _discovered = discovered_instance(case, bytes);
         let mut font = crate::native_text::Font::new(bytes, case["style"] == "Regular").unwrap();
         let mask = font.raster(text, size).unwrap();
+        assert_eq!(serde_json::json!(mask.offset), case["offset"], "{case}");
         let (width, height) = (mask.width, mask.height);
         let output = &mask.pixels;
         let actual_hash = format!("{:x}", Sha256::digest(output));

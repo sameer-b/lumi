@@ -41,3 +41,13 @@ resolution and script segmentation now feed explicitly directed HarfBuzz runs;
 all 948 masks match. This is targeted coverage, not exhaustive Unicode layout
 qualification. The candidate has bounded text/glyph/bitmap/mask/cache storage;
 production integration and performance are still pending.
+
+All 948 cases also compare the stable mask's bearing/baseline offset, needed for
+clipped and fractionally anchored text. `text-mask-paint.rgba` stores 5,000
+independent Pillow ImageDraw.bitmap pixel operations: destination RGBA (4 bytes),
+ink RGBA (4), grayscale coverage (1), expected result (4). A fixed-seed capture
+covers transparent, partial and opaque targets plus random inks and masks.
+The Rust painter matches every record. This operation differs from source-over:
+Pillow retains unpremultiplied ink RGB on a transparent target, then composites
+the completed widget layer into the Face. The candidate's isolated integration
+uses the same tested painter and still matches all 34 full Face captures.

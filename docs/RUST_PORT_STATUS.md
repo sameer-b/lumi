@@ -615,3 +615,14 @@ initial candidate failed 39 mixed-language cases. Rust Unicode bidi and script
 run resolution closes those cases while retaining the existing 864 matches.
 Explicit embedding/isolate controls, numbers, punctuation, combining marks and
 mixed LTR/RTL/Indic text are included. This remains targeted test-only coverage.
+
+Bearing/baseline offsets now match all 948 captured text cases. The widget text
+painter also matches 5,000 captured RGBA bitmap operations, including transparent
+and partially opaque targets. An isolated integration of the hardened backend
+and this painter retains exact equality for all 34 Face captures. Its first
+benchmark used less memory but ~9% more renderer time; a bounded completed-text
+tile cache removed that measured regression. Five alternating release runs
+measured 0.7606 ms/frame for the earlier metrics-only renderer and 0.7519 for the
+candidate, with peak RSS 48,600–48,800 vs 31,920–32,260 KiB. This is a short,
+warmed, fixed-catalog workload; dynamic text, cache invalidation and integration
+regressions still need checks before enabling the candidate in production.

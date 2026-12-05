@@ -11,6 +11,7 @@ pub(super) struct Mask {
     pub width: usize,
     pub height: usize,
     pub pixels: Vec<u8>,
+    pub offset: [i32; 2],
 }
 pub(super) struct Font {
     bytes: Arc<[u8]>,
@@ -52,6 +53,14 @@ impl Font {
         Ok(mask)
     }
     fn decode(&self, text: &str, size: u32) -> Result<Mask, RenderError> {
+        if text.is_empty() {
+            return Ok(Mask {
+                width: 0,
+                height: 0,
+                pixels: Vec::new(),
+                offset: [0, 0],
+            });
+        }
         let library = Library::init().map_err(native_error)?;
         let instance = self
             .instance
@@ -121,7 +130,18 @@ impl Font {
                 data: bitmap.buffer()[..bytes].to_vec(),
             });
         }
-        compose(glyphs, [left, right, bottom, top])
+        let ascender = face
+            .size_metrics()
+            .ok_or_else(|| invalid("Font size metrics are unavailable."))?
+            .ascender;
+        // FreeType uses C long, which has different widths across targets.
+        #[allow(clippy::unnecessary_cast)]
+        let ascender = ascender as i64;
+        let offset = [
+            i32::try_from(left).map_err(native_error)?,
+            i32::try_from(pixel(ascender) - top).map_err(native_error)?,
+        ];
+        compose(glyphs, [left, right, bottom, top], offset)
     }
 }
 struct RasterGlyph {
@@ -132,7 +152,11 @@ struct RasterGlyph {
     pitch: usize,
     data: Vec<u8>,
 }
-fn compose(glyphs: Vec<RasterGlyph>, bounds: [i64; 4]) -> Result<Mask, RenderError> {
+fn compose(
+    glyphs: Vec<RasterGlyph>,
+    bounds: [i64; 4],
+    offset: [i32; 2],
+) -> Result<Mask, RenderError> {
     let [left, right, bottom, top] = bounds;
     let width = usize::try_from(right - left).map_err(native_error)?;
     let height = usize::try_from(top - bottom).map_err(native_error)?;
@@ -169,6 +193,7 @@ fn compose(glyphs: Vec<RasterGlyph>, bounds: [i64; 4]) -> Result<Mask, RenderErr
         width,
         height,
         pixels,
+        offset,
     })
 }
 
@@ -271,9 +296,43 @@ fn shape_runs(
     Ok(glyphs)
 }
 
+pub(super) fn paint_pixel(destination: &mut [u8], color: [u8; 4], coverage: u8) {
+    if coverage == 0 {
+        return;
+    }
+    if destination[3] == 0 {
+        destination[..3].copy_from_slice(&color[..3]);
+        let value = u32::from(color[3]) * u32::from(coverage) + 128;
+        destination[3] = ((value + (value >> 8)) >> 8) as u8;
+        return;
+    }
+    for (channel, source) in color.iter().enumerate() {
+        let value = u32::from(destination[channel]) * (255 - u32::from(coverage))
+            + u32::from(*source) * u32::from(coverage)
+            + 128;
+        destination[channel] = ((value + (value >> 8)) >> 8) as u8;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn mask_paint_matches_5000_independent_pillow_bitmap_pixels() {
+        let data = include_bytes!("../fixtures/text-mask-paint.rgba");
+        assert_eq!(data.len(), 5000 * 13);
+        let (records, remainder) = data.as_chunks::<13>();
+        assert_eq!(remainder, &[] as &[u8]);
+        for record in records {
+            let mut destination: [u8; 4] = record[..4].try_into().unwrap();
+            paint_pixel(
+                &mut destination,
+                record[4..8].try_into().unwrap(),
+                record[8],
+            );
+            assert_eq!(destination, record[9..13], "{record:?}");
+        }
+    }
     #[test]
     fn invalid_inputs_reject_and_cached_masks_remain_bounded_and_owned() {
         fn assert_send<T: Send>() {}
