@@ -520,8 +520,9 @@ dependency graph required selecting a Rust-1.88-compatible UUID release.
   reference, including private-use and separator rejection.
 - The Rust SensorHub runner is connected to the live Face controller and owner
   executor, with separately cloneable service snapshot handles.
-  Default providers now include lm-sensors and NVIDIA. Exhaustive reference
-  fixtures for channel aliases and preview UI flow remain.
+  Default providers now include lm-sensors and NVIDIA. Another 768 independent
+  captures qualify channel/feature preferences, first-chip aliases, duplicates
+  and malformed readings bit-for-bit. Hardware and preview UI qualification remain.
 - USB reset/cooldown recovery and startup retry are implemented through the
   isolated Linux syscall boundary, but have not been tested on the physical
   panel. ACK and timing logic also has only fake-I/O coverage. Full restoration
@@ -752,3 +753,12 @@ bounds and thick-edge extension are preserved, including cache dirty bounds.
 The qualified helper is bounded; extreme legacy geometry retains a fallback.
 All expected data comes from the stable application, without regenerating it
 from Rust. See `rust/renderer/fixtures/ROUNDED-REFERENCE.md` for scope.
+
+## Temperature alias reference qualification (2026-12-05)
+
+512 stable lm-sensors captures and 256 NVIDIA captures now pass native parsing
+and classification tests. Every output key, unit and value/rate binary64 bit
+pattern matches, including ordered preferences, duplicate identities, malformed
+features and clamped out-of-range rates. No production sensor code changed.
+Capture used mocked NVIDIA output; tests invoke no telemetry helper or panel.
+See `rust/sensors/fixtures/REFERENCE.md` for scope and capture provenance.
