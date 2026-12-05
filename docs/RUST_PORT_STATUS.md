@@ -7,6 +7,15 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Face import/export and image/video selection now use a native portal picker
+  in a background worker, retaining manual path entry. One chooser can be active
+  at a time; cancellation, stale/closed dialogs and edited media fields do not
+  apply a result to another draft. Selection alone does not import, overwrite,
+  upload or apply. The real Rust picker completed OpenFace, SaveFace, Image and
+  Video requests against an isolated private portal service, including spaces
+  and Unicode URI round trips, with no graphical dialogs or panel access.
+  The native window also rendered the Matroska media preview and Browse control.
+
 - Native AVC input now accepts bounded Matroska containers as well as MP4/MOV.
   The index retains packet offsets in the pinned source and reuses the existing
   AVC decoder/reorder/memory gates. Tests cover B-frame pixels, five CFR/VFR
@@ -370,7 +379,7 @@ variable dialogs now retain invalid drafts, validate named references, and rejec
 duplicate names/nonfinite numbers. Existing reusable groups can be inserted with
 one undoable change. Further editor visual/accessibility qualification is open.
 
-Current automated validation: **291 Rust tests pass** (plus a separately run optimized-release staging check) and strict workspace
+Current automated validation: **295 Rust tests pass** (plus a separately run optimized-release staging check) and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 

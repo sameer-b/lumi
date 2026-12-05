@@ -63,3 +63,22 @@ on 2026-12-05, using `avc-5fps.mp4` and `preview-repeat-two.gif`. These calls us
 same `--video` qualification path, close automatically and cannot start an owner.
 Headless tests independently exercise frame advancement, finite completion,
 hidden-preview idleness, typed source identity and apply availability.
+
+## Native file chooser
+
+The Rust portal picker was exercised against an isolated private D-Bus service
+on 2026-12-05. The actual rfd/ashpd client sent OpenFile (Face), SaveFile,
+OpenFile (image) and OpenFile (video/GIF), receiving the same generated fixture
+URI each time. All four returned the exact UTF-8 path containing spaces, ß and
+an emoji. The private test bus had no graphical backend and DISPLAY and
+WAYLAND_DISPLAY were unset; no real desktop dialog, owner or panel was opened.
+An independent external Gio reference harness supplied the portal responses;
+normal Rust tests require neither Python nor a portal service.
+
+`qualify_file_picker` is a Rust qualification example requiring the desktop
+feature. It refuses to run without the explicit private-bus marker or when a
+real display environment is present, bounds each request, and creates a new
+JSON result file exclusively. It can be used with another conforming private
+portal test service. Unit tests additionally cover duplicate/cancelled choosers,
+invalid paths, stale dialog identifiers and changed media drafts. This is not
+a claim that every desktop portal backend has been interactively tested.

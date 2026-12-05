@@ -20,4 +20,6 @@ pub mod desktop;
 pub mod preview;
 pub mod setup_view;
 
+#[cfg(any(feature = "desktop", test))]
+mod file_picker;
 mod media_preview;

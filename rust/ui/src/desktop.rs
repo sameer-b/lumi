@@ -8,6 +8,7 @@ use crate::{
 };
 #[cfg(feature = "desktop-qualification")]
 mod capture;
+use crate::file_picker::{Kind as PickKind, Picker, Request as PickRequest};
 use egui::{Color32, TextureHandle};
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -110,6 +111,9 @@ struct Desktop {
     texture: Option<TextureHandle>,
     editor: Option<Editor>,
     dialog: Option<Dialog>,
+    next_dialog: u64,
+    picker: Picker,
+    pick_target: Option<PickTarget>,
     saved_revision: u64,
     brightness: u64,
     dragging_brightness: bool,
@@ -136,7 +140,12 @@ enum DialogKind {
     Duplicate(String, Value),
     Tags(String),
 }
+enum PickTarget {
+    Dialog { id: u64, expected: String },
+    Media { video: bool, expected: String },
+}
 struct Dialog {
+    id: u64,
     kind: DialogKind,
     input: String,
     overwrite: bool,
@@ -166,6 +175,9 @@ impl Desktop {
             texture: None,
             editor: None,
             dialog: None,
+            next_dialog: 0,
+            picker: Picker::default(),
+            pick_target: None,
             saved_revision: 0,
             brightness: 50,
             dragging_brightness: false,
@@ -191,6 +203,7 @@ impl Desktop {
         let minimized = context.input(|input| input.viewport().minimized.unwrap_or(false));
         self.controller.set_previews_active(!minimized);
         self.controller.poll();
+        self.poll_picker(context);
         if minimized {
             context.request_repaint_after(Duration::from_secs(2));
             return;
@@ -380,22 +393,7 @@ impl Desktop {
                 self.result(result);
             }
         } else if self.page == Some(Page::Media) {
-            if let Some(request) = self.media.show(
-                ui,
-                &self.controller.media,
-                &self.controller.capacity,
-                &self.controller.overlay,
-                self.controller.device_busy() || self.controller.files_busy(),
-            ) {
-                let result = if request.operation.starts_with("desktop.") {
-                    self.controller
-                        .file_operation(request.operation, request.params)
-                } else {
-                    self.controller
-                        .device_operation(request.operation, request.params)
-                };
-                self.result(result);
-            }
+            self.media_content(ui);
         } else if let Some(gallery) = &mut self.controller.gallery {
             actions = view::gallery(ui, gallery, applying, files_busy);
         } else {
@@ -406,6 +404,41 @@ impl Desktop {
             }
         }
         actions
+    }
+
+    fn media_content(&mut self, ui: &mut egui::Ui) {
+        if let Some(request) = self.media.show(
+            ui,
+            &self.controller.media,
+            &self.controller.capacity,
+            &self.controller.overlay,
+            self.controller.device_busy() || self.controller.files_busy() || self.picker.is_busy(),
+        ) {
+            let result = if request.operation == "picker.media" {
+                let video = request.params["video"].as_bool().unwrap_or(false);
+                let expected = request.params["source"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_owned();
+                self.start_picker(
+                    if video {
+                        PickKind::Video
+                    } else {
+                        PickKind::Image
+                    },
+                    expected.clone(),
+                    PickTarget::Media { video, expected },
+                    ui.ctx(),
+                )
+            } else if request.operation.starts_with("desktop.") {
+                self.controller
+                    .file_operation(request.operation, request.params)
+            } else {
+                self.controller
+                    .device_operation(request.operation, request.params)
+            };
+            self.result(result);
+        }
     }
 
     fn schedule_live_preview(&mut self) {
@@ -534,27 +567,16 @@ impl Desktop {
             }
             Action::Duplicate(id) => {
                 if let Some(row) = self.row(&id) {
-                    self.dialog = Some(Dialog {
-                        kind: DialogKind::Duplicate(id, row.1),
-                        input: format!("{} copy", row.0),
-                        overwrite: false,
-                    });
+                    self.open_dialog(DialogKind::Duplicate(id, row.1), format!("{} copy", row.0));
                 }
             }
             Action::Import => {
-                self.dialog = Some(Dialog {
-                    kind: DialogKind::Import,
-                    input: String::new(),
-                    overwrite: false,
-                });
+                self.open_dialog(DialogKind::Import, String::new());
             }
             Action::Export(id) => {
                 if let Some(row) = self.row(&id) {
-                    self.dialog = Some(Dialog {
-                        kind: DialogKind::Export(id.clone(), row.1),
-                        input: format!("{}.lumiface", id.split(':').nth(1).unwrap_or("face")),
-                        overwrite: false,
-                    });
+                    let name = format!("{}.lumiface", id.split(':').nth(1).unwrap_or("face"));
+                    self.open_dialog(DialogKind::Export(id, row.1), name);
                 }
             }
             Action::Reset(id) => self.reset(&id, false),
@@ -582,11 +604,7 @@ impl Desktop {
                             .join(", ")
                     })
                     .unwrap_or_default();
-                self.dialog = Some(Dialog {
-                    kind: DialogKind::Tags(id),
-                    input,
-                    overwrite: false,
-                });
+                self.open_dialog(DialogKind::Tags(id), input);
             }
         }
     }
@@ -667,12 +685,82 @@ impl Desktop {
         self.result(result);
     }
 
+    fn open_dialog(&mut self, kind: DialogKind, input: String) {
+        let Some(id) = self.next_dialog.checked_add(1) else {
+            self.controller.error = Some("Dialog identifiers exhausted.".into());
+            return;
+        };
+        self.next_dialog = id;
+        self.dialog = Some(Dialog {
+            id,
+            kind,
+            input,
+            overwrite: false,
+        });
+    }
+    fn start_picker(
+        &mut self,
+        kind: PickKind,
+        initial: String,
+        target: PickTarget,
+        context: &egui::Context,
+    ) -> Result<(), String> {
+        let context = context.clone();
+        self.picker.request(
+            PickRequest { kind, initial },
+            Arc::new(move || context.request_repaint()),
+        )?;
+        self.pick_target = Some(target);
+        Ok(())
+    }
+    fn poll_picker(&mut self, context: &egui::Context) {
+        let Some(result) = self.picker.poll() else {
+            return;
+        };
+        let target = self.pick_target.take();
+        match result {
+            Ok(Some(path)) => {
+                let result = self.accept_picker(target, path, context);
+                self.result(result);
+            }
+            Ok(None) => {}
+            Err(error) => self.controller.error = Some(error),
+        }
+    }
+    fn accept_picker(
+        &mut self,
+        target: Option<PickTarget>,
+        path: std::path::PathBuf,
+        context: &egui::Context,
+    ) -> Result<(), String> {
+        match target {
+            Some(PickTarget::Dialog { id, expected }) => {
+                if let Some(dialog) = &mut self.dialog
+                    && dialog.id == id
+                    && dialog.input == expected
+                {
+                    dialog.input = path
+                        .into_os_string()
+                        .into_string()
+                        .map_err(|_| "Choose a file with a UTF-8 filename.")?;
+                }
+            }
+            Some(PickTarget::Media { video, expected }) if self.page == Some(Page::Media) => {
+                self.media
+                    .accept_selection(path, video, &expected, context)?;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
     fn show_dialog(&mut self, context: &egui::Context) {
         let Some(dialog) = &mut self.dialog else {
             return;
         };
         let mut open = true;
         let mut submit = false;
+        let mut browse = false;
         let (title, label) = match dialog.kind {
             DialogKind::Import => ("Import Face", "Face file path"),
             DialogKind::Export(..) => ("Export Face", "Destination file path"),
@@ -684,15 +772,40 @@ impl Desktop {
             .collapsible(false)
             .show(context, |ui| {
                 ui.label(label);
-                ui.text_edit_singleline(&mut dialog.input);
+                ui.horizontal(|ui| {
+                    ui.text_edit_singleline(&mut dialog.input);
+                    if matches!(dialog.kind, DialogKind::Import | DialogKind::Export(..)) {
+                        browse = ui
+                            .add_enabled(!self.picker.is_busy(), egui::Button::new("Browse…"))
+                            .clicked();
+                    }
+                });
                 if matches!(dialog.kind, DialogKind::Export(..)) {
                     ui.checkbox(&mut dialog.overwrite, "Overwrite existing file");
                 }
                 submit = ui
-                    .add_enabled(!self.controller.files_busy(), egui::Button::new("Confirm"))
+                    .add_enabled(
+                        !self.controller.files_busy() && !self.picker.is_busy(),
+                        egui::Button::new("Confirm"),
+                    )
                     .clicked();
             });
-        if submit {
+        if !open {
+            self.dialog = None;
+        } else if browse {
+            let kind = if matches!(dialog.kind, DialogKind::Export(..)) {
+                PickKind::SaveFace
+            } else {
+                PickKind::OpenFace
+            };
+            let initial = dialog.input.clone();
+            let target = PickTarget::Dialog {
+                id: dialog.id,
+                expected: initial.clone(),
+            };
+            let result = self.start_picker(kind, initial, target, context);
+            self.result(result);
+        } else if submit {
             let dialog = self.dialog.take().expect("open dialog");
             let (operation, params) = match dialog.kind {
                 DialogKind::Import => ("desktop.import", json!({"path":dialog.input})),
@@ -711,8 +824,6 @@ impl Desktop {
             };
             let result = self.controller.file_operation(operation, params);
             self.result(result);
-        } else if !open {
-            self.dialog = None;
         }
     }
 }
@@ -721,6 +832,85 @@ impl Desktop {
 mod tests {
     use super::*;
     use lumi_face_core::library::FaceLibrary;
+    #[test]
+    fn picker_results_do_not_import_export_or_overwrite_closed_or_edited_dialogs() {
+        let root = tempfile::tempdir().unwrap();
+        let resources = Resources {
+            library: FaceLibrary::embedded(root.path().join("faces")),
+            config_dir: root.path().into(),
+            cache_dir: root.path().join("cache"),
+            socket: root.path().join("unused.sock"),
+            launch: None,
+        };
+        let mut desktop = Desktop::new(Controller::start(resources, Arc::new(|| {})).unwrap());
+        let context = egui::Context::default();
+        desktop.open_dialog(DialogKind::Import, String::new());
+        let first = desktop.dialog.as_ref().unwrap().id;
+        let chosen = root.path().join("picked.lumiface");
+        desktop
+            .accept_picker(
+                Some(PickTarget::Dialog {
+                    id: first,
+                    expected: String::new(),
+                }),
+                chosen.clone(),
+                &context,
+            )
+            .unwrap();
+        assert_eq!(
+            desktop.dialog.as_ref().unwrap().input,
+            chosen.to_str().unwrap()
+        );
+        assert!(!chosen.exists());
+        assert!(!root.path().join("application.json").exists());
+        assert!(!root.path().join("unused.sock").exists());
+        desktop.open_dialog(DialogKind::Tags("user:example".into()), "new draft".into());
+        desktop
+            .accept_picker(
+                Some(PickTarget::Dialog {
+                    id: first,
+                    expected: String::new(),
+                }),
+                chosen.clone(),
+                &context,
+            )
+            .unwrap();
+        assert_eq!(desktop.dialog.as_ref().unwrap().input, "new draft");
+        desktop.open_dialog(
+            DialogKind::Export("builtin:telemetry".into(), json!({})),
+            "draft.lumiface".into(),
+        );
+        let current = desktop.dialog.as_ref().unwrap().id;
+        desktop.dialog.as_mut().unwrap().input = "manually edited.lumiface".into();
+        desktop
+            .accept_picker(
+                Some(PickTarget::Dialog {
+                    id: current,
+                    expected: "draft.lumiface".into(),
+                }),
+                chosen.clone(),
+                &context,
+            )
+            .unwrap();
+        assert_eq!(
+            desktop.dialog.as_ref().unwrap().input,
+            "manually edited.lumiface"
+        );
+        assert!(!desktop.dialog.as_ref().unwrap().overwrite);
+        desktop.dialog = None;
+        desktop
+            .accept_picker(
+                Some(PickTarget::Dialog {
+                    id: current,
+                    expected: "manually edited.lumiface".into(),
+                }),
+                chosen,
+                &context,
+            )
+            .unwrap();
+        assert!(desktop.dialog.is_none());
+    }
+
     #[test]
     fn native_desktop_and_editor_draw_offline_without_starting_or_opening_a_panel() {
         let root = tempfile::tempdir().unwrap();

@@ -48,6 +48,24 @@ impl Media {
         self.no_transcode = false;
         self.framing.load(path, Kind::Video, context)
     }
+    #[cfg(feature = "desktop")]
+    pub(crate) fn accept_selection(
+        &mut self,
+        path: std::path::PathBuf,
+        video: bool,
+        expected: &str,
+        context: &egui::Context,
+    ) -> Result<bool, String> {
+        if self.source != expected || (self.upload_kind == UploadKind::Video) != video {
+            return Ok(false);
+        }
+        if video {
+            self.load_video(path, context)?;
+        } else {
+            self.load_image(path, context)?;
+        }
+        Ok(true)
+    }
     #[cfg(feature = "desktop-qualification")]
     pub(crate) fn preview_ready(&self) -> bool {
         self.framing
@@ -137,7 +155,12 @@ impl Media {
                 ui.selectable_value(&mut self.upload_kind, UploadKind::Video, "Video or GIF");
             });
             ui.label("File path");
-            ui.text_edit_singleline(&mut self.source);
+            ui.horizontal(|ui| {
+                ui.text_edit_singleline(&mut self.source);
+                if ui.button("Browse…").clicked() {
+                    request=Some(Request { operation:"picker.media",params:json!({"video":self.upload_kind==UploadKind::Video,"source":self.source}) });
+                }
+            });
             ui.label("Direct upload filename (optional)");
             ui.text_edit_singleline(&mut self.name);
             egui::ComboBox::from_id_salt("media-rotation").selected_text(format!("{}° clockwise", self.rotation)).show_ui(ui, |ui| {
@@ -182,5 +205,49 @@ impl Media {
     }
     fn mode(&self) -> &'static str {
         if self.image { "image" } else { "video" }
+    }
+}
+
+#[cfg(all(test, feature = "desktop"))]
+mod tests {
+    use super::*;
+    #[test]
+    fn file_selection_cannot_replace_media_edited_or_switched_while_a_picker_was_open() {
+        let context = egui::Context::default();
+        let mut media = Media {
+            source: "current draft.png".into(),
+            ..Media::default()
+        };
+        assert!(
+            !media
+                .accept_selection(
+                    "/does-not-exist/file.png".into(),
+                    false,
+                    "old draft.png",
+                    &context
+                )
+                .unwrap()
+        );
+        assert!(
+            !media
+                .accept_selection(
+                    "/does-not-exist/file.mp4".into(),
+                    true,
+                    "current draft.png",
+                    &context
+                )
+                .unwrap()
+        );
+        assert_eq!(media.source, "current draft.png");
+        assert!(media.upload_kind == UploadKind::Image);
+        let root = tempfile::tempdir().unwrap();
+        let image = root.path().join("public.png");
+        std::fs::write(&image, include_bytes!("../../media/fixtures/rgba.png")).unwrap();
+        assert!(
+            media
+                .accept_selection(image.clone(), false, "current draft.png", &context)
+                .unwrap()
+        );
+        assert_eq!(media.source, image.to_str().unwrap());
     }
 }
