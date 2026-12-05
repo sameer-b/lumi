@@ -7,6 +7,14 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- A Rust-only `compare_reference` example now verifies 34 committed stable
+  Python RGBA/mask captures, checks Face/font/input hashes and full catalog
+  coverage, and emits actual/difference images plus integer error totals. It
+  fails on any pixel or mask difference. Initial exact parity still fails:
+  only 2 masks match and mean channel error is 1.15982/255. This makes the
+  renderer exit gate reproducible without a Python runtime; it does not waive
+  the remaining rasterization and compositing work.
+
 - GIF previews now composite native palette frames with Qt-compatible initial
   backgrounds and Keep/Background/Previous disposal. Thirty independent Qt
   RGBA captures cover opaque/transparent palettes, cropped rectangles, colored
