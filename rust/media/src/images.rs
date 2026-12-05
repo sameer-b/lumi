@@ -5,7 +5,7 @@ use std::io::{self, BufReader, Read, Seek, Write};
 
 const MAX_DECODE_BYTES: u64 = 512 * 1024 * 1024;
 
-fn decode<R: Read + Seek>(source: R) -> io::Result<DynamicImage> {
+pub(crate) fn decode<R: Read + Seek>(source: R) -> io::Result<DynamicImage> {
     let mut reader = ImageReader::new(BufReader::new(source)).with_guessed_format()?;
     let mut limits = Limits::default();
     limits.max_image_width = Some(65_535);

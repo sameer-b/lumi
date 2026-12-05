@@ -1,0 +1,295 @@
+//! Stable preview geometry and bounded positioned image composition.
+use image::{ImageEncoder, Rgba, RgbaImage};
+use serde_json::{Value, json};
+use std::io::{self, Read, Seek, Write};
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Geometry {
+    pub source: [u32; 2],
+    pub scale: f64,
+    pub offset: [f64; 2],
+}
+impl Geometry {
+    /// # Errors
+    /// Rejects missing/nonfinite geometry and unreasonable coordinate ranges.
+    pub fn from_value(value: &Value) -> io::Result<Self> {
+        let object = value
+            .as_object()
+            .ok_or_else(|| invalid("Media geometry must be an object."))?;
+        if object
+            .keys()
+            .any(|key| !matches!(key.as_str(), "src_w" | "src_h" | "scale" | "offset"))
+        {
+            return Err(invalid("Unknown media geometry field."));
+        }
+        let dimension = |key: &str| -> io::Result<u32> {
+            value[key]
+                .as_u64()
+                .and_then(|n| u32::try_from(n).ok())
+                .filter(|n| *n > 0 && *n <= 65535)
+                .ok_or_else(|| invalid("Source preview dimensions must fit 1..65535."))
+        };
+        let scale = value["scale"]
+            .as_f64()
+            .filter(|n| n.is_finite() && *n > 0.0)
+            .ok_or_else(|| invalid("Media scale must be finite and positive."))?;
+        let offset = value["offset"]
+            .as_array()
+            .filter(|items| items.len() == 2)
+            .ok_or_else(|| invalid("Media offset requires two coordinates."))?;
+        let coordinate = |index: usize| -> io::Result<f64> {
+            offset[index]
+                .as_f64()
+                .filter(|n| n.is_finite() && n.abs() <= 1_000_000_000.0)
+                .ok_or_else(|| invalid("Media offsets must be finite and bounded."))
+        };
+        let geometry = Self {
+            source: [dimension("src_w")?, dimension("src_h")?],
+            scale,
+            offset: [coordinate(0)?, coordinate(1)?],
+        };
+        geometry.placement(480)?;
+        Ok(geometry)
+    }
+    #[must_use]
+    pub fn as_value(&self) -> Value {
+        json!({"src_w":self.source[0],"src_h":self.source[1],"scale":self.scale,"offset":self.offset})
+    }
+    /// # Errors
+    /// Rejects invalid scales, dimensions, panel bounds or overflowing extents.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Finite dimensions/coordinates are bounded before casts.
+    pub fn placement(&self, panel: u32) -> io::Result<Placement> {
+        if panel == 0
+            || panel > 1920
+            || !self.scale.is_finite()
+            || self.scale <= 0.0
+            || self.source.contains(&0)
+            || self.source.iter().any(|n| *n > 65535)
+            || self
+                .offset
+                .iter()
+                .any(|n| !n.is_finite() || n.abs() > 1_000_000_000.0)
+        {
+            return Err(invalid("Invalid positioned media geometry."));
+        }
+        let dimension = |size: u32| -> io::Result<u32> {
+            let value = (f64::from(size) * self.scale).trunc().max(1.0);
+            if value > 1_000_000_000.0 {
+                return Err(invalid("Projected media exceeds coordinate limits."));
+            }
+            Ok(value as u32)
+        };
+        let size = [dimension(self.source[0])?, dimension(self.source[1])?];
+        let origin = [
+            ((f64::from(panel) - f64::from(size[0])) / 2.0 + self.offset[0]).trunc() as i64,
+            ((f64::from(panel) - f64::from(size[1])) / 2.0 + self.offset[1]).trunc() as i64,
+        ];
+        Ok(Placement { size, origin })
+    }
+}
+#[derive(Clone, Debug)]
+pub struct Placement {
+    pub size: [u32; 2],
+    pub origin: [i64; 2],
+}
+fn invalid(message: &str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, message)
+}
+
+/// Inclusive circle spans on the same integer grid as the stable image mask.
+/// The doubled-coordinate closest-curve stepping avoids fractional-radius drift.
+pub(crate) fn circle_spans(size: u32) -> Vec<(u32, u32)> {
+    if size == 1 {
+        return vec![(1, 0)];
+    }
+    let radius = i64::from(size.saturating_sub(1));
+    let mut x = radius;
+    let mut y = radius % 2;
+    let mut spans = vec![(size, 0); usize::try_from(size).unwrap_or(0)];
+    loop {
+        let left = u32::try_from((radius - x) / 2).unwrap_or(0);
+        let right = u32::try_from(i64::midpoint(radius, x)).unwrap_or(0);
+        for row in [(radius - y) / 2, i64::midpoint(radius, y)] {
+            if let Ok(row) = usize::try_from(row)
+                && let Some(span) = spans.get_mut(row)
+            {
+                span.0 = span.0.min(left);
+                span.1 = span.1.max(right);
+            }
+        }
+        if x == radius % 2 && y == radius {
+            break;
+        }
+        let deviation = |x: i64, y: i64| (x * x + y * y - radius * radius).abs();
+        let mut next = (x, y + 2);
+        let mut best = deviation(next.0, next.1);
+        if x > 1 {
+            for candidate in [(x - 2, y + 2), (x - 2, y)] {
+                let error = deviation(candidate.0, candidate.1);
+                if error < best {
+                    next = candidate;
+                    best = error;
+                }
+            }
+        }
+        (x, y) = next;
+    }
+    spans
+}
+/// Compose already-decoded media onto the panel, retaining stable paste/alpha,
+/// integer placement, circle clipping and clockwise mounting rotation behavior.
+/// # Errors
+/// Rejects invalid geometry/rotation or resource bounds.
+pub fn compose(
+    source: &RgbaImage,
+    geometry: &Geometry,
+    panel: u32,
+    circle_mask: bool,
+    rotation: u16,
+) -> io::Result<RgbaImage> {
+    if source.width() == 0 || source.height() == 0 {
+        return Err(invalid("Source image cannot be empty."));
+    }
+    if !matches!(rotation, 0 | 90 | 180 | 270) {
+        return Err(invalid("Invalid mounting rotation."));
+    }
+    let placement = geometry.placement(panel)?;
+    let [px, py] = placement.origin;
+    let [width, height] = placement.size;
+    let left = px.max(0);
+    let top = py.max(0);
+    let right = (px + i64::from(width)).min(i64::from(panel));
+    let bottom = (py + i64::from(height)).min(i64::from(panel));
+    let mut canvas = RgbaImage::new(panel, panel);
+    if right > left && bottom > top {
+        let convert = |value: i64| u32::try_from(value).map_err(io::Error::other);
+        let sampled = crate::resample::rgba_region(
+            source,
+            [width, height],
+            [
+                convert(left - px)?,
+                convert(top - py)?,
+                convert(right - left)?,
+                convert(bottom - top)?,
+            ],
+        )?;
+        for (x, y, pixel) in sampled.enumerate_pixels() {
+            let mut result = pixel.0;
+            let alpha = u32::from(result[3]);
+            for value in &mut result {
+                *value = u8::try_from((u32::from(*value) * alpha + 127) / 255).unwrap_or(0);
+            }
+            canvas.put_pixel(convert(left)? + x, convert(top)? + y, Rgba(result));
+        }
+    }
+    if circle_mask {
+        for (y, (left, right)) in circle_spans(panel).into_iter().enumerate() {
+            for x in 0..panel {
+                canvas
+                    .get_pixel_mut(x, u32::try_from(y).map_err(io::Error::other)?)
+                    .0[3] = if x >= left && x <= right { 255 } else { 0 };
+            }
+        }
+    }
+    Ok(match rotation {
+        90 => image::imageops::rotate90(&canvas),
+        180 => image::imageops::rotate180(&canvas),
+        270 => image::imageops::rotate270(&canvas),
+        _ => canvas,
+    })
+}
+/// Decode, position and write a portable PNG without a subprocess.
+/// # Errors
+/// Returns bounded decode/composition/PNG errors.
+pub fn encode_image<R: Read + Seek, W: Write>(
+    source: R,
+    output: W,
+    geometry: &Geometry,
+    panel: u32,
+    circle_mask: bool,
+    rotation: u16,
+) -> io::Result<()> {
+    let source = crate::images::decode(source)?.into_rgba8();
+    let image = compose(&source, geometry, panel, circle_mask, rotation)?;
+    image::codecs::png::PngEncoder::new(output)
+        .write_image(
+            image.as_raw(),
+            panel,
+            panel,
+            image::ExtendedColorType::Rgba8,
+        )
+        .map_err(io::Error::other)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sha2::{Digest, Sha256};
+    #[test]
+    fn circle_alpha_masks_match_reference_for_odd_even_and_panel_sizes() {
+        let cases: Vec<(u32, String)> =
+            serde_json::from_str(include_str!("../fixtures/position-circle-masks.json")).unwrap();
+        for (size, expected) in cases {
+            let mut bytes = vec![0; usize::try_from(size * size).unwrap()];
+            for (y, (left, right)) in circle_spans(size).into_iter().enumerate() {
+                for x in left..=right {
+                    bytes[y * usize::try_from(size).unwrap() + usize::try_from(x).unwrap()] = 255;
+                }
+            }
+            assert_eq!(
+                format!("{:x}", Sha256::digest(bytes)),
+                expected,
+                "size {size}"
+            );
+        }
+    }
+    #[test]
+    fn positioned_rgba_matches_captured_reference_across_alpha_scale_crop_offset_and_rotation() {
+        let fixture: Value =
+            serde_json::from_str(include_str!("../fixtures/positioned-images.json")).unwrap();
+        let bytes = fixture["source_rgba"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| u8::try_from(v.as_u64().unwrap()).unwrap())
+            .collect();
+        let source = RgbaImage::from_raw(4, 3, bytes).unwrap();
+        for (index, case) in fixture["cases"].as_array().unwrap().iter().enumerate() {
+            let geometry = Geometry::from_value(&case["geometry"]).unwrap();
+            let image = compose(
+                &source,
+                &geometry,
+                u32::try_from(case["panel"].as_u64().unwrap()).unwrap(),
+                case["circle_mask"].as_bool().unwrap(),
+                u16::try_from(case["rotation"].as_u64().unwrap()).unwrap(),
+            )
+            .unwrap();
+            let expected: Vec<u8> = case["rgba"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| u8::try_from(v.as_u64().unwrap()).unwrap())
+                .collect();
+            assert_eq!(image.as_raw(), &expected, "case {index}");
+        }
+    }
+    #[test]
+    fn huge_zoom_is_clipped_without_allocating_the_projected_image() {
+        let source = RgbaImage::from_pixel(2, 2, Rgba([255, 40, 70, 255]));
+        let geometry = Geometry {
+            source: [2, 2],
+            scale: 100_000_000.0,
+            offset: [0.0, 0.0],
+        };
+        let image = compose(&source, &geometry, 16, true, 90).unwrap();
+        assert_eq!(image.dimensions(), (16, 16));
+        assert_eq!(image.get_pixel(8, 8).0, [255, 40, 70, 255]);
+        for value in [
+            json!({}),
+            json!({"src_w":1,"src_h":1,"scale":0,"offset":[0,0]}),
+            json!({"src_w":1,"src_h":1,"scale":1,"offset":[0]}),
+        ] {
+            assert!(Geometry::from_value(&value).is_err());
+        }
+    }
+}

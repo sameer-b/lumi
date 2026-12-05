@@ -5,6 +5,15 @@ for the installed app's complete media conversion pipeline.
 
 ## Current implementation
 
+- Positioned image composition now has a pure Rust bounded bicubic region
+  sampler, stable integer offsets, paste/alpha semantics, circular clipping,
+  and mounting rotation. All 48 captured composed RGBA fixtures and 41 additional
+  resize/crop fixtures match Pillow 13 byte-for-byte, including arbitrary alpha
+  and single-axis inputs. Circle masks match 69 reference odd/even/panel sizes.
+  A huge-zoom test exercises visible-region sampling without allocating the
+  conceptual enlarged image. This path is not yet connected to the media editor;
+  positioned video and full interactive preview remain open.
+
 - Development CLI/desktop clients now use leased native conversion outputs for
   GIF and AVC MP4. Conversion runs outside the owner executor, and a lease spans
   preparation through upload. Tests cover cache reuse and failed-conversion

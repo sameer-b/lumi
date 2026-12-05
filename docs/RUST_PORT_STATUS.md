@@ -7,6 +7,15 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Positioned-image primitives now match 48 captured full-RGBA reference cases,
+  41 independent bicubic resize/crop cases, and 69 circle-mask hashes. Geometry
+  retains stable integer truncation, paste/alpha behavior, circle clipping, and
+  mounting rotation. The sampler computes visible output only with bounded row
+  caching, including huge zooms without conceptual-image allocation. Transparent
+  interpolated RGB and the one-pixel circle edge case are covered explicitly.
+  Pillow/PIL attribution is retained; no Python/Pillow runtime is used. Client
+  and interactive positioned-media integration is the next gate.
+
 - `PKGBUILD.rust` now builds a separate native Arch qualification candidate from
   pinned/hashed source with no interpreter, Qt, or FFmpeg runtime dependency.
   An isolated makepkg build passed all 264 tests and desktop/diagnostic checks;
@@ -306,7 +315,7 @@ variable dialogs now retain invalid drafts, validate named references, and rejec
 duplicate names/nonfinite numbers. Existing reusable groups can be inserted with
 one undoable change. Further editor visual/accessibility qualification is open.
 
-Current automated validation: **264 Rust tests pass** (plus a separately run optimized-release staging check) and strict workspace
+Current automated validation: **268 Rust tests pass** (plus a separately run optimized-release staging check) and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 
