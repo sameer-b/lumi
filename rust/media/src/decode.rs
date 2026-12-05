@@ -17,7 +17,47 @@ pub struct Frame {
     pub duration: u32,
     pub timescale: u32,
 }
+/// Incremental native decoder, dispatched by a bounded container signature.
 pub struct Frames<R> {
+    driver: Driver<R>,
+}
+enum Driver<R> {
+    Avc(Box<AvcFrames<R>>),
+    Vp8(Box<crate::vp8::Frames<R>>),
+}
+impl<R: Read + Seek> Frames<R> {
+    /// # Errors
+    /// Rejects unsupported containers, codecs, timing and resource limits.
+    pub fn open(mut source: R) -> io::Result<Self> {
+        let mut signature = [0; 4];
+        source.read_exact(&mut signature)?;
+        source.seek(SeekFrom::Start(0))?;
+        let driver = if &signature == b"DKIF" {
+            Driver::Vp8(Box::new(crate::vp8::Frames::open(source)?))
+        } else {
+            Driver::Avc(Box::new(AvcFrames::open(source)?))
+        };
+        Ok(Self { driver })
+    }
+    #[must_use]
+    pub fn movie(&self) -> &Movie {
+        match &self.driver {
+            Driver::Avc(frames) => frames.movie(),
+            Driver::Vp8(frames) => frames.movie(),
+        }
+    }
+}
+impl<R: Read + Seek> Iterator for Frames<R> {
+    type Item = io::Result<Frame>;
+    fn next(&mut self) -> Option<Self::Item> {
+        match &mut self.driver {
+            Driver::Avc(frames) => frames.next(),
+            Driver::Vp8(frames) => frames.next(),
+        }
+    }
+}
+
+struct AvcFrames<R> {
     source: R,
     movie: Movie,
     decoder: Decoder,
@@ -30,7 +70,7 @@ pub struct Frames<R> {
     done: bool,
 }
 
-impl<R: Read + Seek> Frames<R> {
+impl<R: Read + Seek> AvcFrames<R> {
     /// Inspect and prime a decoder without decoding the complete source movie.
     ///
     /// # Errors
@@ -174,7 +214,7 @@ fn presented(movie: &Movie, index: usize) -> bool {
     sample.pts >= 0 && movie.presentation_end.is_none_or(|end| sample.pts < end)
 }
 
-impl<R: Read + Seek> Iterator for Frames<R> {
+impl<R: Read + Seek> Iterator for AvcFrames<R> {
     type Item = io::Result<Frame>;
     fn next(&mut self) -> Option<Self::Item> {
         if self.done {

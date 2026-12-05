@@ -5,6 +5,22 @@ for the installed app's complete media conversion pipeline.
 
 ## Current implementation
 
+- VP8 IVF input now uses a pinned native decoder with bounded indexing and
+  incremental packet reads. Twenty decoded/CFR/positioned/preview captures
+  match independent FFmpeg planes exactly. A separate 63-packet sample has
+  three hidden alt-ref updates and sixty displayed frames with exact pixels
+  and timestamps. Truncation, oversized/changed metadata and malformed packet
+  handling have regression checks. Preview and H.264 output paths use the same
+  dispatcher; the file chooser includes IVF. Broader VP8 containers, odd or
+  changing dimensions and physical playback remain open. Fixture provenance
+  and resource limits are in `rust/media/fixtures/vp8/REFERENCE.md`.
+
+- Shared lazy CFR selection now preserves previous-frame holds across PTS
+  gaps and the reference EOF median. All existing AVC MP4/Matroska and GIF
+  references still pass. Sources are mapped only when displayed and repeated
+  preview frames share allocations. Conversion cache revision 3 excludes
+  earlier outputs generated before the timing correction.
+
 - AVC Matroska input is indexed natively, with bounded EBML headers, metadata,
   clusters and sample offsets; payloads stay in the source descriptor. The shared
   AVC decoder produces the same independently captured B-frame pixels. Five

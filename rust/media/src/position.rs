@@ -305,58 +305,46 @@ impl ImageSource {
         mut cancelled: impl FnMut() -> bool,
     ) -> io::Result<VideoLoop> {
         use std::io::SeekFrom;
-        use std::sync::Arc;
         let mut header = [0; 6];
         input.read_exact(&mut header)?;
         input.seek(SeekFrom::Start(0))?;
         if matches!(&header, b"GIF87a" | b"GIF89a") {
             return crate::gif_preview::read(input, &mut cancelled);
         }
-        let mut decoder = crate::decode::Frames::open(input)?;
+        let decoder = crate::decode::Frames::open(input)?;
         let rotation = decoder.movie().rotation_cw;
+        let mut dimensions = [
+            u32::from(decoder.movie().width),
+            u32::from(decoder.movie().height),
+        ];
+        if matches!(rotation, 90 | 270) {
+            dimensions.swap(0, 1);
+        }
+        let resampled = crate::cfr::Resampled::new(decoder, 10, move |pixels| {
+            let image = Self::from_yuv(&crate::transcode::rotate(pixels, rotation)?)?;
+            Ok(Self::preview_rgba(image.0))
+        });
         let mut frames = Vec::new();
-        let mut dimensions = None;
-        let mut base = None;
-        for frame in &mut decoder {
+        for frame in resampled {
             if cancelled() {
                 return Err(io::Error::new(
                     io::ErrorKind::Interrupted,
                     "Media preview was superseded.",
                 ));
             }
-            let mut frame = frame?;
-            let origin = *base.get_or_insert(frame.pts);
-            frame.pts = frame
-                .pts
-                .checked_sub(origin)
-                .ok_or_else(|| invalid("Preview timestamp overflow."))?;
-            let repetitions = crate::transcode::repetitions_at_rate(
-                &frame,
-                u64::try_from(frames.len()).map_err(io::Error::other)?,
-                10,
-            )?;
-            if repetitions == 0 {
-                continue;
-            }
-            let mut image = Self::from_yuv(&crate::transcode::rotate(frame.pixels, rotation)?)?;
-            dimensions.get_or_insert(image.dimensions());
-            if image.0.width() > 520 || image.0.height() > 520 {
-                image.0 = image::imageops::thumbnail(&image.0, 520, 520);
-            }
-            let image = Arc::new(image);
-            let remaining = u64::try_from(72 - frames.len()).map_err(io::Error::other)?;
-            for _ in 0..repetitions.min(remaining) {
-                frames.push(Arc::clone(&image));
-            }
+            frames.push(frame?);
             if frames.len() == 72 {
                 break;
             }
+        }
+        if frames.is_empty() {
+            return Err(invalid("Video has no display frames."));
         }
         Ok(VideoLoop {
             frame_delays: vec![std::time::Duration::from_millis(100); frames.len()],
             plays: None,
             frames,
-            source: dimensions.ok_or_else(|| invalid("Video has no display frames."))?,
+            source: dimensions,
         })
     }
     #[must_use]

@@ -88,7 +88,7 @@ fn native(request: &Request) -> Result {
         Kind::Video => (
             "Choose video or GIF",
             "Video and GIF",
-            vec!["mp4", "mov", "mkv", "webm", "avi", "gif", "m4v"],
+            vec!["mp4", "mov", "mkv", "webm", "avi", "gif", "m4v", "ivf"],
             false,
         ),
     };

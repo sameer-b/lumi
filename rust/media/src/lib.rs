@@ -2,6 +2,7 @@
 //! connected to the installed application or panel owner yet.
 
 pub mod cache;
+mod cfr;
 pub mod decode;
 pub mod frames;
 mod gif_color;
@@ -16,3 +17,4 @@ pub mod prepare;
 mod resample;
 pub mod transcode;
 pub mod video;
+mod vp8;

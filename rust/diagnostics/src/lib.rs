@@ -183,7 +183,7 @@ pub fn collect(options: &Options) -> Report {
         Check::new(
             "media",
             Status::Ok,
-            "Native image, AVC MP4 and GIF codecs are built in.",
+            "Native images, AVC MP4/Matroska, VP8 IVF and GIF conversion are built in.",
             "",
         ),
     ];

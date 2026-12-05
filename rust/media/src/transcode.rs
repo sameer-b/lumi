@@ -1,5 +1,5 @@
 //! Streaming native AVC conversion. Scaling and CFR behavior remain under qualification.
-use crate::decode::{Frame, Frames};
+use crate::decode::Frames;
 use image::{GrayImage, imageops};
 use rusty_h264_common::YuvFrame;
 use std::io::{self, Read, Seek, Write};
@@ -16,28 +16,7 @@ pub fn encode<R: Read + Seek, W: Write + Seek>(
     height: u16,
     rotation: u16,
 ) -> io::Result<W> {
-    if !matches!(rotation, 0 | 90 | 180 | 270)
-        || width < 16
-        || height < 16
-        || !width.is_multiple_of(2)
-        || !height.is_multiple_of(2)
-        || usize::from(width) * usize::from(height) > 480 * 1920
-    {
-        return Err(invalid("Unsupported target geometry or rotation."));
-    }
-    let source = Frames::open(source)?;
-    let container_rotation = source.movie().rotation_cw;
-    let frames = Prepared {
-        source,
-        current: None,
-        remaining: 0,
-        tick: 0,
-        done: false,
-        width,
-        height,
-        rotation,
-        container_rotation,
-    };
+    let frames = Prepared::open(source, width, height, rotation)?;
     let (width, height) = if matches!(rotation, 90 | 270) {
         (height, width)
     } else {
@@ -46,82 +25,40 @@ pub fn encode<R: Read + Seek, W: Write + Seek>(
     crate::video::encode_mp4(output, frames, width, height)
 }
 
-struct Prepared<R> {
-    source: Frames<R>,
-    current: Option<YuvFrame>,
-    remaining: u64,
-    tick: u64,
-    done: bool,
-    width: u16,
-    height: u16,
-    rotation: u16,
-    container_rotation: u16,
+type Transform = Box<dyn FnMut(YuvFrame) -> io::Result<YuvFrame>>;
+pub(crate) struct Prepared<R> {
+    source: crate::cfr::Resampled<Frames<R>, Transform, YuvFrame>,
 }
 impl<R: Read + Seek> Prepared<R> {
-    fn frame(&mut self) -> io::Result<Option<YuvFrame>> {
-        while self.remaining == 0 {
-            let Some(frame) = self.source.next() else {
-                return Ok(None);
-            };
-            let frame = frame?;
-            self.remaining = repetitions(&frame, self.tick)?;
-            if self.remaining == 0 {
-                continue;
-            }
-            let rotated = rotate(frame.pixels, self.container_rotation)?;
-            let scaled = resize(rotated, u32::from(self.width), u32::from(self.height))?;
-            self.current = Some(rotate(scaled, self.rotation)?);
+    pub(crate) fn open(source: R, width: u16, height: u16, rotation: u16) -> io::Result<Self> {
+        if !matches!(rotation, 0 | 90 | 180 | 270)
+            || width < 16
+            || height < 16
+            || !width.is_multiple_of(2)
+            || !height.is_multiple_of(2)
+            || usize::from(width) * usize::from(height) > 480 * 1920
+        {
+            return Err(invalid("Unsupported target geometry or rotation."));
         }
-        self.tick = self
-            .tick
-            .checked_add(1)
-            .ok_or_else(|| invalid("Output frame count overflows."))?;
-        self.remaining -= 1;
-        Ok(self.current.clone())
+        let source = Frames::open(source)?;
+        let container_rotation = source.movie().rotation_cw;
+        let map: Transform = Box::new(move |pixels| {
+            let pixels = rotate(pixels, container_rotation)?;
+            let pixels = resize(pixels, u32::from(width), u32::from(height))?;
+            rotate(pixels, rotation)
+        });
+        Ok(Self {
+            source: crate::cfr::Resampled::new(source, 24, map),
+        })
     }
 }
 impl<R: Read + Seek> Iterator for Prepared<R> {
     type Item = io::Result<YuvFrame>;
     fn next(&mut self) -> Option<Self::Item> {
-        if self.done {
-            return None;
-        }
-        match self.frame() {
-            Ok(Some(frame)) => Some(Ok(frame)),
-            Ok(None) => {
-                self.done = true;
-                None
-            }
-            Err(error) => {
-                self.done = true;
-                Some(Err(error))
-            }
-        }
+        self.source
+            .next()
+            .map(|result| result.map(|frame| (*frame).clone()))
     }
-}
-fn repetitions(frame: &Frame, tick: u64) -> io::Result<u64> {
-    repetitions_at_rate(frame, tick, 24)
-}
-pub(crate) fn repetitions_at_rate(frame: &Frame, tick: u64, rate: u32) -> io::Result<u64> {
-    // Same +/-1.1-frame drift thresholds and nearest-even duplication rule as
-    // the legacy CFR path. Integer arithmetic avoids long-clip clock drift.
-    let scale = i128::from(frame.timescale);
-    if scale == 0 {
-        return Err(invalid("Zero source timescale."));
-    }
-    let end = (i128::from(frame.pts) + i128::from(frame.duration)) * i128::from(rate);
-    let delta = end - i128::from(tick) * scale;
-    if delta * 10 < -11 * scale {
-        return Ok(0);
-    }
-    if delta * 10 <= 11 * scale {
-        return Ok(1);
-    }
-    let whole = delta / scale;
-    let remainder = delta % scale;
-    let count =
-        whole + i128::from(remainder * 2 > scale || (remainder * 2 == scale && whole % 2 != 0));
-    u64::try_from(count).map_err(io::Error::other)
 }
 fn resize(frame: YuvFrame, width: u32, height: u32) -> io::Result<YuvFrame> {
     if frame.width == width as usize && frame.height == height as usize {
@@ -230,17 +167,7 @@ mod tests {
                 include_bytes!("../fixtures/avc-vfr-mkv-cfr.i420").as_slice(),
             ),
         ] {
-            let frames = Prepared {
-                source: Frames::open(Cursor::new(input)).unwrap(),
-                current: None,
-                remaining: 0,
-                tick: 0,
-                done: false,
-                width: 48,
-                height: 32,
-                rotation: 0,
-                container_rotation: 0,
-            };
+            let frames = Prepared::open(Cursor::new(input), 48, 32, 0).unwrap();
             let mut actual = Vec::new();
             for frame in frames {
                 let frame = frame.unwrap();

@@ -79,7 +79,8 @@ conversion instead blends over black. The native decoder now preserves those
 mode-specific semantics. All eight cases have exact frame selection/luma and
 at most one chroma-value difference. Qt preview captures remain unchanged.
 
-The conversion cache revision is now rust-native-2 so intact but older native
-outputs cannot mask these color fixes. A migration regression seeds a valid
+The color fixes advanced the cache to rust-native-2; the later shared CFR
+timing correction advances it to rust-native-3. Intact older outputs cannot
+mask these fixes. A migration regression seeds a valid
 old-version output and proves the current converter rebuilds it rather than
 reusing it. Existing per-source fingerprint and output-integrity checks remain.

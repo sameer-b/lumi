@@ -7,6 +7,15 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Native VP8 IVF input now previews and converts through the shared client
+  pipeline. Twenty independent decode/CFR/positioned/preview comparisons are
+  byte-exact, plus a hidden-alt-ref case with exact pixels/timestamps. The
+  decoder has input, metadata, packet, pixel and time bounds, catches malformed
+  decoder panics, and never replays failed packets. Shared lazy CFR scheduling
+  fixes prior-frame duplication and EOF holds without changing existing AVC
+  or GIF references. Cache revision 3 prevents reuse of older timing results.
+  VP8 WebM/Matroska, odd/scaled sources and broader codec coverage remain open.
+
 - Plain GIF conversion now preserves the reference decoder's transparent RGB
   before dropping alpha, distinct from positioned black-canvas composition.
   Eight plain-upload captures have exact frame selection/luma and a one-value
