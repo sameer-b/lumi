@@ -1,0 +1,230 @@
+//! Candidate text backend, qualified under tests before production integration.
+use crate::{RenderError, invalid};
+use freetype::{Library, bitmap::PixelMode, face::LoadFlag};
+use std::{collections::BTreeMap, sync::Arc};
+
+const MAX_MASK_BYTES: usize = 8 * 1024 * 1024;
+const MAX_CACHE_BYTES: usize = 16 * 1024 * 1024;
+const MAX_CACHE_ENTRIES: usize = 32;
+#[derive(Debug)]
+pub(super) struct Mask {
+    pub width: usize,
+    pub height: usize,
+    pub pixels: Vec<u8>,
+}
+pub(super) struct Font {
+    bytes: Arc<[u8]>,
+    instance: Option<lumi_face_core::font_instance::NamedInstance>,
+    cache: BTreeMap<(u32, String), Arc<Mask>>,
+    cache_bytes: usize,
+}
+impl Font {
+    pub fn new(bytes: &[u8], regular: bool) -> Result<Self, RenderError> {
+        // The parser validates the font even when the file-default style is used.
+        let instance = lumi_face_core::font_instance::named_instance(bytes, "Regular")
+            .map_err(native_error)?;
+        Ok(Self {
+            bytes: Arc::from(bytes),
+            instance: regular.then_some(instance).flatten(),
+            cache: BTreeMap::new(),
+            cache_bytes: 0,
+        })
+    }
+    pub fn raster(&mut self, text: &str, size: u32) -> Result<Arc<Mask>, RenderError> {
+        if !(1..=512).contains(&size) || text.chars().count() > 4096 {
+            return Err(invalid("Text or font size exceeds the rendering limit."));
+        }
+        let key = (size, text.to_owned());
+        if let Some(mask) = self.cache.get(&key) {
+            return Ok(Arc::clone(mask));
+        }
+        let mask = Arc::new(self.decode(text, size)?);
+        let cost = mask.pixels.len() + key.1.len();
+        while !self.cache.is_empty()
+            && (self.cache.len() >= MAX_CACHE_ENTRIES || self.cache_bytes + cost > MAX_CACHE_BYTES)
+        {
+            if let Some((old_key, old)) = self.cache.pop_first() {
+                self.cache_bytes -= old.pixels.len() + old_key.1.len();
+            }
+        }
+        self.cache_bytes += cost;
+        self.cache.insert(key, Arc::clone(&mask));
+        Ok(mask)
+    }
+    fn decode(&self, text: &str, size: u32) -> Result<Mask, RenderError> {
+        let library = Library::init().map_err(native_error)?;
+        let instance = self
+            .instance
+            .as_ref()
+            .map_or(0, |instance| instance.index as isize);
+        let face = library
+            .new_memory_face2(Arc::clone(&self.bytes), instance << 16)
+            .map_err(native_error)?;
+        face.set_pixel_sizes(0, size).map_err(native_error)?;
+        let hb_face = harfbuzz_rs::Face::from_bytes(&self.bytes, 0);
+        let mut hb_font = harfbuzz_rs::Font::new(hb_face);
+        let scale = i32::try_from(size * 64).map_err(native_error)?;
+        hb_font.set_scale(scale, scale);
+        let variations: Vec<_> = self
+            .instance
+            .iter()
+            .flat_map(|instance| instance.coordinates.iter())
+            .map(|(tag, value)| harfbuzz_rs::Variation::new(tag, *value))
+            .collect();
+        hb_font.set_variations(&variations);
+        let shaped = harfbuzz_rs::shape(
+            &hb_font,
+            harfbuzz_rs::UnicodeBuffer::new().add_str(text),
+            &[],
+        );
+        // The wrapper builds slices from native pointers without guarding null
+        // zero-length buffers. Ask HarfBuzz for its length before accessing them.
+        if shaped.is_empty() {
+            return Ok(Mask {
+                width: 0,
+                height: 0,
+                pixels: Vec::new(),
+            });
+        }
+        if shaped.len() > 8192 {
+            return Err(invalid("Shaped text exceeds the glyph limit."));
+        }
+        let mut cursor = 0_i64;
+        let (mut left, mut right, mut bottom, mut top) = (0_i64, 0_i64, 0_i64, 0_i64);
+        let mut glyphs = Vec::new();
+        let mut bitmap_bytes = 0_usize;
+        for (info, pos) in shaped
+            .get_glyph_infos()
+            .iter()
+            .zip(shaped.get_glyph_positions())
+        {
+            face.load_glyph(info.codepoint, LoadFlag::RENDER)
+                .map_err(native_error)?;
+            let glyph = face.glyph();
+            let bitmap = glyph.bitmap();
+            let width = usize::try_from(bitmap.width()).map_err(native_error)?;
+            let height = usize::try_from(bitmap.rows()).map_err(native_error)?;
+            let pitch = usize::try_from(bitmap.pitch()).map_err(native_error)?;
+            let bytes = pitch
+                .checked_mul(height)
+                .ok_or_else(|| invalid("Glyph allocation overflow."))?;
+            bitmap_bytes = bitmap_bytes
+                .checked_add(bytes)
+                .ok_or_else(|| invalid("Text allocation overflow."))?;
+            if pitch < width
+                || bytes > bitmap.buffer().len()
+                || bitmap_bytes > MAX_CACHE_BYTES
+                || (width > 0
+                    && height > 0
+                    && bitmap.pixel_mode().map_err(native_error)? != PixelMode::Gray)
+            {
+                return Err(invalid(
+                    "Glyph bitmap is unsupported or exceeds its allocation limit.",
+                ));
+            }
+            let x = pixel(cursor + i64::from(pos.x_offset));
+            let y = pixel(i64::from(pos.y_offset));
+            cursor += i64::from(pos.x_advance);
+            right = right.max(pixel(cursor));
+            let x = x + i64::from(glyph.bitmap_left());
+            let y = y + i64::from(glyph.bitmap_top());
+            left = left.min(x);
+            right = right.max(x + i64::from(bitmap.width()));
+            top = top.max(y);
+            bottom = bottom.min(y - i64::from(bitmap.rows()));
+            glyphs.push(RasterGlyph {
+                x,
+                y,
+                width,
+                height,
+                pitch,
+                data: bitmap.buffer()[..bytes].to_vec(),
+            });
+        }
+        compose(glyphs, [left, right, bottom, top])
+    }
+}
+struct RasterGlyph {
+    x: i64,
+    y: i64,
+    width: usize,
+    height: usize,
+    pitch: usize,
+    data: Vec<u8>,
+}
+fn compose(glyphs: Vec<RasterGlyph>, bounds: [i64; 4]) -> Result<Mask, RenderError> {
+    let [left, right, bottom, top] = bounds;
+    let width = usize::try_from(right - left).map_err(native_error)?;
+    let height = usize::try_from(top - bottom).map_err(native_error)?;
+    let area = width
+        .checked_mul(height)
+        .filter(|area| *area <= MAX_MASK_BYTES)
+        .ok_or_else(|| invalid("Text mask exceeds its allocation limit."))?;
+    let mut pixels = vec![0_u8; area];
+    for RasterGlyph {
+        x,
+        y,
+        width: w,
+        height: h,
+        pitch,
+        data,
+    } in glyphs
+    {
+        let x = usize::try_from(x - left).map_err(native_error)?;
+        let y = usize::try_from(top - y).map_err(native_error)?;
+        if x + w > width || y + h > height {
+            return Err(invalid("Glyph escapes the computed text bounds."));
+        }
+        for row in 0..h {
+            for col in 0..w {
+                let dest = (y + row) * width + x + col;
+                let alpha = u32::from(data[row * pitch + col]);
+                let temp = u32::from(pixels[dest]) * (255 - alpha) + 128;
+                pixels[dest] =
+                    u8::try_from(alpha + ((temp + (temp >> 8)) >> 8)).map_err(native_error)?;
+            }
+        }
+    }
+    Ok(Mask {
+        width,
+        height,
+        pixels,
+    })
+}
+
+fn pixel(value: i64) -> i64 {
+    (value + 32) >> 6
+}
+
+fn native_error(error: impl std::fmt::Display) -> RenderError {
+    invalid(error.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn invalid_inputs_reject_and_cached_masks_remain_bounded_and_owned() {
+        fn assert_send<T: Send>() {}
+        assert_send::<Font>();
+        assert!(Font::new(b"invalid", true).is_err());
+        let mut font =
+            Font::new(lumi_face_core::font_catalog::bytes("inter").unwrap(), true).unwrap();
+        assert!(font.raster("clock", 0).is_err());
+        assert!(font.raster("clock", 513).is_err());
+        assert!(font.raster(&"x".repeat(4097), 32).is_err());
+        assert!(font.raster(&"W".repeat(4096), 512).is_err());
+        let retained = font.raster("12:34 PM", 32).unwrap();
+        assert!(Arc::ptr_eq(
+            &retained,
+            &font.raster("12:34 PM", 32).unwrap()
+        ));
+        let pixels = retained.pixels.clone();
+        for value in 0..100 {
+            font.raster(&format!("clock {value}"), 32).unwrap();
+        }
+        assert!(font.cache.len() <= MAX_CACHE_ENTRIES && font.cache_bytes <= MAX_CACHE_BYTES);
+        assert_eq!(retained.pixels, pixels);
+        assert_eq!(font.raster("", 32).unwrap().pixels.len(), 0);
+    }
+}

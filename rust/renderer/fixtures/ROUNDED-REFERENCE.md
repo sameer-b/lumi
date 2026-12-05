@@ -32,3 +32,14 @@ were 48,580–48,896 KiB and 48,584–48,760 KiB. These overlapping short-window
 results show no material regression in this synthetic workload, not a claimed
 speedup or measurement of owner/panel performance. The stable service was not
 replaced or used for this benchmark.
+
+`rounded-outline-one.json` adds 2,048 independent grayscale captures (fill 80,
+outline 255, width 1) across sixteen widths/heights and eight radii. Exact
+one-pixel borders follow the ellipse path instead of subtracting a shrunken
+filled ellipse. The tiny 1x1 outlined pixel is painted even though Pillow's
+unoutlined 1x1 filled ellipse is empty. Outline rows are allocated lazily only
+for one-pixel borders; huge legacy geometry retains its bounded fallback.
+All 2,048 captured bordered shapes match. Catalog baseline hashes changed only
+for color-sunrise, maximal-command and minimal-focus after this independent
+qualification; stable reference captures were not altered. Wider borders remain
+a separate gate.

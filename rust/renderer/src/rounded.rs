@@ -7,6 +7,7 @@ pub(super) struct RoundedRect {
     ellipse: bool,
     corners: Vec<(i32, i32)>,
     radius: i32,
+    outline: std::cell::OnceCell<Vec<i32>>,
     geometric: bool,
 }
 
@@ -35,6 +36,7 @@ impl RoundedRect {
             ellipse_spans(diameter + 1, diameter + 1)
         };
         Self {
+            outline: std::cell::OnceCell::new(),
             width,
             height,
             half: diameter / 2,
@@ -44,6 +46,39 @@ impl RoundedRect {
             radius: radius.clamp(0, width.min(height) / 2),
             geometric,
         }
+    }
+
+    pub fn border_one(&self, x: i32, y: i32) -> Option<bool> {
+        if self.geometric {
+            return None;
+        }
+        let outline = self.outline.get_or_init(|| {
+            if self.corners.is_empty() {
+                Vec::new()
+            } else if self.ellipse {
+                ellipse_outline(self.width, self.height)
+            } else {
+                let diameter = self.corners.len() as i32;
+                ellipse_outline(diameter, diameter)
+            }
+        });
+        if y == 0 || y == self.height - 1 {
+            return Some(true);
+        }
+        if outline.is_empty() {
+            return Some(x == 0 || x == self.width - 1);
+        }
+        let edge_y = y.min(self.height - 1 - y);
+        if !self.ellipse && !self.full_y && edge_y > self.half {
+            return Some(x == 0 || x == self.width - 1);
+        }
+        let row = if self.ellipse || self.full_y {
+            y
+        } else {
+            edge_y
+        };
+        let edge = outline[row as usize];
+        Some(x <= edge || x >= self.width - 1 - edge)
     }
 
     pub fn contains(&self, x: i32, y: i32) -> bool {
@@ -141,10 +176,77 @@ fn ellipse_spans(width: i32, height: i32) -> Vec<(i32, i32)> {
     spans
 }
 
+fn ellipse_outline(width: i32, height: i32) -> Vec<i32> {
+    let a = i64::from(width - 1);
+    let b = i64::from(height - 1);
+    let mut spans = vec![-1; height as usize];
+    if a == 0 || b == 0 {
+        return vec![0; height as usize];
+    }
+    let (mut x, mut y) = (a, b % 2);
+    loop {
+        let left = ((a - x) / 2) as i32;
+
+        for row in [(b - y) / 2, i64::midpoint(b, y)] {
+            let span = &mut spans[row as usize];
+            *span = (*span).max(left);
+        }
+        if x == a % 2 && y == b {
+            break;
+        }
+        let deviation = |x: i64, y: i64| {
+            (i128::from(x * x) * i128::from(b * b) + i128::from(y * y) * i128::from(a * a)
+                - i128::from(a * a) * i128::from(b * b))
+            .abs()
+        };
+        let mut best = None;
+        for candidate in [(x, y + 2), (x - 2, y + 2), (x - 2, y)] {
+            if candidate.0 < a % 2 || candidate.1 > b {
+                continue;
+            }
+            let error = deviation(candidate.0, candidate.1);
+            if best.is_none_or(|(_, previous)| error < previous) {
+                best = Some((candidate, error));
+            }
+        }
+        (x, y) = best.expect("ellipse path has a forward step").0;
+    }
+    spans
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use sha2::{Digest, Sha256};
+    #[test]
+    fn one_pixel_outlines_match_2048_independent_pillow_shapes() {
+        let cases: Vec<serde_json::Value> =
+            serde_json::from_str(include_str!("../fixtures/rounded-outline-one.json")).unwrap();
+        for case in cases {
+            let width = case["width"].as_i64().unwrap() as i32;
+            let height = case["height"].as_i64().unwrap() as i32;
+            let shape = RoundedRect::new(width, height, case["radius"].as_i64().unwrap() as i32);
+            let mut pixels = Vec::new();
+            for y in 0..height {
+                for x in 0..width {
+                    pixels.push(if shape.contains(x, y) || (width == 1 && height == 1) {
+                        if shape.border_one(x, y).unwrap() {
+                            255_u8
+                        } else {
+                            80
+                        }
+                    } else {
+                        0
+                    });
+                }
+            }
+            assert_eq!(
+                format!("{:x}", Sha256::digest(pixels)),
+                case["sha256"].as_str().unwrap(),
+                "{case}"
+            );
+        }
+    }
     #[test]
     fn malformed_and_huge_legacy_geometry_cannot_allocate_unbounded_span_tables() {
         for (width, height, radius) in [

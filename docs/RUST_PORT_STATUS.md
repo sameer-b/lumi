@@ -590,3 +590,21 @@ peak RSS ranges (48,496–48,768 vs 48,568–48,828 KiB). This is a short synthe
 renderer measurement, not a device/application latency claim. All 320 workspace
 tests, strict Clippy and Rust 1.88 checks pass; dependency audit retains zero
 known vulnerabilities and six unmaintained warnings.
+
+An isolated native text integration prototype now matches all 34 full stable
+Face frames and all masks byte for byte, after correcting clock fitting,
+half-pixel background placement, and one-pixel ellipse outlines. The prototype
+is not the production renderer: resource bounds, error handling, mixed-direction
+layout, caches and performance still need qualification. The one-pixel border
+component is independently checked against 2,048 captured shapes before its
+separate integration; wider borders remain open.
+
+The candidate rasterizer now returns errors for invalid fonts/sizes, excess
+text/glyphs and oversized bitmaps/masks, and limits cached masks to 32 entries
+and 16 MiB. Font bytes remain owned and native handles stay local to a decode,
+so the font/cache object remains Send without a custom unsafe implementation.
+All 864 independent mask captures still pass with the hardened test-only code.
+An empty native HarfBuzz buffer is checked before the wrapper's slice accessors;
+this avoids an upstream-wrapper debug abort caught during qualification. Empty
+text, oversized inputs, cache hits/eviction and retained mask ownership are
+covered. Production rendering is not switched by this qualification step.

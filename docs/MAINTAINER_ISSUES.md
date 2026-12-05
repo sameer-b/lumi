@@ -43,3 +43,15 @@ The [requirement-by-requirement readiness audit](reviews/READINESS_2026-12-02.md
 identifies the remaining clean-desktop, physical/power, hosted-release and Arch
 acceptance gates and the concrete evidence needed to close them. Successful
 local qualification does not mark the entire roadmap complete.
+
+## Candidate text wrapper empty-buffer guard (2026-12-05)
+
+Qualification found that harfbuzz_rs 3.0.1's glyph-slice accessors construct a
+slice from a null pointer for an empty native buffer. A debug build aborts on
+that unsafe precondition, even though the wrapper API is safe. The candidate
+checks `GlyphBuffer::is_empty()` before either accessor; its empty-string test
+passes and no new Lumi-owned unsafe code is used. The candidate remains
+test-only, with explicit glyph/bitmap/mask/cache limits and ownership checks.
+Keep the guard until an upstream fix is qualified; further wrapper and
+mixed-direction layout qualification remain necessary before production use.
+No upstream issue was posted from this session.

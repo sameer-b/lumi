@@ -19,6 +19,8 @@ pub mod clock_schedule;
 pub mod layouts;
 pub mod legacy;
 pub mod live;
+#[cfg(test)]
+mod native_text;
 pub mod refresh;
 mod rounded;
 pub mod samples;
@@ -276,6 +278,12 @@ impl Surface {
             return;
         }
         let border_width = border.map_or(0, |(_, thickness)| thickness.max(0));
+        if width == 1 && height == 1 && border_width == 1 {
+            if let Some((paint, _)) = border {
+                self.blend(x, y, paint);
+            }
+            return;
+        }
         let outer = rounded::RoundedRect::new(width, height, radius);
         let inner = rounded::RoundedRect::new(
             width - border_width * 2,
@@ -298,8 +306,14 @@ impl Surface {
                 let paint = match border {
                     Some((border_color, _))
                         if border_width > 0
-                            && !inner_span
-                                .is_some_and(|(left, right)| px >= left && px <= right) =>
+                            && (if border_width == 1 {
+                                outer.border_one(px - x, py - y)
+                            } else {
+                                None
+                            })
+                            .unwrap_or_else(|| {
+                                !inner_span.is_some_and(|(left, right)| px >= left && px <= right)
+                            }) =>
                     {
                         border_color
                     }
