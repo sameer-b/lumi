@@ -55,3 +55,15 @@ test-only, with explicit glyph/bitmap/mask/cache limits and ownership checks.
 Keep the guard until an upstream fix is qualified; further wrapper and
 mixed-direction layout qualification remain necessary before production use.
 No upstream issue was posted from this session.
+
+## Native alpha4 packaging (2026-12-05)
+
+A fresh official Arch core/extra chroot builds and tests the pinned candidate,
+including both exact renderer gates. namcap's license identifier data still
+rejects the valid [Ubuntu-font-1.0 identifier](https://spdx.org/licenses/Ubuntu-font-1.0.html).
+A private read-only namespace with official SPDX 3.27.0 data removes that error
+without changing either system's package database or license files. Remaining
+ELF/dlopen/tool dependency warnings are recorded in package qualification.
+Official inclusion still needs Arch maintainer acceptance; the package is not
+in official repositories, and checkpkg therefore has no repository comparator.
+Host installation/upgrade and physical-device gates remain separate.

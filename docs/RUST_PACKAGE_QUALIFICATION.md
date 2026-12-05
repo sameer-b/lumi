@@ -68,6 +68,39 @@ untouched.
   previously recorded host namcap/SPDX-data limitation was not requalified in
   this refresh. Community HTTPS is still default-off in this pinned candidate.
 
+## Alpha 4 refresh and clean Arch build
+
+- Source: `4fe07cb2d8c6ad7c1aabbd3406d5e2d1d008301f`, archive SHA-256
+  `621312749c6580c19b1b3d9cd7c16246528d7f897348295ce7891afa41d07b14`.
+  This includes default explicit-refresh HTTPS, exact native fonts, bounded
+  rendering caches and shared image sampling/cache revision 4.
+- Both the host build and a new devtools `extra-x86_64-build` chroot passed all
+  331 Rust tests, exact equality for 34 reference RGBA/mask frames and 8,160
+  font/unit/clock/metric pixel/payload cases, desktop validation and isolated
+  diagnostics. The chroot used only official core/extra repositories, baseline
+  x86_64 flags, Rust 1.100.1, GCC 16.2.1, FreeType 2.15.0 and HarfBuzz 15.2.0.
+- Preferred clean-chroot artifact:
+  `lumi-rust-0.3.0alpha4.g4fe07cb-1-x86_64.pkg.tar.zst`, 9,094,578 bytes,
+  SHA-256 `cde3eb00732ecabf6e87cf368c0677bf429b032ddb4db4a21d2664b93e13d8b4`.
+  The host artifact is 10,488,402 bytes, SHA-256
+  `c24f68607f879ddb6c3c08620a444ecf2c71ed210b0e2a5ad5f2fa8a064224d4`.
+  Different host build settings produced different artifacts; this is not a
+  byte-reproducibility claim.
+- The package was installed only inside the build chroot for namcap. Extracted
+  clean-chroot help and no-device desktop/system diagnostics passed with a new
+  HOME and nonexistent PATH. No Python source/bytecode, venv or site-packages
+  appear in the payload. Its 318 dependency notice/manifest files include the
+  shared sampler attribution; no development RPATH/RUNPATH is present.
+- Clean-chroot namcap still reports the valid Ubuntu-font-1.0 identifier as
+  unknown because its identifier data is stale. A read-only private mount
+  namespace using official SPDX 3.27.0 identifiers removes that error; only
+  the expected dynamic-library/tool warnings remain. Neither host nor chroot
+  license data was changed. checkpkg has no repository version to compare
+  because lumi-rust is not an official repository package.
+- No package was installed on the host and no serial device was opened. Host
+  production activation, upgrade/migration and physical-panel qualification
+  remain open. The frozen panel has not been represented as recovered.
+
 ## Host checker findings
 
 Static ELF scanning reports dynamically loaded display libraries and invoked

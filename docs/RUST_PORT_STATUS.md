@@ -712,3 +712,16 @@ different sampling semantics are rebuilt; regression checks include versions
 34-frame and 8,160-variant gates remain exact. Active dependency notices collect
 successfully (317 files), including the shared sampler's Pillow attribution;
 audit retains zero known vulnerabilities and five unmaintained warnings.
+
+## Native alpha4 clean-package qualification (2026-12-05)
+
+The refreshed pinned-source candidate builds in a fresh official core/extra
+Arch chroot. It passes all 331 tests and both exact renderer gates, and installs
+inside that isolated build environment. The 9,094,578-byte clean artifact has no
+Python payload; extracted help and read-only no-device diagnostics pass with an
+empty profile and no helper PATH. No development RPATH/RUNPATH is embedded.
+The remaining namcap SPDX-data issue disappears with a private read-only current
+identifier list; runtime dynamic-library/tool warnings are retained. This closes
+the clean-build gate, not official repository acceptance, host activation or
+physical playback. The installed stable application is unchanged. See
+`RUST_PACKAGE_QUALIFICATION.md` for hashes, versions and scope.

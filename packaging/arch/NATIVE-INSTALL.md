@@ -32,8 +32,13 @@ Copy `PKGBUILD.rust` to a temporary build directory as `PKGBUILD`, together with
 this document, and run `makepkg`. The recipe pins and hashes its source archive,
 uses the lockfile, runs Rust tests offline after fetching dependencies, validates
 the desktop entry, and collects notices from the selected native dependency tree.
-The pure Rust community HTTPS qualification feature is deliberately not enabled
-in this candidate; bundled community examples remain available offline.
+Default desktop builds include explicit-refresh community HTTPS using Rustls's
+Ring provider. Startup and bundled examples remain offline. Ring and the shared
+FreeType/HarfBuzz font engines are declared third-party native dependencies,
+per the port plan. The packaged application and its Rust qualification checks
+run without Python. Reference Python code remains in the development source
+until the remaining port gates close. Media conversion invokes neither FFmpeg
+nor Python.
 
 ## Personal setup across OS reinstalls
 
