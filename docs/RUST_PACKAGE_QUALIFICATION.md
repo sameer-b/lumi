@@ -28,7 +28,29 @@ untouched.
   diagnostics with `PATH` pointing to a nonexistent directory, a temporary HOME,
   and a working directory outside the checkout. No serial device was opened.
 
-## Inspection findings
+## Alpha 2 refresh
+
+- Source: `e8a164d099552302823bdff966c2c4f2f7ac9541`, checksum-pinned
+  codeload archive, built in a fresh temporary directory with the existing
+  Cargo cache/target. This remains a host build, not a clean-chroot check.
+- `makepkg --nodeps --noconfirm` passed, including all 295 workspace tests,
+  desktop entry validation and empty-profile diagnostics. The build includes
+  bounded Matroska AVC, animated media previews, native file pickers and the
+  patched ZIP dependency. Later GIF disposal fixes are not in this package.
+- Package: `lumi-rust-0.3.0alpha2.ge8a164d-1-x86_64.pkg.tar.zst`,
+  9,387,397 bytes, SHA-256
+  `27278be34528ca81d22f5efd741ee1f1f1162c18913a3bf62e1a4edeaa7bcbf9`.
+- Extracted payload: no Python source/bytecode, venv or site-packages;
+  298 dependency notice/manifest files. Help and desktop/system diagnostics
+  passed with a new HOME and a nonexistent PATH, without opening the panel.
+- The new chooser dynamically loads system D-Bus and uses the desktop portal.
+  Both runtime dependencies are declared; desktop-specific portal backend
+  guidance is included. Host namcap still reports the previously documented
+  stale Ubuntu-font-1.0 SPDX error and dynamic-library/tool warnings. This
+  refresh did not re-run the current-SPDX namespace workaround.
+- No package was installed; the stable application remains the production owner.
+
+## Host inspection findings
 
 Static ELF scanning reports dynamically loaded display libraries and invoked
 systemd tools as potentially unused. They remain runtime dependencies. `libgcc`

@@ -2,7 +2,7 @@
 # Maintainer: Lumi contributors <https://github.com/sameer-b/lumi>
 # Native qualification candidate; not an accepted official Arch package.
 pkgname=lumi-rust
-pkgver=0.3.0alpha1.g2b1fe31
+pkgver=0.3.0alpha2.ge8a164d
 pkgrel=1
 pkgdesc='Native Rust qualification build of Lumi USB LCD panel controls and Face editor'
 arch=('x86_64')
@@ -18,11 +18,11 @@ optdepends=('lm_sensors: additional hardware temperature metrics'
 provides=('lumi')
 conflicts=('lumi')
 options=('!lto' '!debug')
-_commit=2b1fe314dc13e51b5120fd9d62f2e3bdadc3d431
+_commit=e8a164d099552302823bdff966c2c4f2f7ac9541
 source=("lumi-$_commit.tar.gz::https://codeload.github.com/sameer-b/lumi/tar.gz/$_commit"
         'NATIVE-INSTALL.md')
-sha256sums=('25c110634c9ca2f15e105be81a3ab9afdcfda80cbdd80df3f3cf1c2282fbaa79'
-            '157d0264afd6a2192acbb2738f23df890a178502328c46542c0d40a3e515496c')
+sha256sums=('6ddb5a77ba56a8c92ca140fd3b92d21e5d0f35edb5f44f55a09071db5fd3933f'
+            'ea3503bda6182f650a35ae6fed0094d63c348e6ae822e75a99224b91631c3681')
 
 prepare() {
   cd "lumi-$_commit"
