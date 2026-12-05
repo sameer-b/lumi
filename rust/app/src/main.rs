@@ -92,6 +92,15 @@ enum Command {
         #[arg(long)]
         check: bool,
     },
+    /// Preview or remove verified inactive private installation versions.
+    Cleanup {
+        #[arg(long)]
+        apply: bool,
+        #[arg(long, default_value_t=1, value_parser=clap::value_parser!(u8).range(0..=100))]
+        keep: u8,
+        #[arg(long)]
+        json: bool,
+    },
     Overlay(overlay::Options),
     Benchmark {
         #[arg(long, default_value = "builtin:telemetry")]
@@ -523,6 +532,35 @@ fn run(args: Args) -> Result<std::process::ExitCode> {
             }
             if !check {
                 println!("Start Lumi: systemctl --user enable --now lumi.service");
+            }
+        }
+        Command::Cleanup { apply, keep, json } => {
+            let result = lumi_setup::cleanup::cleanup(&home()?, *apply, *keep)?;
+            if *json {
+                println!("{}", serde_json::to_string_pretty(&result)?);
+            } else {
+                for row in result["versions"].as_array().into_iter().flatten() {
+                    let action = if row["removed"] == true {
+                        "removed"
+                    } else if text(row, "reason").is_empty() {
+                        "eligible"
+                    } else {
+                        text(row, "reason")
+                    };
+                    println!(
+                        "{}: {action} ({:.1} MiB)",
+                        text(row, "name"),
+                        row["bytes"].as_f64().unwrap_or(0.0) / 1_048_576.0
+                    );
+                }
+                if *apply {
+                    println!(
+                        "Removed {:.2} GiB.",
+                        result["removed_bytes"].as_f64().unwrap_or(0.0) / 1_073_741_824.0
+                    );
+                } else {
+                    println!("Preview only. Use --apply to remove eligible versions.");
+                }
             }
         }
         Command::Overlay(options) => {

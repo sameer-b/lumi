@@ -1,5 +1,7 @@
 //! Private setup archives compatible with the stable application's manifest.
 //! Restore validates everything before writes and never starts a panel owner.
+pub mod cleanup;
+
 use flate2::{Compression, read::GzDecoder, write::GzEncoder};
 use fs2::FileExt;
 use serde_json::{Value, json};

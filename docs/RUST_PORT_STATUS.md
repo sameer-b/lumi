@@ -7,6 +7,16 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Native `cleanup` now previews/removes inactive private versions while preserving
+  current/rollback/launcher targets, running code, extra retained versions,
+  unrecognized files, and modified native binaries. It recognizes legacy managed
+  environments without executing an interpreter. Process checks cover argv,
+  working directory, selected environment paths and mapped code, with bounds and
+  fail-closed inspection. Apply rechecks references before/after quarantine and
+  restores candidates on uncertainty. Pending activation journals, unsafe pointers,
+  symlinked versions, and unmanaged launchers prevent cleanup. All cleanup tests
+  use temporary installations and injected/fake process trees.
+
 - `lumi-setup`: native personal setup backup/restore with the stable schema-1
   manifest, private `.tar.gz` plus SHA-256 sidecar, settings/Face assets/selected
   local video, and relocation to the new account. Restore accepts both archives
@@ -251,13 +261,13 @@ variable dialogs now retain invalid drafts, validate named references, and rejec
 duplicate names/nonfinite numbers. Existing reusable groups can be inserted with
 one undoable change. Further editor visual/accessibility qualification is open.
 
-Current automated validation: **245 Rust tests pass** and strict workspace
+Current automated validation: **251 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 
 The workspace requires Rust 1.88 because its current image/compression
 dependencies require that compiler. All targets also pass a locked dependency
-check and workspace tests on 1.88.0. CI now includes stable and 1.88.0 native test jobs, with strict
+compatibility check on 1.88.0; the current full test run uses stable Rust. CI now includes stable and 1.88.0 native test jobs, with strict
 Clippy and formatting checks on stable.
 
 Remote CI is currently blocked: an explicit workflow dispatch was rejected with
