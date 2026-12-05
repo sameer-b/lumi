@@ -81,7 +81,7 @@ impl Font {
             .map(|(tag, value)| harfbuzz_rs::Variation::new(tag, *value))
             .collect();
         hb_font.set_variations(&variations);
-        let shaped = shape_runs(&hb_font, text)?;
+        let shaped = shape_with_freetype_advances(&face, hb_font, text)?;
         let mut cursor = 0_i64;
         let (mut left, mut right, mut bottom, mut top) = (0_i64, 0_i64, 0_i64, 0_i64);
         let mut glyphs = Vec::new();
@@ -203,6 +203,44 @@ fn pixel(value: i64) -> i64 {
 
 fn native_error(error: impl std::fmt::Display) -> RenderError {
     invalid(error.to_string())
+}
+
+struct FontAdvances(BTreeMap<u32, i32>);
+impl harfbuzz_rs::FontFuncs for FontAdvances {
+    fn get_glyph_h_advance(&self, font: &harfbuzz_rs::Font<'_>, glyph: u32) -> i32 {
+        self.0.get(&glyph).copied().unwrap_or_else(|| {
+            font.parent()
+                .map_or(0, |parent| parent.get_glyph_h_advance(glyph))
+        })
+    }
+}
+fn shape_with_freetype_advances(
+    face: &freetype::Face<Arc<[u8]>>,
+    font: harfbuzz_rs::Owned<harfbuzz_rs::Font<'_>>,
+    text: &str,
+) -> Result<Vec<PositionedGlyph>, RenderError> {
+    let initial = shape_runs(&font, text)?;
+    let mut advances = BTreeMap::new();
+    let mut changed = false;
+    for glyph in &initial {
+        if advances.contains_key(&glyph.id) {
+            continue;
+        }
+        face.load_glyph(glyph.id, LoadFlag::NO_HINTING)
+            .map_err(native_error)?;
+        // FreeType's unhinted 26.6 advance retains variable-font rounding
+        // that differs from scaling hmtx or its 16.16 linear value directly.
+        let advance =
+            i32::try_from(face.glyph().advance().x.unsigned_abs()).map_err(native_error)?;
+        changed |= advance != font.get_glyph_h_advance(glyph.id);
+        advances.insert(glyph.id, advance);
+    }
+    if !changed {
+        return Ok(initial);
+    }
+    let mut child = harfbuzz_rs::Font::create_sub_font(font);
+    child.set_font_funcs(FontAdvances(advances));
+    shape_runs(&child, text)
 }
 
 struct PositionedGlyph {

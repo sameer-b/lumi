@@ -626,3 +626,14 @@ measured 0.7606 ms/frame for the earlier metrics-only renderer and 0.7519 for th
 candidate, with peak RSS 48,600–48,800 vs 31,920–32,260 KiB. This is a short,
 warmed, fixed-catalog workload; dynamic text, cache invalidation and integration
 regressions still need checks before enabling the candidate in production.
+
+The candidate now passes a strict 8,160-case pixel/panel-payload matrix across
+all packaged Faces, bundled fonts, MHz/GHz, 12h/24h and ten ordinary/extreme/
+missing metric cases. The matrix initially found 40 Orbitron/Glass Glacier
+failures; a safe FreeType-advance callback fixes the one-unit rounding drift.
+The text mask suite adds that string (949 captures total). The committed
+Rust-only `compare_font_variants` gate verifies source hashes, full coverage,
+RGBA and BGRA-plus-mask payloads, and exits unsuccessfully on any mismatch.
+It passed in the isolated integration; the main production renderer is still
+fontdue and has not been represented as passing that new gate. All 323 workspace
+tests, strict Clippy and Rust 1.88 checks pass for the qualification changes.

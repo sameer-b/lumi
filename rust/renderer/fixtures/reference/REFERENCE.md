@@ -34,3 +34,33 @@ two masks matched exactly; mean absolute channel error was approximately
 1.15982/255. Font rasterization, rounded geometry and compositing still require
 work. Ordinary Rust snapshot tests protect the Rust baseline separately and
 do not establish compatibility with these captures.
+
+## Full font/unit/clock/sensor matrix
+
+`font-variants.json` records 8,160 independent stable RGBA and encoded-panel
+payload hashes: 17 Faces × 12 bundled fonts × MHz/GHz × 24h/12h × 10 metric
+cases. Clock values include midnight, noon and 11:59/23:59; metric cases include
+ordinary/extreme readings, missing CPU/GPU samples and no samples. The capture
+uses the existing stable tools/capture_face_frames.py against public resources,
+without opening the owner or panel. No Python is needed to rerun the Rust gate.
+`font-variants-source.json` pins all source Face/font hashes and the case count.
+
+```sh
+cargo run --release -p lumi-renderer --example compare_font_variants -- \
+  src/lumi/face_data /tmp/lumi-font-variant-report-new.json
+```
+
+The gate validates source identities and complete Cartesian coverage, compares
+both RGBA and BGRA-plus-mask hashes, writes a new report and fails on any drift.
+An isolated candidate integration passes all 8,160 cases. The production
+fontdue path is still expected to fail while the candidate's remaining
+integration/resource/cache checks are completed; this is not a claim that the
+default branch renderer already has exact parity.
+
+The wider matrix exposed 40 Orbitron/Glass Glacier failures. Orbitron's P at
+12 px advances 608/64 px through FreeType while direct OpenType scaling gives
+607/64 px. Safe HarfBuzz subfont callbacks now use FreeType's unhinted advances
+when they differ; no native handles cross the callback boundary and no new
+Lumi-owned unsafe code is introduced. A dedicated PERFORMANCE mask capture
+protects this case. All 8,160 pixel/payload cases and 34 original captures pass
+in the isolated candidate after this correction.

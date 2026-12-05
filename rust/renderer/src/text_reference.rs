@@ -8,7 +8,7 @@
 )]
 use sha2::{Digest, Sha256};
 #[test]
-fn candidate_text_backend_matches_948_independent_pillow_masks() {
+fn candidate_text_backend_matches_949_independent_pillow_masks() {
     let cases: serde_json::Value =
         serde_json::from_str(include_str!("../fixtures/text-reference/cases.json")).unwrap();
     let mut failures = 0;

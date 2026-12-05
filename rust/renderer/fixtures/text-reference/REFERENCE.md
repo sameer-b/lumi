@@ -51,3 +51,10 @@ The Rust painter matches every record. This operation differs from source-over:
 Pillow retains unpremultiplied ink RGB on a transparent target, then composites
 the completed widget layer into the Face. The candidate's isolated integration
 uses the same tested painter and still matches all 34 full Face captures.
+
+A 949th case pins Orbitron Regular PERFORMANCE at 12 px. The full font matrix
+exposed a one-unit 26.6 advance difference not covered by the original strings.
+Safe subfont callbacks use bounded, owned advance values captured from the
+local FreeType face only when they differ from HarfBuzz's OpenType values.
+The callback owns no native face and the Font object retains its Send property.
+All 949 mask dimensions, offsets and byte hashes match.

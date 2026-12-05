@@ -15994,5 +15994,23 @@
       0,
       12
     ]
+  },
+  {
+    "font": "orbitron",
+    "size": 12,
+    "text": "PERFORMANCE",
+    "width": 107,
+    "height": 9,
+    "font_sha256": "f42db2dd16e642258e35782916eceb1dcdbea06fb958d77ad71dc5963587e8fd",
+    "sha256": "abf14caa314a4bd531e3a4eae6cdf568d5ca86a4c98667c2db51aacb54d38339",
+    "style": "Regular",
+    "instance": 1,
+    "variations": {
+      "wght": 400.0
+    },
+    "offset": [
+      0,
+      4
+    ]
   }
 ]
