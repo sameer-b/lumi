@@ -96,6 +96,23 @@ impl OverlayStore {
         })
     }
 
+    /// Select a layout without discarding concurrent sensor or Face edits.
+    ///
+    /// # Errors
+    /// Rejects empty identifiers, an unselected Face, or storage errors.
+    pub fn set_layout(&self, layout: &str) -> Result<Value, SettingsError> {
+        if layout.is_empty() {
+            return Err(SettingsError::Invalid("Layout cannot be empty.".into()));
+        }
+        self.update(|mut value| {
+            if layout == "face" && value["face"].as_str().is_none_or(str::is_empty) {
+                return Err("Choose a face from the Faces gallery first.".into());
+            }
+            value["layout"] = json!(layout);
+            Ok(value)
+        })
+    }
+
     /// Select conservative or automatic transfer timing without replacing other settings.
     ///
     /// # Errors

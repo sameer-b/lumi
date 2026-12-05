@@ -1,12 +1,22 @@
 //! Media controls return explicit requests; drawing never performs file/device I/O.
 use serde_json::{Value, json};
 
+#[derive(Default, PartialEq)]
+enum UploadKind {
+    #[default]
+    Image,
+    Video,
+}
+
 #[derive(Default)]
 pub struct Media {
     image: bool,
     source: String,
     name: String,
     rotation: u16,
+    upload_kind: UploadKind,
+    no_transcode: bool,
+    no_play: bool,
     confirm_delete: Option<(String, bool)>,
 }
 #[derive(Debug, PartialEq)]
@@ -64,18 +74,28 @@ impl Media {
                 });
             }
             ui.separator();
-            ui.heading("Upload image");
-            ui.label("Image path");
+            ui.heading("Upload media");
+            ui.horizontal(|ui| {
+                ui.selectable_value(&mut self.upload_kind, UploadKind::Image, "Image");
+                ui.selectable_value(&mut self.upload_kind, UploadKind::Video, "Video or GIF");
+            });
+            ui.label("File path");
             ui.text_edit_singleline(&mut self.source);
             ui.label("Panel filename (optional)");
             ui.text_edit_singleline(&mut self.name);
             egui::ComboBox::from_id_salt("media-rotation").selected_text(format!("{}° clockwise", self.rotation)).show_ui(ui, |ui| {
                 for angle in [0, 90, 180, 270] { ui.selectable_value(&mut self.rotation, angle, format!("{angle}°")); }
             });
+            if self.upload_kind == UploadKind::Video {
+                ui.checkbox(&mut self.no_transcode, "Already a panel-ready MP4");
+                ui.checkbox(&mut self.no_play, "Upload without playing");
+            }
             let valid_path = std::path::Path::new(self.source.trim()).is_absolute();
-            if !self.source.trim().is_empty() && !valid_path { ui.label("Enter the full absolute image path."); }
-            if ui.add_enabled(valid_path, egui::Button::new("Upload and play image")).clicked() {
-                request = Some(Request { operation: "upload", params: json!({"path":self.source.trim(),"name":if self.name.trim().is_empty() { None } else { Some(self.name.trim()) },"mode":"image","rotate":self.rotation,"play":true}) });
+            if !self.source.trim().is_empty() && !valid_path { ui.label("Enter the full absolute file path."); }
+            if ui.add_enabled(valid_path, egui::Button::new(if self.upload_kind == UploadKind::Video { "Upload video" } else { "Upload and play image" })).clicked() {
+                request = Some(Request { operation: if self.upload_kind == UploadKind::Video { "desktop.upload_video" } else { "upload" }, params: if self.upload_kind == UploadKind::Video {
+                    json!({"path":self.source.trim(),"name":if self.name.trim().is_empty() { None } else { Some(self.name.trim()) },"rotate":self.rotation,"play":!self.no_play,"no_transcode":self.no_transcode})
+                } else { json!({"path":self.source.trim(),"name":if self.name.trim().is_empty() { None } else { Some(self.name.trim()) },"mode":"image","rotate":self.rotation,"play":true}) } });
             }
         });
         if busy {

@@ -1,5 +1,8 @@
 //! Native entry point. This development binary is not installed over Lumi.
 
+mod measurement;
+mod overlay;
+
 use clap::{Parser, Subcommand};
 use lumi_face_core::library::FaceLibrary;
 use lumi_sensors::runtime::HubRuntime;
@@ -52,6 +55,47 @@ enum Command {
         no_device: bool,
         #[arg(long)]
         system_only: bool,
+    },
+    Video {
+        path: PathBuf,
+        #[arg(long)]
+        name: Option<String>,
+        #[arg(long, default_value_t=0, value_parser=rotation)]
+        rotate: u16,
+        #[arg(long)]
+        no_transcode: bool,
+        #[arg(long)]
+        no_play: bool,
+    },
+    Gif {
+        path: PathBuf,
+        #[arg(long)]
+        name: Option<String>,
+        #[arg(long, default_value_t=0, value_parser=rotation)]
+        rotate: u16,
+        #[arg(long)]
+        no_play: bool,
+    },
+    Overlay(overlay::Options),
+    Benchmark {
+        #[arg(long, default_value = "builtin:telemetry")]
+        face: String,
+        #[arg(long, default_value_t=120, value_parser=clap::value_parser!(u16).range(1..=1000))]
+        frames: u16,
+        #[arg(long = "static")]
+        fixed: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    Soak {
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long, default_value_t = 28800.0)]
+        duration: f64,
+        #[arg(long, default_value_t = 60.0)]
+        interval: f64,
+        #[arg(long, default_value = "")]
+        label: String,
     },
     Info,
     Brightness {
@@ -284,6 +328,15 @@ fn launch(args: &Args) -> Result<lumi_service::launcher::Launch> {
 #[allow(clippy::needless_pass_by_value)] // Callers build temporary parameter objects.
 fn request(args: &Args, operation: &str, params: Value) -> Result<Value> {
     if !matches!(operation, "status" | "ping" | "performance" | "shutdown") {
+        if args.socket.is_none()
+            && (args.port != "AUTO"
+                || args.size != "2.1\""
+                || args.width.is_some()
+                || args.height.is_some()
+                || args.reset)
+        {
+            return Err("Device options configure the owner service: use them with lumi daemon. Client commands attach to that service without opening another device.".into());
+        }
         launch(args)?.ensure()?;
     }
     Ok(lumi_service::client_request(
@@ -408,6 +461,50 @@ fn run(args: Args) -> Result<std::process::ExitCode> {
             }
         }
         Command::Face { action } => face(&args, action)?,
+        Command::Overlay(options) => {
+            return overlay::run(
+                options,
+                &home()?.join(".config/lumi"),
+                |operation, params| request(&args, operation, params),
+            );
+        }
+        Command::Benchmark {
+            face,
+            frames,
+            fixed,
+            json,
+        } => {
+            performance_report(
+                &measurement::benchmark(&library()?, face, *frames, !fixed)?,
+                *json,
+            )?;
+        }
+        Command::Soak {
+            output,
+            duration,
+            interval,
+            label,
+        } => {
+            let result = measurement::soak(
+                output,
+                *duration,
+                *interval,
+                label,
+                &args
+                    .socket
+                    .clone()
+                    .unwrap_or_else(lumi_service::default_control_path),
+            )?;
+            println!(
+                "Soak evidence saved to {}: {} samples, {} errors.",
+                output.display(),
+                result["samples"],
+                result["errors"]
+            );
+            if result["completed"] != true {
+                return Ok(std::process::ExitCode::from(2));
+            }
+        }
         Command::Info => {
             let status = request(&args, "connect", json!({}))?;
             println!(
@@ -489,6 +586,30 @@ fn run(args: Args) -> Result<std::process::ExitCode> {
                 }
             }
         }
+        Command::Video {
+            path,
+            name,
+            rotate,
+            no_transcode,
+            no_play,
+        } => {
+            upload_video(
+                &args,
+                path,
+                name.as_deref(),
+                *rotate,
+                !no_transcode,
+                !no_play,
+            )?;
+        }
+        Command::Gif {
+            path,
+            name,
+            rotate,
+            no_play,
+        } => {
+            upload_video(&args, path, name.as_deref(), *rotate, true, !no_play)?;
+        }
         Command::Image { path, name, rotate } => {
             let path = std::fs::canonicalize(path)?;
             let result = request(
@@ -555,12 +676,68 @@ fn run(args: Args) -> Result<std::process::ExitCode> {
     Ok(std::process::ExitCode::SUCCESS)
 }
 
+fn upload_video(
+    args: &Args,
+    source: &std::path::Path,
+    name: Option<&str>,
+    rotation: u16,
+    transcode: bool,
+    play: bool,
+) -> Result<()> {
+    let source = source.canonicalize()?;
+    let prepared = if transcode {
+        let owner = request(args, "connect", json!({}))?;
+        let dimension = |key: &str| -> Result<u16> {
+            owner[key]
+                .as_u64()
+                .and_then(|value| u16::try_from(value).ok())
+                .ok_or_else(|| format!("Invalid owner {key}.").into())
+        };
+        eprintln!("Preparing video…");
+        Some(lumi_media::prepare::video(
+            &lumi_media::cache::ConversionCache::new(home()?.join(".cache/lumi/conversions/v1")),
+            &source,
+            dimension("width")?,
+            dimension("height")?,
+            rotation,
+        )?)
+    } else {
+        None
+    };
+    let path = prepared
+        .as_ref()
+        .map_or(source.as_path(), lumi_media::cache::Lease::path);
+    let result = request(
+        args,
+        "upload",
+        json!({"path":path,"mode":"video","name":name,
+        "rotate":if transcode {0} else {rotation},"play":play}),
+    )?;
+    println!("Stored -> {}", text(&result, "destination"));
+    Ok(())
+}
+
 fn performance_report(result: &Value, json: bool) -> Result<()> {
     if json {
         println!("{}", serde_json::to_string_pretty(result)?);
         return Ok(());
     }
-    println!("Lumi owner performance (since service start)");
+    if result["benchmark"].is_object() {
+        let sample = &result["benchmark"];
+        println!("Synthetic Face benchmark (no hardware I/O)");
+        println!(
+            "Face: {}; {} ticks; {} sample readings",
+            text(sample, "face_id"),
+            sample["frames"],
+            if sample["changing"] == true {
+                "changing"
+            } else {
+                "static"
+            }
+        );
+    } else {
+        println!("Lumi owner performance (since service start)");
+    }
     let process = &result["process"];
     println!(
         "Elapsed: {:.3}s; CPU: {:.3}s ({:.2}% of one core on average)",
@@ -739,6 +916,33 @@ mod tests {
     use super::*;
     #[test]
     fn validates_ranges_and_preserves_core_command_spellings() {
+        assert!(Args::try_parse_from(["lumi", "benchmark", "--static", "--frames", "1"]).is_ok());
+        assert!(Args::try_parse_from(["lumi", "benchmark", "--frames", "1001"]).is_err());
+        assert!(
+            Args::try_parse_from([
+                "lumi",
+                "video",
+                "test.mp4",
+                "--no-transcode",
+                "--no-play",
+                "--rotate",
+                "90"
+            ])
+            .is_ok()
+        );
+        assert!(Args::try_parse_from(["lumi", "gif", "test.gif", "--rotate", "45"]).is_err());
+        assert!(
+            Args::try_parse_from([
+                "lumi",
+                "overlay",
+                "--preset",
+                "clock",
+                "--transfer-mode",
+                "conservative",
+                "--off"
+            ])
+            .is_ok()
+        );
         assert!(Args::try_parse_from(["lumi", "brightness", "101"]).is_err());
         assert!(Args::try_parse_from(["lumi", "image", "file.png", "--rotate", "45"]).is_err());
         for command in [

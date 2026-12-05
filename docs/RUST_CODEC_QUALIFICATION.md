@@ -5,6 +5,12 @@ for the installed app's complete media conversion pipeline.
 
 ## Current implementation
 
+- Development CLI/desktop clients now use leased native conversion outputs for
+  GIF and AVC MP4. Conversion runs outside the owner executor, and a lease spans
+  preparation through upload. Tests cover cache reuse and failed-conversion
+  isolation; this does not establish physical panel playback, arbitrary source
+  codec compatibility, or scaled-pixel equivalence.
+
 - H.264: `rusty_h264-encoder` 0.17.4, Constrained Baseline, I420, 24 fps,
   2.4 Mbps target. The scalar Rust path is selected explicitly; assembly and
   the crate's process-wide allocator feature are disabled.

@@ -346,6 +346,7 @@ impl Controller {
 
     fn file_completed(&mut self, operation: &str, value: Value) {
         match operation {
+            "desktop.upload_video" => self.owner_completed("upload", value),
             "desktop.diagnostics" => self.setup_report = value,
             "desktop.community_refresh" => {
                 self.community_record = value["record"].clone();
@@ -704,6 +705,30 @@ mod tests {
             socket: path.join("unused.sock"),
             launch: None,
         }
+    }
+
+    #[test]
+    fn unrelated_completions_preserve_the_other_workers_progress() {
+        let root = tempfile::tempdir().unwrap();
+        let (mut model, _) = controller(&resources(root.path()));
+        model.status_due = Instant::now() + Duration::from_secs(60);
+        model.progress = Some(Progress {
+            id: 1,
+            message: "Owner transfer".into(),
+            fraction: 0.5,
+        });
+        model.progress_lane = ProgressLane::Owner;
+        wait(&mut model, |model| model.gallery.is_some());
+        assert_eq!(model.progress.as_ref().unwrap().message, "Owner transfer");
+        model.progress = Some(Progress {
+            id: 1,
+            message: "File conversion".into(),
+            fraction: 0.5,
+        });
+        model.progress_lane = ProgressLane::Files;
+        model.owner.submit("status", json!({})).unwrap();
+        wait(&mut model, |model| !model.owner.is_busy());
+        assert_eq!(model.progress.as_ref().unwrap().message, "File conversion");
     }
 
     #[test]

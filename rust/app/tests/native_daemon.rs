@@ -171,6 +171,17 @@ fn clients_start_one_native_owner_but_inspection_does_not_start_it() {
             .output()
             .unwrap()
     };
+    let invalid = Command::new(env!("CARGO_BIN_EXE_lumi-rust"))
+        .env("HOME", root.path())
+        .env("XDG_RUNTIME_DIR", root.path())
+        .args(["--port", "/does-not-exist/lumi-test-panel", "info"])
+        .output()
+        .unwrap();
+    assert!(!invalid.status.success());
+    assert!(
+        String::from_utf8_lossy(&invalid.stderr)
+            .contains("Device options configure the owner service")
+    );
     let status = invoke(&["service", "status"]);
     assert!(!status.status.success());
     assert!(String::from_utf8_lossy(&status.stdout).contains("not running"));

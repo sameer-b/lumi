@@ -294,11 +294,15 @@ impl Desktop {
                 ui,
                 &self.controller.media,
                 &self.controller.capacity,
-                self.controller.device_busy(),
+                self.controller.device_busy() || self.controller.files_busy(),
             ) {
-                let result = self
-                    .controller
-                    .device_operation(request.operation, request.params);
+                let result = if request.operation.starts_with("desktop.") {
+                    self.controller
+                        .file_operation(request.operation, request.params)
+                } else {
+                    self.controller
+                        .device_operation(request.operation, request.params)
+                };
                 self.result(result);
             }
         } else if let Some(gallery) = &mut self.controller.gallery {

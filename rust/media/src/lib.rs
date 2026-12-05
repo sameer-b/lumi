@@ -6,5 +6,6 @@ pub mod decode;
 pub mod frames;
 pub mod images;
 pub mod mp4_source;
+pub mod prepare;
 pub mod transcode;
 pub mod video;

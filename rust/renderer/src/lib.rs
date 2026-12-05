@@ -20,6 +20,7 @@ pub mod layouts;
 pub mod legacy;
 pub mod live;
 pub mod refresh;
+pub mod samples;
 use image::{GenericImageView, ImageReader, Limits, imageops::FilterType};
 use lumi_face_core::compile::CompiledFace;
 use serde_json::Value;

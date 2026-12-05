@@ -7,6 +7,23 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- CLI parity now includes overlay listing/configuration/backgrounds, local
+  metric inspection, synthetic renderer benchmarks, and finite read-only soak
+  recording. The recorder exclusively creates private, bounded JSONL evidence,
+  stops after the first owner failure, and never starts a service. Static and
+  changing benchmarks exercise the actual renderer/frame-refresh policy with
+  the same synthetic readings as the reference. Shared samples preserve gallery
+  preview pixels and worst-case Face preflight.
+- Native CLI video/GIF and desktop video upload now prepare GIF or AVC MP4 in
+  the client worker, retaining the conversion-cache lease through upload. Panel
+  overlays remain owned by the service during preparation. Raw panel-ready MP4,
+  rotation, filenames, and upload-without-play are supported. Tests verify native
+  MP4 outputs, cache reuse, exactly-once rotation, and no upload after conversion
+  failure. This is development integration, not physical codec qualification;
+  other source codecs/containers and positioned video remain open.
+  At this checkpoint, 238 workspace tests pass with all features, together with
+  strict all-target Clippy and Rust 1.88 compatibility checks.
+
 - Native service bootstrap now attaches to healthy API-v1 owners, serializes
   startup under installer/launch locks, and starts the explicit native executable
   in a detached session. Systemd is used only when its executable matches;
@@ -255,7 +272,7 @@ dependency graph required selecting a Rust-1.88-compatible UUID release.
   from 0.294 to 2.627. The render test checks that every Face produces a frame,
   but does not assert exact pixel equality. Exact preview / overlay parity is
   still an exit gate.
-- The renderer has no production preview GUI, clipping / mask golden harness,
+- The native GUI still needs production desktop qualification and an exact clipping / mask golden harness,
   or on-panel visual qualification. Its frame-refresh and clock-boundary
   policies are connected to the owner executor and tested through fake panels;
   no production Rust daemon executable is installed.
@@ -275,14 +292,14 @@ dependency graph required selecting a Rust-1.88-compatible UUID release.
   after reconnect has fake coverage for local images and all built-in legacy
   selections and idle-image fallback; physical restore gates remain.
 - The owner executor still needs complete performance
-  fine-grained renderer/transport diagnostics, and the complete native conversion/cache adapters. The service
+  fine-grained renderer/transport diagnostics, and the remaining native conversion/cache parity gates. The service
   loop/executor have not yet been exercised together on
   the physical device. Remaining CLI commands,
   release desktop integration, and the remaining desktop workflows
   are still missing. Explicit reset/re-enumeration and manual-port recovery are
   connected in the factory but need physical qualification.
 - Native H.264 encoding now produces independently decoded MP4 samples, but
-  video inspection/decode, GIF timing, positioning, complete cache parity, and
+  other source codecs, GIF disposal/transparency, positioning, complete cache parity, and
   scaled-image pixel parity remain. Physical playback of native codec output
   has not been proven. The installed Python app still uses FFmpeg/libx264;
   the native media path must pass its remaining gates before replacing it.

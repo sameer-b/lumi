@@ -323,35 +323,7 @@ fn live_metrics(socket: &Path, keys: &[String]) -> RenderMetrics {
 }
 
 fn samples() -> RenderMetrics {
-    let mut metrics = RenderMetrics::default();
-    for (key, value, unit, rate) in [
-        ("cpu.freq", 4250.0, "MHz", 0.0),
-        ("cpu.temp", 55.0, "°C", 0.55),
-        ("gpu.temp", 60.0, "°C", 0.6),
-        ("cpu.load", 42.0, "%", 0.42),
-        ("mem.load", 36.0, "%", 0.36),
-        ("mem.used", 12.5, "GB", 0.36),
-    ] {
-        metrics.samples.insert(
-            key.into(),
-            Sample {
-                value: Some(value),
-                unit: unit.into(),
-                rate,
-                ..Sample::default()
-            },
-        );
-    }
-    for (key, text) in [("clock.time", "14:35"), ("clock.date", "Nov 29")] {
-        metrics.samples.insert(
-            key.into(),
-            Sample {
-                text: Some(text.into()),
-                ..Sample::default()
-            },
-        );
-    }
-    metrics
+    lumi_renderer::samples::metrics(false)
 }
 
 #[cfg(test)]

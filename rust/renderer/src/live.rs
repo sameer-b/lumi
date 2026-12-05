@@ -98,53 +98,7 @@ impl LiveFace {
     /// Returns render errors or a Face-mask budget violation.
     pub fn check_budget(&mut self) -> Result<(), LiveError> {
         for extreme in [false, true] {
-            let mut metrics = RenderMetrics::default();
-            for (key, value, unit, rate) in [
-                (
-                    "cpu.freq",
-                    if extreme { 5999.0 } else { 4250.0 },
-                    "MHz",
-                    0.0,
-                ),
-                ("cpu.temp", if extreme { 100.0 } else { 55.0 }, "°C", 0.55),
-                ("gpu.temp", if extreme { 100.0 } else { 60.0 }, "°C", 0.6),
-                (
-                    "cpu.load",
-                    if extreme { 100.0 } else { 42.0 },
-                    "%",
-                    if extreme { 1.0 } else { 0.42 },
-                ),
-                (
-                    "mem.load",
-                    if extreme { 100.0 } else { 36.0 },
-                    "%",
-                    if extreme { 1.0 } else { 0.36 },
-                ),
-                ("mem.used", if extreme { 128.0 } else { 12.5 }, "GB", 0.36),
-            ] {
-                metrics.samples.insert(
-                    key.into(),
-                    crate::Sample {
-                        value: Some(value),
-                        unit: unit.into(),
-                        rate,
-                        text: None,
-                        history: Vec::new(),
-                    },
-                );
-            }
-            for (key, text) in [
-                ("clock.time", if extreme { "23:58" } else { "14:35" }),
-                ("clock.date", "Nov 29"),
-            ] {
-                metrics.samples.insert(
-                    key.into(),
-                    crate::Sample {
-                        text: Some(text.into()),
-                        ..crate::Sample::default()
-                    },
-                );
-            }
+            let metrics = crate::samples::metrics(extreme);
             let pixels = self
                 .renderer
                 .render(&self.face, &metrics, &self.assets, 480, 480)

@@ -19,6 +19,7 @@ libc = "0.2"
 lumi-face-core = { path = "../face-core" }
 lumi-settings = { path = "../settings" }
 lumi-renderer = { path = "../renderer" }
+lumi-media = { path = "../media" }
 lumi-service = { path = "../service" }
 lumi-sensors = { path = "../sensors" }
 lumi-community = { path = "../community" }

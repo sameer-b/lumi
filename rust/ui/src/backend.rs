@@ -66,6 +66,57 @@ impl<T: Transport> Backend<T> {
         DesktopStore::new(self.resources.config_dir.join("gui.json"))
     }
 
+    fn upload_video(
+        &mut self,
+        params: &Value,
+        progress: &mut dyn FnMut(&str, &[Value]),
+    ) -> Result<Value> {
+        only(params, &["path", "name", "rotate", "play", "no_transcode"])?;
+        let source = Path::new(string(params, "path")?).canonicalize()?;
+        let rotation = params
+            .get("rotate")
+            .map_or(Some(0), Value::as_u64)
+            .filter(|angle| matches!(angle, 0 | 90 | 180 | 270))
+            .ok_or("Invalid video rotation.")?;
+        let rotation = u16::try_from(rotation)?;
+        let transcode = !boolean(params, "no_transcode", false)?;
+        let play = boolean(params, "play", true)?;
+        let name = match params.get("name") {
+            None | Some(Value::Null) => None,
+            Some(value) => Some(value.as_str().ok_or("Panel filename must be text.")?),
+        };
+        let lease = if transcode {
+            let status = self.owner.request("connect", json!({}), progress)?;
+            let dimension = |key: &str| -> Result<u16> {
+                status[key]
+                    .as_u64()
+                    .and_then(|n| u16::try_from(n).ok())
+                    .ok_or_else(|| format!("Invalid owner {key}.").into())
+            };
+            progress("progress", &[json!("Preparing video…"), json!(-1.0)]);
+            Some(lumi_media::prepare::video(
+                &lumi_media::cache::ConversionCache::new(
+                    self.resources.cache_dir.join("conversions/v1"),
+                ),
+                &source,
+                dimension("width")?,
+                dimension("height")?,
+                rotation,
+            )?)
+        } else {
+            None
+        };
+        let path = lease
+            .as_ref()
+            .map_or(source.as_path(), lumi_media::cache::Lease::path);
+        Ok(self.owner.request(
+            "upload",
+            json!({"path":path,"mode":"video","name":name,
+            "rotate":if transcode {0} else {rotation},"play":play}),
+            progress,
+        )?)
+    }
+
     fn snapshot(&self) -> Result<Value> {
         let catalog = self.resources.library.catalog();
         let layouts = lumi_renderer::layouts::catalog(&self.resources.config_dir.join("overlays"));
@@ -239,6 +290,7 @@ impl<T: Transport> Backend<T> {
                 options.desktop = true;
                 Ok(lumi_diagnostics::collect(&options).as_value())
             }
+            "desktop.upload_video" => self.upload_video(params, progress),
             "desktop.overlay" => {
                 only(params, &[])?;
                 let layouts =
@@ -405,6 +457,80 @@ mod tests {
         params: Value,
     ) -> std::result::Result<Value, String> {
         backend.request(operation, params, &mut |_, _| {})
+    }
+
+    #[test]
+    fn video_preparation_finishes_before_upload_and_failures_never_upload() {
+        struct VideoOwner {
+            calls: Arc<Mutex<Vec<String>>>,
+        }
+        impl Transport for VideoOwner {
+            fn request(
+                &mut self,
+                operation: &str,
+                params: Value,
+                _: &mut dyn FnMut(&str, &[Value]),
+            ) -> std::result::Result<Value, String> {
+                self.calls.lock().unwrap().push(operation.into());
+                match operation {
+                    "connect" => Ok(json!({"width":16,"height":16,"state":"ready"})),
+                    "upload" => {
+                        assert_eq!(params["mode"], "video");
+                        assert_eq!(params["rotate"], 0);
+                        assert_eq!(params["play"], false);
+                        assert_eq!(params["name"], "custom.mp4");
+                        let path = Path::new(params["path"].as_str().unwrap());
+                        let mut file = std::fs::File::open(path).unwrap();
+                        let movie = lumi_media::mp4_source::inspect(&mut file).unwrap();
+                        assert_eq!(movie.width, 16);
+                        assert_eq!(movie.height, 16);
+                        Ok(
+                            json!({"destination":"/mnt/SDCARD/video/custom.mp4","status":{"state":"ready"}}),
+                        )
+                    }
+                    _ => panic!("Unexpected panel request: {operation}"),
+                }
+            }
+        }
+        let root = tempfile::tempdir().unwrap();
+        let (existing, _) = backend(root.path(), false);
+        let calls = Arc::new(Mutex::new(Vec::new()));
+        let mut backend = Backend::with_owner(
+            existing.resources,
+            VideoOwner {
+                calls: Arc::clone(&calls),
+            },
+        );
+        let source = root.path().join("animation.gif");
+        std::fs::write(
+            &source,
+            include_bytes!("../../media/fixtures/variable-delay.gif"),
+        )
+        .unwrap();
+        let params = json!({"path":source,"name":"custom.mp4","rotate":90,"play":false});
+        let mut progress = Vec::new();
+        backend
+            .request("desktop.upload_video", params, &mut |_, args| {
+                progress.push(args[0].clone());
+            })
+            .unwrap();
+        assert!(progress.iter().any(|message| message == "Preparing video…"));
+        assert_eq!(*calls.lock().unwrap(), vec!["connect", "upload"]);
+        assert_eq!(
+            std::fs::read(&source).unwrap(),
+            include_bytes!("../../media/fixtures/variable-delay.gif")
+        );
+        std::fs::write(&source, b"broken video").unwrap();
+        assert!(
+            backend
+                .request(
+                    "desktop.upload_video",
+                    json!({"path":source}),
+                    &mut |_, _| {}
+                )
+                .is_err()
+        );
+        assert_eq!(*calls.lock().unwrap(), vec!["connect", "upload", "connect"]);
     }
 
     #[test]
