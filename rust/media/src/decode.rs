@@ -36,7 +36,14 @@ impl<R: Read + Seek> Frames<R> {
     /// # Errors
     /// Returns container, AVC parameter, memory-bound, or unsupported-input errors.
     pub fn open(mut source: R) -> io::Result<Self> {
-        let mut movie = mp4_source::inspect(&mut source)?;
+        let mut signature = [0; 4];
+        source.read_exact(&mut signature)?;
+        source.seek(SeekFrom::Start(0))?;
+        let mut movie = if signature == [0x1a, 0x45, 0xdf, 0xa3] {
+            crate::matroska::inspect(&mut source)?
+        } else {
+            mp4_source::inspect(&mut source)?
+        };
         let mut decoder = Decoder::new();
         let mut dimensions = None;
         for nal in movie

@@ -209,6 +209,26 @@ mod tests {
                 include_bytes!("../fixtures/avc-60fps.mp4").as_slice(),
                 include_bytes!("../fixtures/avc-60fps-cfr.i420").as_slice(),
             ),
+            (
+                include_bytes!("../fixtures/avc-5fps.mkv").as_slice(),
+                include_bytes!("../fixtures/avc-5fps-mkv-cfr.i420").as_slice(),
+            ),
+            (
+                include_bytes!("../fixtures/avc-24fps.mkv").as_slice(),
+                include_bytes!("../fixtures/avc-24fps-mkv-cfr.i420").as_slice(),
+            ),
+            (
+                include_bytes!("../fixtures/avc-30fps.mkv").as_slice(),
+                include_bytes!("../fixtures/avc-30fps-mkv-cfr.i420").as_slice(),
+            ),
+            (
+                include_bytes!("../fixtures/avc-60fps.mkv").as_slice(),
+                include_bytes!("../fixtures/avc-60fps-mkv-cfr.i420").as_slice(),
+            ),
+            (
+                include_bytes!("../fixtures/avc-vfr.mkv").as_slice(),
+                include_bytes!("../fixtures/avc-vfr-mkv-cfr.i420").as_slice(),
+            ),
         ] {
             let frames = Prepared {
                 source: Frames::open(Cursor::new(input)).unwrap(),

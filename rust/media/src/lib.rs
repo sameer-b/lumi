@@ -6,6 +6,7 @@ pub mod decode;
 pub mod frames;
 mod gif_preview;
 pub mod images;
+pub mod matroska;
 pub mod mp4_source;
 pub mod position;
 pub mod position_video;

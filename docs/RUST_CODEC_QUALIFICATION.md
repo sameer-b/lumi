@@ -5,6 +5,18 @@ for the installed app's complete media conversion pipeline.
 
 ## Current implementation
 
+- AVC Matroska input is indexed natively, with bounded EBML headers, metadata,
+  clusters and sample offsets; payloads stay in the source descriptor. The shared
+  AVC decoder produces the same independently captured B-frame pixels. Five
+  CFR/VFR and positioned captures match before encoding. The 24-fps positioned
+  Matroska case yields 23 output frames under the reference graph, compared with
+  24 for MP4: stored timestamp precision affects EOF, and the native path
+  intentionally preserves that observed behavior. The initial adapter rejects
+  lacing, transforms/encryption, invisible video blocks, codec delays, changing
+  codec state, multiple enabled video tracks and unusual timestamp scales until
+  separately qualified. These are remaining coverage gaps, not silently decoded
+  approximations. See the Matroska notes in the reference-fixture document.
+
 - Native movie previews preserve the existing 10-fps, 72-frame short loop with
   shared duplicate frames and bounded 520-pixel thumbnails. The first-frame
   poster and 10-fps loop match independent RGBA captures within three channel

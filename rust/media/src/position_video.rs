@@ -333,6 +333,60 @@ mod tests {
         }
     }
     #[test]
+    fn matroska_quantized_timestamps_keep_reference_positioned_frame_selection() {
+        for (source, expected) in [
+            (
+                include_bytes!("../fixtures/avc-5fps.mkv").as_slice(),
+                include_bytes!("../fixtures/avc-5fps-mkv-position.i420").as_slice(),
+            ),
+            (
+                include_bytes!("../fixtures/avc-24fps.mkv").as_slice(),
+                include_bytes!("../fixtures/avc-24fps-mkv-position.i420").as_slice(),
+            ),
+            (
+                include_bytes!("../fixtures/avc-30fps.mkv").as_slice(),
+                include_bytes!("../fixtures/avc-30fps-mkv-position.i420").as_slice(),
+            ),
+            (
+                include_bytes!("../fixtures/avc-60fps.mkv").as_slice(),
+                include_bytes!("../fixtures/avc-60fps-mkv-position.i420").as_slice(),
+            ),
+            (
+                include_bytes!("../fixtures/avc-vfr.mkv").as_slice(),
+                include_bytes!("../fixtures/avc-vfr-mkv-position.i420").as_slice(),
+            ),
+        ] {
+            let frames = Positioned::open(
+                Cursor::new(source),
+                Geometry {
+                    source: [48, 32],
+                    scale: 1.0,
+                    offset: [0.0, 0.0],
+                },
+                64,
+                0,
+            )
+            .unwrap();
+            let mut actual = Vec::new();
+            for frame in frames {
+                let frame = frame.unwrap();
+                actual.extend(frame.y);
+                actual.extend(frame.u);
+                actual.extend(frame.v);
+            }
+            assert_eq!(
+                actual.len(),
+                expected.len(),
+                "Matroska positioned frame count"
+            );
+            assert!(
+                actual == expected,
+                "Matroska frame selection differs at {:?}",
+                actual.iter().zip(expected).position(|(a, b)| a != b)
+            );
+        }
+    }
+    #[test]
     fn positioned_gif_preserves_reference_final_timestamp_and_colors() {
         let fixture: Value =
             serde_json::from_str(include_str!("../fixtures/positioned-video.json")).unwrap();

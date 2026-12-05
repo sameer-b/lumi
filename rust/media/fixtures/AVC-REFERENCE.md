@@ -72,3 +72,20 @@ The short animated preview reference `avc-preview-10fps.rgba` uses
 `ffmpeg -i avc-5fps.mp4 -r 10 -frames:v 72 -pix_fmt rgba -f rawvideo avc-preview-10fps.rgba`.
 The one-second 5-fps source yields ten preview frames. Native frame selection
 and counts match; limited-range RGB rounding remains bounded by three values.
+
+## Matroska input captures
+
+The `avc-*.mkv` sources are stream copies of the corresponding synthetic MP4
+sources using `ffmpeg -i INPUT.mp4 -c copy OUTPUT.mkv`. Their AVC bytes are not
+re-encoded. `avc-bframes.mkv` matches the existing raw B-frame decode reference.
+For 5/24/30/60-fps and VFR inputs, `*-mkv-cfr.i420` captures `-r 24` raw I420.
+`*-mkv-position.i420` uses the positioned black-canvas graph above with a 64x64
+panel, 48x32 foreground and origin (8,16). These captures are independent FFmpeg
+output before H.264 encoding; normal tests never run FFmpeg or Python.
+
+The positioned 24-fps MKV case contains 23 frames (141,312 bytes), while the MP4
+case contains 24. The legacy graph ends at the final presentation timestamp,
+and Matroska's 1-ms stored timestamp precision affects this boundary. Tests
+preserve actual reference selection rather than assuming identical containers
+must produce identical loop lengths. Other Matroska features/codecs, arbitrary
+color metadata and physical playback remain qualification gates.

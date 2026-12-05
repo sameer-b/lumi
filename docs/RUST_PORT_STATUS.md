@@ -7,6 +7,16 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Native AVC input now accepts bounded Matroska containers as well as MP4/MOV.
+  The index retains packet offsets in the pinned source and reuses the existing
+  AVC decoder/reorder/memory gates. Tests cover B-frame pixels, five CFR/VFR
+  conversion sequences, positioned EOF behavior, unknown-size masters, block
+  groups and track metadata after media data. Every truncated prefix of a
+  synthetic document and deterministic header mutations fail without panics;
+  oversized files are rejected before payload reads. Encoded/encrypted tracks,
+  lacing, invisible blocks, codec delays, multiple enabled video tracks and
+  nonstandard time scales remain explicit qualification gaps.
+
 - Native AVC previews now animate the reference UI's bounded 10-fps/72-frame
   loop. Frames are thumbnailed to a 520-pixel maximum edge, and duplicate CFR
   frames share allocations. A 10-fps independent RGBA reference matches within
@@ -360,7 +370,7 @@ variable dialogs now retain invalid drafts, validate named references, and rejec
 duplicate names/nonfinite numbers. Existing reusable groups can be inserted with
 one undoable change. Further editor visual/accessibility qualification is open.
 
-Current automated validation: **286 Rust tests pass** (plus a separately run optimized-release staging check) and strict workspace
+Current automated validation: **291 Rust tests pass** (plus a separately run optimized-release staging check) and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 

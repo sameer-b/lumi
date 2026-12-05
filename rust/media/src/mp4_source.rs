@@ -414,8 +414,8 @@ fn sample_positions(
     Ok(output)
 }
 
-type Parameters = (u8, Vec<Vec<u8>>, Vec<Vec<u8>>);
-fn avc_config(bytes: &[u8]) -> io::Result<Parameters> {
+pub(crate) type Parameters = (u8, Vec<Vec<u8>>, Vec<Vec<u8>>);
+pub(crate) fn avc_config(bytes: &[u8]) -> io::Result<Parameters> {
     if bytes.len() > 256 * 1024 || field(bytes, 0, 1)? != [1] {
         return Err(invalid("Invalid AVC configuration."));
     }
