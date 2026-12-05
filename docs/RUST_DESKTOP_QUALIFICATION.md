@@ -1,0 +1,65 @@
+# Native desktop qualification
+
+The `desktop-qualification` feature builds a finite real-window capture example.
+It is excluded from normal application builds. The example creates an isolated
+profile, disables owner startup, renders the actual gallery, captures only its
+own framebuffer, and closes automatically. It never opens the serial panel.
+
+```
+cargo run -p lumi-ui --example qualify_desktop --features desktop-qualification -- /tmp/new-lumi-capture
+```
+
+The output directory must be new. A PID marker permits the same qualification
+process to retain its directory across a graphics fallback restart. Capture is
+exclusive and bounded; a missing renderer/screenshot ends qualification with an
+error instead of waiting for user input.
+
+## Recorded desktop evidence
+
+On this GNOME Wayland/NVIDIA system, normal Wayland startup rendered the native
+940×660 gallery successfully. Forcing X11 initially produced `GLXBadFBConfig`.
+The native host now retries an OpenGL initialization failure once in a fresh
+process using Mesa software rendering, preserving the command arguments and
+leaving the service owner separate. An environment marker prevents retry loops.
+Application creation, settings, and non-graphics errors do not trigger a retry.
+
+Wayland, explicitly selected software X11, and automatic X11 fallback produced
+identical screenshots in the isolated synthetic gallery qualification:
+
+```
+4bb0c8aa8baeb3e5fdadfaf6f2bc13a63522c2b854511c592d5aa9afc622e1d3
+```
+
+The public sample screenshot is [gallery-native.png](rust-evidence/gallery-native.png).
+It contains the embedded Performance Face with the reference's fixed preview
+samples, including `4.2 GHz` and `2:35 PM`. The missing-owner message is expected:
+this capture intentionally has no service. No personal video or private profile
+is included. This proves native window/rendering startup on the tested desktop;
+it does not establish Python rasterizer equivalence, full interactive parity,
+accessibility, all GPU drivers, or physical-panel qualification.
+
+## Positioned-image window
+
+Passing an image as the example's second argument opens its isolated Media page
+and captures `media.png`. The native canvas was exercised with the public RGBA
+fixture: fit/center, fixed live-overlay alignment, and reachable media controls
+rendered successfully. Separate headless pointer/wheel tests verify pan and
+cursor-centered zoom geometry; a fake-owner test verifies prepared PNG upload
+and rejection of a changed preview source. No hardware apply was performed.
+
+A video/GIF first-frame framing capture uses the third argument `--video`:
+
+```sh
+cargo run -p lumi-ui --example qualify_desktop --features desktop-qualification -- /tmp/new-lumi-video-capture /absolute/path/to/public-fixture.mp4 --video
+```
+
+The synthetic `rust/media/fixtures/avc-5fps.mp4` passed this real-window check on
+2026-12-04. The capture shows the video first frame, pan/zoom controls and explicit
+positioned apply; no owner was started and no panel was contacted. This does not
+qualify arbitrary animated sources or physical playback.
+
+The animated AVC and finite-GIF paths were also captured in real isolated windows
+on 2026-12-05, using `avc-5fps.mp4` and `preview-repeat-two.gif`. These calls use the
+same `--video` qualification path, close automatically and cannot start an owner.
+Headless tests independently exercise frame advancement, finite completion,
+hidden-preview idleness, typed source identity and apply availability.

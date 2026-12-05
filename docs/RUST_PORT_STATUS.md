@@ -1,0 +1,447 @@
+# Rust port status
+
+This is a progress ledger for [`RUST_PORT_PLAN.md`](RUST_PORT_PLAN.md). The
+`port/full-rust` branch is an active rewrite and is not ready to replace the current Lumi
+package. Native package candidates are qualified in isolated profiles only. The existing Python application remains the
+only qualified application and the panel's only production owner.
+
+## Rust workspace today
+
+- Native AVC previews now animate the reference UI's bounded 10-fps/72-frame
+  loop. Frames are thumbnailed to a 520-pixel maximum edge, and duplicate CFR
+  frames share allocations. A 10-fps independent RGBA reference matches within
+  the already documented three-value color-rounding bound. Superseded/closed
+  workers cancel source decoding between frames. Rendering advances only on
+  visible media draws and stays idle while hidden/minimized; Apply remains
+  available during animation when the shown geometry is current.
+  GIF previews preserve composited frames, per-frame holds, absent/finite/infinite
+  repeat metadata, and final-frame completion. Isolated Qt observations establish
+  sub-20ms→100ms preview holds and repeat-one→two-pass behavior. The GIF cache is
+  bounded to 96 MiB/4096 thumbnails and rejects overflow explicitly rather than
+  silently truncating. Real isolated movie and GIF window captures passed with
+  owner startup disabled. Broader codec/color/disposal qualification remains.
+- Native serial message writes preserve the reference's absolute three-second
+  write budget even across positive short writes/EINTR, restore read timeouts,
+  and route generic flush through bounded output-queue polling. Tests exercise
+  a steadily progressing but over-deadline device, zero writes and disconnects.
+  This has not been installed over the production Python application and does
+  not establish recovery of the currently unresponsive physical panel; see
+  `MAINTAINER_ISSUES.md` for the failed remote-recovery evidence.
+
+- Positioned AVC/GIF preparation now follows the legacy 24-Hz black-canvas
+  composition path, including final-presentation-timestamp EOF, chroma-aligned
+  negative offsets, crop and mounting rotation. Eleven synthetic reference
+  clips were independently recaptured with FFmpeg and match committed bytes.
+  Native unscaled output matches exactly; scaled planes currently allow up to
+  three channel values of drift and GIF color conversion up to two, which remain
+  exact-parity gates. Cache leases and source fingerprints protect preparation
+  through upload, and malformed/stale inputs never trigger upload. The desktop
+  can load a video/GIF first-frame preview, pan/zoom it and explicitly apply it;
+  media types are kept distinct to prevent applying a stale image as a video.
+  A real isolated native-window video capture passed with owner startup disabled.
+  Broader color/codec/disposal qualification remains open.
+
+- Media image framing is connected end to end: a typed/coalesced worker retains
+  one decoded source; the canvas supports pan, cursor-centered zoom, fit/center,
+  and mounting rotation on apply. Live overlays remain fixed in panel space.
+  Preview fingerprints bind apply to the loaded source; changed files are
+  rejected before upload, even when an old converted output is cached. The
+  leased client preparation runs outside the service executor. Scrollable media
+  controls remain reachable in small windows. Headless pointer tests exercise
+  real drag/wheel events and verify the exported geometry; a real native window
+  capture also rendered the positioned image and live-overlay preview without
+  starting or touching the panel. Broader animated-preview qualification remains open.
+
+- Positioned-image primitives now match 48 captured full-RGBA reference cases,
+  41 independent bicubic resize/crop cases, and 69 circle-mask hashes. Geometry
+  retains stable integer truncation, paste/alpha behavior, circle clipping, and
+  mounting rotation. The sampler computes visible output only with bounded row
+  caching, including huge zooms without conceptual-image allocation. Transparent
+  interpolated RGB and the one-pixel circle edge case are covered explicitly.
+  Pillow/PIL attribution is retained; no Python/Pillow runtime is used. Client
+  and interactive positioned-media integration is the next gate.
+
+- `PKGBUILD.rust` now builds a separate native Arch qualification candidate from
+  pinned/hashed source with no interpreter, Qt, or FFmpeg runtime dependency.
+  An isolated makepkg build passed all 264 tests and desktop/diagnostic checks;
+  its 9-MB compressed payload contains no Python code/environment. Extracted
+  help/fonts/catalog/doctor work with an empty helper PATH outside the checkout.
+  The package preserves font and component notices. Stale local SPDX checker
+  data was distinguished from valid license metadata without modifying the host.
+  See `RUST_PACKAGE_QUALIFICATION.md`; no package was installed or published.
+
+- Real native desktop qualification now captures only the isolated application's
+  framebuffer and closes automatically. Wayland renders successfully on the
+  tested GNOME/NVIDIA desktop. A forced X11 `GLXBadFBConfig` was found and corrected
+  with a one-time fresh-process software-rendering fallback for graphics errors.
+  The Wayland, explicit software-X11, and automatic-X11 captures are byte-identical.
+  The example never starts a panel owner; capture is excluded from normal builds.
+  See `RUST_DESKTOP_QUALIFICATION.md` for the sample and limits. This is not
+  full interactive/visual parity or physical panel qualification.
+
+- `lumi-build-tools`: a native release notice collector consumes locked Cargo
+  metadata plus the actual target/feature dependency tree, excluding unused
+  optional/dev dependencies. It preserves software and embedded GUI-font notices,
+  refuses missing/unsafe/ambiguous sources, and emits an attribution manifest.
+  Workspace-level notices omitted from crate archives are pinned to upstream VCS
+  commits and checksums, verified against each crate identity during offline
+  collection. The default desktop graph produced 295 component notice files.
+  Three focused tests, strict Clippy, and Rust 1.88 checks pass; a clean-source
+  package build remains the next packaging gate.
+
+- Native private installation now stages and verifies ELF release executables,
+  records checksums, registers the desktop, and journals current/previous/launcher
+  pointers before activation. Candidate preparation leaves the activation lock
+  available; concurrent installations fail before staging. Failed start, health,
+  enablement, and preparation tests restore the prior links/desktop/unit/owner;
+  failed recovery keeps the journal and both versions for explicit retry.
+  The OS integration supports bounded systemd/sudo helpers, package ownership
+  guards, display handoff, native PID/executable/version health, and legacy
+  recovery metadata inspection without evaluating Python in the installer.
+  Native health uses `/proc/PID/exe`, including a stable launcher in argv.
+  CLI `install` defaults to no new service setup; `--daemon` explicitly enables
+  it, while `--no-daemon` and `--rollback` retain familiar spellings. Existing
+  running managed services still restart after successful staging.
+  A 30-MiB optimized binary was staged/verified in isolation with an empty
+  helper PATH and rejected after tampering. This is not a production activation:
+  no systemd unit, USB rule, production launcher, or panel owner was changed.
+
+- Native `cleanup` now previews/removes inactive private versions while preserving
+  current/rollback/launcher targets, running code, extra retained versions,
+  unrecognized files, and modified native binaries. It recognizes legacy managed
+  environments without executing an interpreter. Process checks cover argv,
+  working directory, selected environment paths and mapped code, with bounds and
+  fail-closed inspection. Apply rechecks references before/after quarantine and
+  restores candidates on uncertainty. Pending activation journals, unsafe pointers,
+  symlinked versions, and unmanaged launchers prevent cleanup. All cleanup tests
+  use temporary installations and injected/fake process trees.
+
+- `lumi-setup`: native personal setup backup/restore with the stable schema-1
+  manifest, private `.tar.gz` plus SHA-256 sidecar, settings/Face assets/selected
+  local video, and relocation to the new account. Restore accepts both archives
+  and old extracted bundles, verifies every path/size/hash before config writes,
+  rejects links/special files and active owner sockets, and preserves conflicting
+  settings before replacement. It shares the activation lock with startup and
+  rejects settings changed while waiting for that lock. `--check` writes nothing.
+  A process test round-trips the native CLI with no helper programs in PATH.
+  Archive hashing streams through a bounded buffer; payload/file/directory counts
+  and decompressed entries are bounded. Newly created archives contain no Python
+  restoration script. This does not yet qualify the full installer/migration.
+
+- CLI parity now includes overlay listing/configuration/backgrounds, local
+  metric inspection, synthetic renderer benchmarks, and finite read-only soak
+  recording. The recorder exclusively creates private, bounded JSONL evidence,
+  stops after the first owner failure, and never starts a service. Static and
+  changing benchmarks exercise the actual renderer/frame-refresh policy with
+  the same synthetic readings as the reference. Shared samples preserve gallery
+  preview pixels and worst-case Face preflight.
+- Native CLI video/GIF and desktop video upload now prepare GIF or AVC MP4 in
+  the client worker, retaining the conversion-cache lease through upload. Panel
+  overlays remain owned by the service during preparation. Raw panel-ready MP4,
+  rotation, filenames, and upload-without-play are supported. Tests verify native
+  MP4 outputs, cache reuse, exactly-once rotation, and no upload after conversion
+  failure. This is development integration, not physical codec qualification;
+  other source codecs/containers and positioned video remain open.
+  At this checkpoint, 238 workspace tests pass with all features, together with
+  strict all-target Clippy and Rust 1.88 compatibility checks.
+
+- Native service bootstrap now attaches to healthy API-v1 owners, serializes
+  startup under installer/launch locks, and starts the explicit native executable
+  in a detached session. Systemd is used only when its executable matches;
+  an installed Python unit is never selected by a source Rust build. Incompatible
+  or unhealthy endpoints fail closed without spawning a competing owner.
+  CLI controls and desktop reconnect use this path; status/performance/doctor
+  remain read-only. Stop waits for socket removal. Health replies have a total
+  deadline, including a full socket backlog or trickled records. Existing
+  insecure runtime directories are rejected without changing permissions.
+  Process tests use temporary homes and a deliberately nonexistent serial port.
+  The complete workspace passes 232 tests with all features, strict Clippy,
+  and Rust 1.88 all-target/all-feature checks at this checkpoint. Progress from
+  file operations also survives unrelated owner-status completions.
+
+- `lumi-diagnostics`: native read-only setup/CLI reports, package-aware USB
+  guidance, supported-port metadata and ACL-aware permission checks, and owner
+  health through the ping endpoint. The native `doctor` CLI supports JSON,
+  desktop, system-only, and no-device modes without Python/FFmpeg prerequisites.
+  Reports never open/wake/reset a panel or start a service. The Setup screen
+  runs checks in a worker, copies reports, offers explicit reconnect/navigation,
+  and preserves first-run preferences when Faces are visited.
+
+- `lumi-community`: explicit refresh pinned to a repository commit, strict
+  catalog metadata/path validation, hash-verified bundles and offline cache,
+  bounded pruning, preview preflight without installation, and explicit import.
+  Fake-fetch tests cover the shipped community bundles and malformed/tampered
+  inputs. Default-off native HTTPS qualification uses an explicit RustCrypto
+  provider without a C crypto helper. Loopback certificate/hostname/body/deadline
+  checks and an isolated GitHub refresh passed; the upstream provider's production
+  warning remains an open release gate. See `RUST_TLS_QUALIFICATION.md`.
+  The native browser now previews verified Faces without installation, offers
+  explicit import/import-and-apply, and retains bundled public examples offline.
+  Community previews use a separate bounded worker so downloads do not block
+  the editor preview. Networking is opt-in through the qualification feature;
+  browsing the bundled catalog needs no network support.
+
+- `lumi-face-core`: Face schema validation for the current formats, option
+  normalization, group/design expansion, editor state and undo, font catalog,
+  Face library operations, asset persistence, and bounded `.lumiface` import / export.
+  Duplicate/export operations can now bake selected options into portable
+  defaults, including embedded licensed fonts, with a bundle round-trip test.
+  The native application's default catalog and packaged artwork are embedded;
+  startup no longer requires a checkout or a Python resource installation.
+  A catalog/asset test checks embedded resources against the shipped files.
+- `lumi-renderer`: render-plan compilation and pure Rust text, plate, bar, and
+  image rendering, with bounded font and decoded-image caches. A frame-refresh
+  policy skips unchanged frames, reestablishes every 60 ticks, retains the last
+  frame when a changed Face exceeds 350 mask records, and retries failed sends.
+  Clock-only scheduling sleeps until the next minute/day boundary, detects
+  wall-clock jumps, and retains the rendered sensor-text bucket. Sensor snapshots
+  can now be converted directly into render metrics.
+  A live Face controller now combines shared sensor activation/snapshots,
+  cached rendering, mask budgets, frame comparison, and clock scheduling. It
+  preserves the last good frame after render failure and retries transport
+  failures; integration tests send into a fake sink rather than the panel.
+  Legacy built-in/user JSON layouts, sensor readouts, gradients/vertical bars,
+  analog clocks, arcs, history graphs, and bounded local images are connected.
+  Sensor geometry/styling and brand gradients match captured reference fixtures.
+  An embedded-font SHA-256 fixture now protects all 17 packaged Faces against
+  pixel regressions relative to the pre-legacy Rust implementation. This is a
+  Rust regression gate, not a claim of Python rasterizer parity.
+- `lumi-protocol`: serial command packet, 249-byte bulk packet, BGRA, RGB565,
+  brightness, and overlay alpha-mask encoders.
+- `lumi-media`: bounded native H.264/MP4 encoding prototype, independent
+  FFmpeg decode comparison for a generated clip, and Rust image preparation
+  for JPEG uploads/full-panel bitmaps. A leased, hash-verified conversion cache
+  now has atomic publication, changed-source rejection, bounded LRU eviction,
+  and cross-process locking. Native GIF conversion streams decoded frames into
+  the encoder; a variable-delay fixture matches reference frame selection.
+  Native AVC MP4 inspection and incremental decoding now bound metadata,
+  sample offsets, codec parameters, reference memory, and display reordering.
+  High-profile B-frame and trimmed-edit fixtures decode byte-for-byte against
+  independent FFmpeg captures. Streaming conversion applies container/user
+  rotations and scales I420 planes without a lossy RGB round trip; 5/24/30/60
+  fps and variable-rate fixtures match reference CFR output before encoding.
+  The new `qualify_video` example performs offline conversion only. Other
+  codecs/containers, scaling parity, color metadata, positioning, and physical
+  playback still need qualification before connecting source-video uploads.
+  See `RUST_CODEC_QUALIFICATION.md` for
+  evidence and remaining input/resampling/panel gates.
+- `lumi-platform`: safe Rust interfaces for Linux USB reset, monotonic time,
+  process resource usage, and filesystem block counters. Documented FFI calls are isolated in this leaf
+  crate; the rest of the workspace retains its unsafe-code ban. Non-USB reset
+  rejection is tested.
+- `lumi-device`: Linux serial-port enumeration and awake/dormant panel ID
+  detection, wake-up polling, exclusive 115200 baud RTS/CTS serial opening,
+  HELLO/ROM identification, byte-matched screen, brightness, and portrait
+  startup commands, plus stored media play/image/delete/list/capacity and
+  streamed uploads with progress callbacks. It also transfers overlay color
+  frames and visibility masks with bounded acknowledgment handling and sends
+  full panel-sized BGRA bitmap frames. It classifies recoverable Linux I/O
+  failures and safely resolves a serial port to its supported USB device node.
+  Recovery uses the Python-compatible shared lock and monotonic cooldown,
+  permits one reset/reopen attempt for recoverable startup failures, and never
+  resets a busy port. Lock contention and cooldown behavior have fake tests.
+  Transport, recovery lookup, media, overlay, and bitmap commands have tests;
+  no physical panel is touched.
+- `lumi-settings`: generic JSON persistence with schema guards, process locks,
+  atomic writes, backups, and corrupt-file recovery. A state facade now reads
+  and writes playback, legacy brightness, upload history, and application
+  timestamp files at explicitly supplied paths.
+  Overlay normalization and transactional Face/readout updates now match
+  captured Python fixtures, including first-run defaults and corrupt-file
+  fallback. Newer embedded Face schemas remain protected from fallback or
+  overwrite. Settings symlinks retain the target's locks/backups and are not
+  replaced by atomic writes.
+  Gallery favorites/tags now use the same locked store, preserve extension
+  fields and favorite ordering, enforce the reference's Face/tag/ASCII-storage
+  budgets, and normalize with captured Unicode 16 full case folding. There are
+  54 captured Python normalization fixtures plus persistence/schema tests.
+- `lumi-sensors`: initial Linux `/proc` and `sysfs` CPU, memory, frequency,
+  temperature, disk/swap, and clock sampling, plus a deterministic scheduler
+  core matching
+  SensorHub provider cadence, active update intervals, preview leases, stale
+  cutoffs, provider precedence, and history behavior. Native Linux sampling and
+  a low-cost clock-only provider implement the scheduler interface, with a
+  shared background runner that activates lazily, wakes on requests, and joins
+  cleanly on shutdown. Provider I/O runs outside the snapshot lock and samples
+  are timestamped at completion; a stalled-provider test protects UI responsiveness.
+  The optional NVIDIA UUID/temperature provider uses the
+  existing three-second process timeout, bounded subprocess output,
+  and the first valid GPU as the generic temperature alias.
+  The optional lm-sensors provider preserves chip/feature insertion order,
+  representative CPU/GPU temperature preferences, and detailed temperature keys.
+- `lumi-service`: version 1 control API wire contract, bounded newline JSON
+  framing, current operation validation, special endpoint parameter rules,
+  response/progress envelopes, error bounds, and a FIFO 32-operation queue
+  whose bounded per-request progress streams keep accepted work owned
+  independently of client connections. It also binds
+  a private Unix socket after taking the exclusive service lock and includes a
+  client loop for streamed progress, final results, API mismatch, and timeout
+  handling, plus a v1-compatible metrics snapshot serializer with channel and
+  response-size limits. Its generic local owner loop handles `ping`, metrics,
+  performance, shutdown policy, bounded operation dispatch, progress delivery,
+  apply timings, and idle ticks. Queued uploads pin nonempty regular inputs before acceptance and
+  retain their descriptor until execution completes, even after client exit.
+  A panel session core now ports lazy connection, power/backlight distinctions,
+  explicit wake, shutdown policy, status, and five-second reconnect delays.
+  An `OwnerSession` executor now connects that core to live Face rendering,
+  saved selections, timestamps, stored-media playback/list/capacity/delete,
+  resume-after-delete, overlay enable/disable, and transactional Face apply with
+  rollback. Shared sensor handles serve the metrics endpoint without owning
+  the worker's lifetime. Remaining operation adapters are listed below.
+  Image/raw-video uploads, a bounded 128-entry upload-reuse cache, atomic local
+  preview copies, and local bitmap restoration are connected and tested through
+  fake panels. Failed transfers retain the last good local media copy.
+- `lumi-app`: a development `lumi-rust` executable now joins the owner, native
+  serial factory, settings, library, sensor hub, local API, and SIGINT/SIGTERM
+  shutdown. Process-level tests use a temporary HOME/socket and a nonexistent
+  serial path; status, metrics, measured performance, and graceful shutdown
+  pass without opening hardware. Core device CLI commands, image upload, offline
+  font/catalog browsing, and Face apply/reset/defaults/import/export/duplicate
+  are present. Face flags preserve saved options and portable selected fonts.
+  Performance reporting, cache inspection/clearing, local-media listing, and
+  daemon idle-image options are connected. Idle restoration is tested as a
+  fallback, preserving saved playback and application timestamps.
+  CLI parity remains incomplete; this binary is not installed over Lumi.
+  Bounded shared performance recording exposes process CPU/RSS/context switches,
+  operation durations/failures, and owner tick durations through the v1 endpoint.
+- `lumi-ui`: desktop foundations now use pinned egui/eframe 0.33.3, including
+  the native window host with X11/Wayland and platform accessibility integration.
+  A desktop controller is now connected to the executable's `gui` command.
+  It runs file operations and device requests on separate background clients,
+  renders coalesced previews as typed pixel buffers, and preserves search/filter
+  state during refresh. Gallery controls include offline fonts, accents, backing
+  colors/opacity/geometry, favorites/tags, import/export, duplicate, and reset.
+  The editor provides layer mutations, undo/redo, grouping, property editing,
+  saved-copy and conflict-checked overwrite, and save/apply feedback. Save errors
+  retain drafts; a successful save remains reported as saved if applying fails.
+  Imported Faces pass asset and mask-budget inspection before publication.
+  Gallery search/category/favorite/tag predicates, selected Face controls,
+  first-run preferences, bounded background IPC/progress, and latest-selection
+  apply coalescing have headless tests. Changing controls returns actions rather
+  than doing device I/O on the UI thread. The native host compiles on Rust 1.88;
+  The integrated desktop/editor draw in isolated headless tests. Full media,
+  native
+  file picking, visual polish, and accessibility qualification remain. This is
+  still a development GUI; no physical display or panel was used to qualify it.
+
+The native Media screen now browses stored images/videos, reports capacity,
+plays selected files, confirms individual deletions, and uploads images with
+rotation/name/progress controls. Library/upload responses are kept separate
+from device status, and file lists carry their media type to prevent stale-tab
+actions. Source-video conversion/positioning and media previews remain open.
+
+The native Overlay screen now supports existing layout selection and individual
+sensor source, position, size, colors, background opacity, and MHz/GHz controls.
+Drafts remain local until explicit Apply, with reload and stale-edit protection.
+Previews use the bounded render worker. The owner validates and preflights before
+changing the panel, commits only against unchanged settings, and restores the
+saved visual after persistence failure. Transport failure retains saved settings
+for recovery. Sensor discovery now leases the shared sampler for a bounded scan
+and lists source channels without starting another panel owner. Discovery leases
+expire when unused. Overlay previews use shared service metrics and refresh
+periodically; offline hardware readings remain unavailable, while local clock
+previews continue. Face gallery/editor previews retain the reference's fixed
+sample values and render only when selections or edits change. Periodic rendering waits for pending work instead
+of continually superseding a slow response. Remaining setup controls and preview
+resource qualification is still open. Minimized windows now pause periodic
+preview work and resume it on return without applying a Face.
+
+The editor now has a preview canvas with authored-layer handles, a snap grid,
+drag-on-release commits, keyboard nudging, and undo/redo/reordering shortcuts.
+Group anchors preserve their internal origins. A headless pointer-and-keyboard
+test performs a drag and Ctrl-Z through the actual egui interaction path.
+Structured layer forms now cover authored coordinates/variables, readings, text,
+colors, image dimensions, per-layer background/border controls, and searchable
+embedded/Face font selection. Default appearance/timing controls support font,
+backing, MHz/GHz, AM/PM, and clearing a refresh override in one undoable change.
+Viewing all packaged layers is tested to preserve their drafts and documents.
+Per-layer fonts retain license metadata and reuse matching assets. Palette and
+variable dialogs now retain invalid drafts, validate named references, and reject
+duplicate names/nonfinite numbers. Existing reusable groups can be inserted with
+one undoable change. Further editor visual/accessibility qualification is open.
+
+Current automated validation: **286 Rust tests pass** (plus a separately run optimized-release staging check) and strict workspace
+Clippy passes. These tests cover the new Rust modules; they do not yet replace
+the existing Python test suite or exercise the physical panel.
+
+The workspace requires Rust 1.88 because its current image/compression
+dependencies require that compiler. All targets also pass a locked dependency
+compatibility check on 1.88.0; the current full test run uses stable Rust. CI now includes stable and 1.88.0 native test jobs, with strict
+Clippy and formatting checks on stable.
+
+Remote CI is currently blocked: an explicit workflow dispatch was rejected with
+HTTP 422, “Actions has been disabled for this repository.” Repository permission
+inspection nevertheless reports Actions enabled, and the workflows report
+active. No remote checks or successful CI runs are claimed. Local native tests,
+static analysis, minimum-compiler checks, and clean-archive tests remain the
+available evidence until the GitHub restriction is resolved.
+
+A clean Git source archive of `528878a` passed all 213 tests at that checkpoint
+with Cargo offline and all features enabled, including embedded resources and
+loopback TLS tests. This did not execute Python or contact a physical panel.
+
+The latest full workspace run and strict Clippy include all workspace features,
+including the native desktop dependency path. Cargo resolver 3 keeps newly
+resolved dependencies compatible with the declared minimum compiler; the GUI
+dependency graph required selecting a Rust-1.88-compatible UUID release.
+
+## Known parity gaps
+
+- A one-off comparison rendered all 17 packaged Faces in both implementations.
+  Mean absolute RGBA channel error was 1.077/255 across the catalog. Most of the
+  visible drift is font rasterization and rounded edges; per-Face error ranged
+  from 0.294 to 2.627. The render test checks that every Face produces a frame,
+  but does not assert exact pixel equality. Exact preview / overlay parity is
+  still an exit gate.
+- The native GUI still needs production desktop qualification and an exact clipping / mask golden harness,
+  or on-panel visual qualification. Its frame-refresh and clock-boundary
+  policies are connected to the owner executor and tested through fake panels;
+  no production Rust daemon executable is installed.
+- The Rust settings store supports playback/activity and overlay schemas, and
+  the development executable connects the existing default paths. The complete
+  restore workflow still needs qualification. State validators
+  still need exhaustive Python ISO timestamp fixtures. Application names and
+  identifiers use a Rust Unicode 16 printability table captured from the Python
+  reference, including private-use and separator rejection.
+- The Rust SensorHub runner is connected to the live Face controller and owner
+  executor, with separately cloneable service snapshot handles.
+  Default providers now include lm-sensors and NVIDIA. Exhaustive reference
+  fixtures for channel aliases and preview UI flow remain.
+- USB reset/cooldown recovery and startup retry are implemented through the
+  isolated Linux syscall boundary, but have not been tested on the physical
+  panel. ACK and timing logic also has only fake-I/O coverage. Full restoration
+  after reconnect has fake coverage for local images and all built-in legacy
+  selections and idle-image fallback; physical restore gates remain.
+- The owner executor still needs complete performance
+  fine-grained renderer/transport diagnostics, and the remaining native conversion/cache parity gates. The service
+  loop/executor have not yet been exercised together on
+  the physical device. Remaining CLI commands,
+  release desktop integration, and the remaining desktop workflows
+  are still missing. Explicit reset/re-enumeration and manual-port recovery are
+  connected in the factory but need physical qualification.
+- Native H.264 encoding now produces independently decoded MP4 samples, but
+  other source codecs, GIF disposal/transparency, positioning, complete cache parity, and
+  scaled-image pixel parity remain. Physical playback of native codec output
+  has not been proven. The installed Python app still uses FFmpeg/libx264;
+  the native media path must pass its remaining gates before replacing it.
+- Existing settings, media, Faces, favorites, tags, and applied state have not
+  been migrated or tested from a clean account. The native installer core/runtime exist but full OS activation/migration and a
+  native package install/upgrade still need qualification. Python remains in the
+  reference source tree and installed stable app; the native package has none.
+
+## Immediate next gates
+
+1. Turn the 17-Face Python/Rust image comparison into a reproducible fixture
+   tool. Check geometry, text metrics, per-channel pixels, masks, and protocol
+   payloads; fix visual deltas before declaring renderer parity.
+2. Qualify legacy widget rasterization and unusual custom-layout inputs, finish
+   channel alias fixtures, and complete reconnect/idle-image restoration.
+3. Complete native source-video conversion, GIF edge-case qualification,
+   positioning, and client conversion-cache integration; retain live overlays
+   during preparation and qualify outputs on the supported physical panel.
+4. Finish CLI parity, fine-grained diagnostics, and resource discovery; extend
+   isolated process tests before production hardware testing.
+5. Build the desktop GUI around the qualified Rust models, preserving all
+   existing gallery/editor/media/setup workflows and accessibility behavior.
+6. Keep the existing installer and live Lumi untouched until all parity,
+   restore, package, and hardware gates in the full plan pass.

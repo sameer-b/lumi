@@ -1,0 +1,425 @@
+//! Positioned AVC composition against a 24-Hz black canvas. This deliberately
+//! follows the legacy overlay graph's frame selection and final-timestamp EOF.
+use crate::{
+    decode::{Frame, Frames},
+    position::Geometry,
+};
+use rusty_h264_common::YuvFrame;
+use std::io::{self, Read, Seek, Write};
+fn invalid(message: &str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, message)
+}
+fn validate(geometry: &Geometry, panel: u16, rotation: u16) -> io::Result<()> {
+    geometry.placement(u32::from(panel))?;
+    if panel < 16
+        || !panel.is_multiple_of(2)
+        || usize::from(panel) * usize::from(panel) > 480 * 1920
+        || !matches!(rotation, 0 | 90 | 180 | 270)
+    {
+        return Err(invalid(
+            "Unsupported positioned video geometry or rotation.",
+        ));
+    }
+    Ok(())
+}
+/// Encode positioned AVC MP4 without blocking the panel owner.
+/// # Errors
+/// Returns bounded decode, geometry, composition, or encode errors.
+pub fn encode<R: Read + Seek, W: Write + Seek>(
+    source: R,
+    output: W,
+    geometry: Geometry,
+    panel: u16,
+    rotation: u16,
+) -> io::Result<W> {
+    let frames = Positioned::open(source, geometry, panel, rotation)?;
+    crate::video::encode_mp4(output, frames, panel, panel)
+}
+pub(crate) struct Positioned<R> {
+    source: Frames<R>,
+    next: Option<Frame>,
+    base: i64,
+    tick: u64,
+    current: Option<YuvFrame>,
+    remaining: u64,
+    geometry: Geometry,
+    panel: u16,
+    rotation: u16,
+    container_rotation: u16,
+    done: bool,
+}
+impl<R: Read + Seek> Positioned<R> {
+    pub(crate) fn open(
+        source: R,
+        geometry: Geometry,
+        panel: u16,
+        rotation: u16,
+    ) -> io::Result<Self> {
+        validate(&geometry, panel, rotation)?;
+        let mut source = Frames::open(source)?;
+        let container_rotation = source.movie().rotation_cw;
+        let next = source.next().transpose()?;
+        let base = next.as_ref().map_or(0, |frame| frame.pts);
+        Ok(Self {
+            source,
+            next,
+            base,
+            tick: 0,
+            current: None,
+            remaining: 0,
+            geometry,
+            panel,
+            rotation,
+            container_rotation,
+            done: false,
+        })
+    }
+    fn frame(&mut self) -> io::Result<Option<YuvFrame>> {
+        while self.remaining == 0 {
+            let Some(current) = self.next.take() else {
+                return Ok(None);
+            };
+            self.next = self.source.next().transpose()?;
+            let scale = i128::from(current.timescale);
+            if scale == 0 {
+                return Err(invalid("Invalid source timescale."));
+            }
+            let end = if let Some(next) = &self.next {
+                ((i128::from(next.pts) - i128::from(self.base)) * 24 + scale - 1) / scale
+            } else {
+                (i128::from(current.pts) - i128::from(self.base)) * 24 / scale + 1
+            };
+            let end = u64::try_from(end).map_err(io::Error::other)?;
+            self.remaining = end.saturating_sub(self.tick);
+            if self.remaining == 0 {
+                continue;
+            }
+            let frame = crate::transcode::rotate(current.pixels, self.container_rotation)?;
+            self.current = Some(crate::transcode::rotate(
+                compose(frame, &self.geometry, self.panel)?,
+                self.rotation,
+            )?);
+        }
+        self.tick = self
+            .tick
+            .checked_add(1)
+            .ok_or_else(|| invalid("Output frame count overflow."))?;
+        self.remaining -= 1;
+        Ok(self.current.clone())
+    }
+}
+impl<R: Read + Seek> Iterator for Positioned<R> {
+    type Item = io::Result<YuvFrame>;
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.done {
+            return None;
+        }
+        match self.frame() {
+            Ok(Some(frame)) => Some(Ok(frame)),
+            Ok(None) => {
+                self.done = true;
+                None
+            }
+            Err(error) => {
+                self.done = true;
+                Some(Err(error))
+            }
+        }
+    }
+}
+fn compose(frame: YuvFrame, geometry: &Geometry, panel: u16) -> io::Result<YuvFrame> {
+    let placement = geometry.placement(u32::from(panel))?;
+    // FFmpeg's 4:2:0 overlay aligns both axes to the chroma grid, including
+    // negative coordinates. Keep this distinct from positioned RGBA images.
+    let origin = placement.origin.map(|value| value & !1);
+    let plane = |data: Vec<u8>, divisor: u32, background: u8| -> io::Result<Vec<u8>> {
+        let src_w = u32::try_from(frame.width).map_err(io::Error::other)? / divisor;
+        let src_h = u32::try_from(frame.height).map_err(io::Error::other)? / divisor;
+        let source = image::GrayImage::from_raw(src_w, src_h, data)
+            .ok_or_else(|| invalid("Invalid source plane."))?;
+        let size = placement.size.map(|value| value.div_ceil(divisor));
+        let panel_side = u32::from(panel) / divisor;
+        let [px, py] = origin.map(|value| value / i64::from(divisor));
+        let left = px.max(0);
+        let top = py.max(0);
+        let right = (px + i64::from(size[0])).min(i64::from(panel_side));
+        let bottom = (py + i64::from(size[1])).min(i64::from(panel_side));
+        let mut canvas =
+            image::GrayImage::from_pixel(panel_side, panel_side, image::Luma([background]));
+        if right > left && bottom > top {
+            let convert = |value: i64| u32::try_from(value).map_err(io::Error::other);
+            let sampled = crate::resample::gray_region(
+                &source,
+                size,
+                [
+                    convert(left - px)?,
+                    convert(top - py)?,
+                    convert(right - left)?,
+                    convert(bottom - top)?,
+                ],
+                divisor == 2,
+            )?;
+            for (x, y, pixel) in sampled.enumerate_pixels() {
+                canvas.put_pixel(convert(left)? + x, convert(top)? + y, *pixel);
+            }
+        }
+        Ok(canvas.into_raw())
+    };
+    Ok(YuvFrame {
+        width: usize::from(panel),
+        height: usize::from(panel),
+        y: plane(frame.y, 1, 16)?,
+        u: plane(frame.u, 2, 128)?,
+        v: plane(frame.v, 2, 128)?,
+    })
+}
+/// Encode one positioned GIF pass using the legacy black-canvas EOF policy.
+/// # Errors
+/// Returns bounded decode, geometry, composition, or encode errors.
+pub fn encode_gif<R: std::io::BufRead + Seek, W: Write + Seek>(
+    source: R,
+    output: W,
+    geometry: Geometry,
+    panel: u16,
+    rotation: u16,
+) -> io::Result<W> {
+    let frames = PositionedGif::open(source, geometry, panel, rotation)?;
+    crate::video::encode_mp4(output, frames, panel, panel)
+}
+struct PositionedGif<'a> {
+    source: image::Frames<'a>,
+    next: Option<image::Frame>,
+    geometry: Geometry,
+    panel: u16,
+    rotation: u16,
+    elapsed: u64,
+    tick: u64,
+    remaining: u64,
+    current: Option<YuvFrame>,
+    read: u64,
+    done: bool,
+    deadline: std::time::Instant,
+}
+impl<'a> PositionedGif<'a> {
+    fn open<R: std::io::BufRead + Seek + 'a>(
+        source: R,
+        geometry: Geometry,
+        panel: u16,
+        rotation: u16,
+    ) -> io::Result<Self> {
+        use image::{AnimationDecoder, ImageDecoder};
+        validate(&geometry, panel, rotation)?;
+        let mut decoder = image::codecs::gif::GifDecoder::new(source).map_err(io::Error::other)?;
+        let mut limits = image::Limits::default();
+        limits.max_image_width = Some(65_535);
+        limits.max_image_height = Some(65_535);
+        limits.max_alloc = Some(512 * 1024 * 1024);
+        decoder.set_limits(limits).map_err(io::Error::other)?;
+        let mut source = decoder.into_frames();
+        let next = source.next().transpose().map_err(io::Error::other)?;
+        Ok(Self {
+            source,
+            next,
+            geometry,
+            panel,
+            rotation,
+            elapsed: 0,
+            tick: 0,
+            remaining: 0,
+            current: None,
+            read: 0,
+            done: false,
+            deadline: std::time::Instant::now() + std::time::Duration::from_secs(600),
+        })
+    }
+    fn frame(&mut self) -> io::Result<Option<YuvFrame>> {
+        while self.remaining == 0 {
+            if self.read >= 1_000_000 || std::time::Instant::now() >= self.deadline {
+                return Err(invalid(
+                    "GIF exceeds source-frame or conversion-time limit.",
+                ));
+            }
+            let Some(frame) = self.next.take() else {
+                return Ok(None);
+            };
+            self.read += 1;
+            self.next = self.source.next().transpose().map_err(io::Error::other)?;
+            let (numerator, denominator) = frame.delay().numer_denom_ms();
+            let delay = u64::from(numerator) / u64::from(denominator.max(1));
+            let delay = if delay < 10 { 100 } else { delay };
+            let end = if self.next.is_some() {
+                self.elapsed
+                    .checked_add(delay * 24)
+                    .ok_or_else(|| invalid("GIF duration overflow."))?
+                    .div_ceil(1000)
+            } else {
+                self.elapsed / 1000 + 1
+            };
+            self.elapsed = self
+                .elapsed
+                .checked_add(delay * 24)
+                .ok_or_else(|| invalid("GIF duration overflow."))?;
+            self.remaining = end.saturating_sub(self.tick);
+            if self.remaining == 0 {
+                continue;
+            }
+            let rgb = image::DynamicImage::ImageRgba8(frame.into_buffer()).to_rgb8();
+            self.current = Some(crate::transcode::rotate(
+                compose(
+                    crate::frames::rgb_to_i420(&rgb)?,
+                    &self.geometry,
+                    self.panel,
+                )?,
+                self.rotation,
+            )?);
+        }
+        self.remaining -= 1;
+        self.tick = self
+            .tick
+            .checked_add(1)
+            .ok_or_else(|| invalid("GIF frame count overflow."))?;
+        Ok(self.current.clone())
+    }
+}
+impl Iterator for PositionedGif<'_> {
+    type Item = io::Result<YuvFrame>;
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.done {
+            return None;
+        }
+        match self.frame() {
+            Ok(Some(frame)) => Some(Ok(frame)),
+            Ok(None) => {
+                self.done = true;
+                None
+            }
+            Err(error) => {
+                self.done = true;
+                Some(Err(error))
+            }
+        }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::Value;
+    use std::io::Cursor;
+    fn input(name: &str) -> &'static [u8] {
+        match name {
+            "avc-5fps.mp4" => include_bytes!("../fixtures/avc-5fps.mp4"),
+            "avc-24fps.mp4" => include_bytes!("../fixtures/avc-24fps.mp4"),
+            "avc-30fps.mp4" => include_bytes!("../fixtures/avc-30fps.mp4"),
+            "avc-60fps.mp4" => include_bytes!("../fixtures/avc-60fps.mp4"),
+            "avc-vfr.mp4" => include_bytes!("../fixtures/avc-vfr.mp4"),
+            _ => panic!("Unknown reference source"),
+        }
+    }
+    fn expected(name: &str) -> &'static [u8] {
+        match name {
+            "positioned-5fps.i420" => include_bytes!("../fixtures/positioned-5fps.i420"),
+            "positioned-24fps.i420" => include_bytes!("../fixtures/positioned-24fps.i420"),
+            "positioned-30fps.i420" => include_bytes!("../fixtures/positioned-30fps.i420"),
+            "positioned-60fps.i420" => include_bytes!("../fixtures/positioned-60fps.i420"),
+            "positioned-vfr.i420" => include_bytes!("../fixtures/positioned-vfr.i420"),
+            "positioned-crop.i420" => include_bytes!("../fixtures/positioned-crop.i420"),
+            "positioned-rotate.i420" => include_bytes!("../fixtures/positioned-rotate.i420"),
+            "positioned-upscaled.i420" => include_bytes!("../fixtures/positioned-upscaled.i420"),
+            "positioned-fractional.i420" => {
+                include_bytes!("../fixtures/positioned-fractional.i420")
+            }
+            "positioned-scaled.i420" => include_bytes!("../fixtures/positioned-scaled.i420"),
+            _ => panic!("Unknown positioned reference"),
+        }
+    }
+    #[test]
+    fn positioned_gif_preserves_reference_final_timestamp_and_colors() {
+        let fixture: Value =
+            serde_json::from_str(include_str!("../fixtures/positioned-video.json")).unwrap();
+        let case = fixture["cases"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|v| v["input"] == "variable-delay.gif")
+            .unwrap();
+        let frames = PositionedGif::open(
+            Cursor::new(include_bytes!("../fixtures/variable-delay.gif")),
+            Geometry::from_value(&case["geometry"]).unwrap(),
+            32,
+            0,
+        )
+        .unwrap();
+        let mut actual = Vec::new();
+        let mut count = 0;
+        for frame in frames {
+            let frame = frame.unwrap();
+            actual.extend(frame.y);
+            actual.extend(frame.u);
+            actual.extend(frame.v);
+            count += 1;
+        }
+        assert_eq!(count, case["frames"].as_u64().unwrap());
+        let reference = include_bytes!("../fixtures/positioned-gif.i420");
+        assert_eq!(actual.len(), reference.len());
+        let error = actual
+            .iter()
+            .zip(reference)
+            .map(|(a, b)| a.abs_diff(*b))
+            .max()
+            .unwrap();
+        assert!(
+            u64::from(error) <= case["max_channel_error"].as_u64().unwrap(),
+            "maximum plane error {error}"
+        );
+    }
+    #[test]
+    fn positioned_avc_timing_crop_chroma_alignment_and_rotation_match_reference() {
+        let fixture: Value =
+            serde_json::from_str(include_str!("../fixtures/positioned-video.json")).unwrap();
+        for case in fixture["cases"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|case| case["input"] != "variable-delay.gif")
+        {
+            let geometry = Geometry::from_value(&case["geometry"]).unwrap();
+            let panel = u16::try_from(case["panel"].as_u64().unwrap()).unwrap();
+            let rotation = u16::try_from(case["rotation"].as_u64().unwrap()).unwrap();
+            let frames = Positioned::open(
+                Cursor::new(input(case["input"].as_str().unwrap())),
+                geometry,
+                panel,
+                rotation,
+            )
+            .unwrap();
+            let mut actual = Vec::new();
+            let mut count = 0;
+            for frame in frames {
+                let frame = frame.unwrap();
+                actual.extend(frame.y);
+                actual.extend(frame.u);
+                actual.extend(frame.v);
+                count += 1;
+            }
+            let expected = expected(case["expected"].as_str().unwrap());
+            assert_eq!(
+                count,
+                case["frames"].as_u64().unwrap(),
+                "{}",
+                case["expected"]
+            );
+            assert_eq!(actual.len(), expected.len());
+            let error = actual
+                .iter()
+                .zip(expected)
+                .map(|(a, b)| a.abs_diff(*b))
+                .max()
+                .unwrap_or(0);
+            assert!(
+                u64::from(error) <= case["max_channel_error"].as_u64().unwrap(),
+                "{}: maximum plane error {error}",
+                case["expected"]
+            );
+        }
+    }
+}

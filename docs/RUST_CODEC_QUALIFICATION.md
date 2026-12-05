@@ -1,0 +1,128 @@
+# Native codec qualification
+
+The `lumi-media` codec path is under qualification. It is not yet a replacement
+for the installed app's complete media conversion pipeline.
+
+## Current implementation
+
+- Native movie previews preserve the existing 10-fps, 72-frame short loop with
+  shared duplicate frames and bounded 520-pixel thumbnails. The first-frame
+  poster and 10-fps loop match independent RGBA captures within three channel
+  values; this does not establish arbitrary color/scaling equivalence. GIF
+  previews preserve full composited frame sequences up to an explicit
+  96-MiB/4096-frame bound, variable delays, finite/infinite repeats and the final
+  frame. Qt timing/repeat observations are recorded in
+  `rust/media/fixtures/GIF-PREVIEW-REFERENCE.md`. Hidden/minimized media does no
+  animation rendering; superseded/closed decoder jobs stop between frames.
+
+- Positioned AVC/GIF conversion streams into the native encoder and follows the
+  reference black-canvas overlay's EOF, 24-Hz timestamps, crop/chroma alignment,
+  scaling and mounting rotation. The 11 committed I420 references were recaptured
+  independently with FFmpeg on 2026-12-04 and every reference file matched exactly.
+  Rust timing/frame counts and unscaled planes match exactly. Scaled cases differ
+  by at most three values per channel; positioned GIF conversion differs by at
+  most two. These are bounded regression checks, not proof of exact scaling/color
+  parity. Source fingerprints are checked even on converted-cache hits, and
+  preparation finishes before the single upload request.
+  Native video/GIF first-frame previews are connected to the same framing canvas.
+  The AVC poster matches its independent RGBA capture within three channel values;
+  arbitrary color metadata and broader animation/disposal cases remain gates.
+
+- Positioned image composition now has a pure Rust bounded bicubic region
+  sampler, stable integer offsets, paste/alpha semantics, circular clipping,
+  and mounting rotation. All 48 captured composed RGBA fixtures and 41 additional
+  resize/crop fixtures match Pillow 13 byte-for-byte, including arbitrary alpha
+  and single-axis inputs. Circle masks match 69 reference odd/even/panel sizes.
+  A huge-zoom test exercises visible-region sampling without allocating the
+  conceptual enlarged image. The image path is now connected to a coalesced
+  native media preview/canvas and leased apply, including stale-source rejection.
+  Positioned video is connected separately below; animated previews and broader
+  image/color cases remain open.
+
+- Development CLI/desktop clients now use leased native conversion outputs for
+  GIF and AVC MP4. Conversion runs outside the owner executor, and a lease spans
+  preparation through upload. Tests cover cache reuse and failed-conversion
+  isolation; this does not establish physical panel playback, arbitrary source
+  codec compatibility, or scaled-pixel equivalence.
+
+- H.264: `rusty_h264-encoder` 0.17.4, Constrained Baseline, I420, 24 fps,
+  2.4 Mbps target. The scalar Rust path is selected explicitly; assembly and
+  the crate's process-wide allocator feature are disabled.
+- MP4: `mp4` 0.14.0, one AVC video track, no audio, explicit sync samples and
+  one tick per frame at a 24 Hz track timescale.
+- Encoding streams frames rather than collecting a whole source video. Output
+  is limited to 512 MiB, encoding to 600 seconds, and sample tables to one
+  million frames. The latter bounds metadata growth independently of compressed
+  byte size and still permits over eleven hours at the output frame rate.
+- Image upload: Rust decoders, clockwise rotation, aspect-preserving thumbnails
+  without enlargement, JPEG quality 92 and 4:2:0 sampling. Thumbnail dimensions
+  and unscaled rotation/BGRA buffers have captured Python reference fixtures.
+- GIF prototype: one-pass streaming decode, fixed-size scaling, clockwise
+  rotation, limited-range BT.601 conversion, and constant-rate frame selection.
+  Its variable-delay regression fixture includes zero/10/20 ms delays and a
+  long hold. The native and reference clips both produce 45 frames with the
+  same color sequence; captured luma values agree within one byte. This does
+  not yet qualify arbitrary GIF disposal/transparency or scaled pixels.
+- Conversion cache: serialized leases, SHA-256 verification, atomic output and
+  metadata publication, changed-source detection, 128-entry/512 MiB pruning,
+  and failure cleanup. Native recipes have a separate key namespace so they
+  cannot reuse old libx264 output during qualification.
+
+Encoder configuration and implementation were checked in the upstream
+[encoder source](https://github.com/remade-with-rust/rusty_h264) and the downloaded
+crate sources. Dependency feature inspection confirms the codec route does not
+enable `rusty_h264-accel` or `rusty_alloc`.
+
+## Recorded independent check
+
+On 2026-12-03, the qualification example generated a 48-frame moving gradient
+at 480x480. The output was 62,369 bytes, with encoding taking 0.135 seconds on
+the development machine. This is a synthetic correctness check, not a general
+performance comparison.
+
+FFprobe reported H.264 Constrained Baseline, yuv420p, 480x480, 24/1 fps,
+48 frames, and a 2.000-second duration. FFmpeg decoded every frame without
+reporting errors. The complete decoded I420 stream matched the Rust decoder's
+output byte for byte using `cmp`.
+
+Reproduce with a new empty output directory:
+
+```sh
+mkdir -p /tmp/lumi-codec-check
+cargo run --release -p lumi-media --example qualify_encoder -- /tmp/lumi-codec-check/pattern.mp4
+ffprobe -v error -select_streams v:0 \
+  -show_entries stream=codec_name,profile,width,height,pix_fmt,avg_frame_rate,nb_frames \
+  -show_entries format=duration,size -of json /tmp/lumi-codec-check/pattern.mp4
+ffmpeg -v error -i /tmp/lumi-codec-check/pattern.mp4 -an \
+  -pix_fmt yuv420p -f rawvideo /tmp/lumi-codec-check/pattern.ffmpeg-i420
+cmp /tmp/lumi-codec-check/pattern.mp4.rust-i420 /tmp/lumi-codec-check/pattern.ffmpeg-i420
+```
+
+FFmpeg is used here only as an independent verification tool. The native
+encoder and its unit tests do not execute FFmpeg or Python.
+
+## Remaining gates
+
+The native AVC input path now has committed synthetic High-profile/B-frame,
+trimmed-edit, 5/24/30/60-fps, and variable-rate fixtures. Decoded pixels and
+unscaled CFR selection match independently captured FFmpeg output byte for byte.
+The VFR fixture caught and now guards against using decode-order durations for
+presentation-order frames. MP4 inspection rejects fragmented/non-AVC input and
+bounds input bytes, metadata, sample tables, offsets, and NAL sizes. Decoder
+reference memory and presentation reordering are also bounded. `qualify_video`
+converts an AVC MP4 offline without opening a panel. This qualifies the recorded
+fixtures, not arbitrary AVC input or scaled-image equivalence.
+
+- Decode and normalize current supported video inputs with bounded memory;
+  broaden GIF disposal, transparency, timing, and malicious-input coverage.
+- Preserve source timestamps, frame-rate conversion, crop/positioning,
+  rotation, color conversion, conversion-cache leases, and metadata handling.
+- Compare scaled image pixels and encoded-image appearance against reference
+  fixtures. The current Catmull-Rom resampling path has not been declared
+  pixel-equivalent to Pillow's complete reduction/resampling pipeline.
+- Compare real clips and edge cases against the stable pipeline, including
+  short/long durations, motion, high-detail sources, corrupt inputs and errors.
+- Qualify the produced MP4 on the physical supported panel, including looping,
+  overlay persistence, suspend/resume, and restore after service restart.
+
+The complete media port is not finished until these gates pass.

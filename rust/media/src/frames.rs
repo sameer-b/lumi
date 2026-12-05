@@ -1,0 +1,289 @@
+//! Bounded native source-frame preparation. Timing/resampling is under qualification.
+
+use image::{AnimationDecoder, DynamicImage, ImageDecoder, Limits, RgbImage};
+use rusty_h264_common::YuvFrame;
+use std::io::{self, BufRead, Seek, Write};
+use std::time::{Duration, Instant};
+
+/// Encode one pass through an animated GIF, retaining only the decoder's
+/// disposal canvas and current prepared frame. GIF loop counts are ignored.
+///
+/// This is a qualification API: `FFmpeg` timing/scaling equivalence and panel
+/// playback must pass before it replaces production media conversion.
+///
+/// # Errors
+/// Returns malformed-input, resource, geometry, rotation, and encoder errors.
+pub fn encode_gif<R: BufRead + Seek, W: Write + Seek>(
+    source: R,
+    output: W,
+    width: u16,
+    height: u16,
+    rotate: u16,
+) -> io::Result<W> {
+    dimensions(width, height)?;
+    if !matches!(rotate, 0 | 90 | 180 | 270) {
+        return Err(invalid("Invalid rotation."));
+    }
+    let mut decoder = image::codecs::gif::GifDecoder::new(source).map_err(io::Error::other)?;
+    let mut limits = Limits::default();
+    limits.max_image_width = Some(65_535);
+    limits.max_image_height = Some(65_535);
+    limits.max_alloc = Some(512 * 1024 * 1024);
+    decoder.set_limits(limits).map_err(io::Error::other)?;
+    let frames = GifFrames {
+        source: decoder.into_frames(),
+        current: None,
+        remaining: 0,
+        end_ticks: 0,
+        tick: 0,
+        read: 0,
+        width,
+        height,
+        rotate,
+        done: false,
+        deadline: Instant::now() + Duration::from_secs(600),
+    };
+    let (output_width, output_height) = if matches!(rotate, 90 | 270) {
+        (height, width)
+    } else {
+        (width, height)
+    };
+    crate::video::encode_mp4(output, frames, output_width, output_height)
+}
+
+struct GifFrames<'a> {
+    source: image::Frames<'a>,
+    current: Option<YuvFrame>,
+    remaining: u64,
+    // Milliseconds multiplied by 24; output timestamps advance by 1000.
+    end_ticks: u64,
+    tick: u64,
+    read: u64,
+    width: u16,
+    height: u16,
+    rotate: u16,
+    done: bool,
+    deadline: Instant,
+}
+
+impl Iterator for GifFrames<'_> {
+    type Item = io::Result<YuvFrame>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.done {
+            return None;
+        }
+        let result = self.frame();
+        match result {
+            Ok(Some(frame)) => Some(Ok(frame)),
+            Ok(None) => {
+                self.done = true;
+                None
+            }
+            Err(error) => {
+                self.done = true;
+                Some(Err(error))
+            }
+        }
+    }
+}
+
+impl GifFrames<'_> {
+    fn frame(&mut self) -> io::Result<Option<YuvFrame>> {
+        while self.remaining == 0 {
+            if self.read >= 1_000_000 || Instant::now() >= self.deadline {
+                return Err(invalid(
+                    "GIF exceeds source-frame or conversion-time limit.",
+                ));
+            }
+            let Some(frame) = self.source.next() else {
+                return Ok(None);
+            };
+            let frame = frame.map_err(io::Error::other)?;
+            self.read += 1;
+            let (numerator, denominator) = frame.delay().numer_denom_ms();
+            let delay_ms = u64::from(numerator) / u64::from(denominator.max(1));
+            // The reference demuxer defaults zero-delay GIF frames to 100 ms;
+            // a one-centisecond frame retains its explicit 10 ms duration.
+            let delay_ms = if delay_ms < 10 { 100 } else { delay_ms };
+            self.end_ticks = self
+                .end_ticks
+                .checked_add(delay_ms * 24)
+                .ok_or_else(|| invalid("GIF duration overflow."))?;
+            // Match the reference constant-frame-rate drift thresholds and
+            // nearest-even duplication count for contiguous GIF timestamps.
+            // Short frames are retained until drift is more than 1.1 frames.
+            let delta = i128::from(self.end_ticks) - i128::from(self.tick);
+            self.remaining = if delta < -1100 {
+                0
+            } else if delta > 1100 {
+                let whole = u64::try_from(delta / 1000).map_err(io::Error::other)?;
+                let fraction = delta % 1000;
+                whole + u64::from(fraction > 500 || (fraction == 500 && whole % 2 != 0))
+            } else {
+                1
+            };
+            if self.remaining == 0 {
+                continue;
+            }
+            let image = DynamicImage::ImageRgba8(frame.into_buffer()).to_rgb8();
+            let scaled = image::imageops::resize(
+                &image,
+                u32::from(self.width),
+                u32::from(self.height),
+                image::imageops::FilterType::Triangle,
+            );
+            let scaled = match self.rotate {
+                90 => image::imageops::rotate90(&scaled),
+                180 => image::imageops::rotate180(&scaled),
+                270 => image::imageops::rotate270(&scaled),
+                _ => scaled,
+            };
+            self.current = Some(rgb_to_i420(&scaled)?);
+        }
+        self.tick += 1000;
+        self.remaining -= 1;
+        Ok(self.current.clone())
+    }
+}
+
+/// Convert RGB to limited-range BT.601 I420 with 2x2 box chroma reduction.
+///
+/// # Errors
+/// Rejects odd, zero, or oversized panel-frame dimensions.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Explicit clamping to byte range.
+pub fn rgb_to_i420(image: &RgbImage) -> io::Result<YuvFrame> {
+    let width = u16::try_from(image.width()).map_err(io::Error::other)?;
+    let height = u16::try_from(image.height()).map_err(io::Error::other)?;
+    dimensions(width, height)?;
+    let width = usize::from(width);
+    let height = usize::from(height);
+    let mut frame = YuvFrame::black(width, height);
+    for y in (0..height).step_by(2) {
+        for x in (0..width).step_by(2) {
+            let mut rgb = [0_i32; 3];
+            for dy in 0..2 {
+                for dx in 0..2 {
+                    let index = (y + dy) * width + x + dx;
+                    let pixel = &image.as_raw()[index * 3..index * 3 + 3];
+                    let [r, g, b] = [
+                        i32::from(pixel[0]),
+                        i32::from(pixel[1]),
+                        i32::from(pixel[2]),
+                    ];
+                    frame.y[index] = (((16829 * r + 33039 * g + 6416 * b + 32768) >> 16) + 16)
+                        .clamp(16, 235) as u8;
+                    rgb[0] += r;
+                    rgb[1] += g;
+                    rgb[2] += b;
+                }
+            }
+            let [r, g, b] = rgb;
+            let index = (y / 2) * (width / 2) + x / 2;
+            frame.u[index] =
+                (((-9714 * r - 19071 * g + 28784 * b + 131_072) >> 18) + 128).clamp(16, 240) as u8;
+            frame.v[index] =
+                (((28784 * r - 24103 * g - 4681 * b + 131_072) >> 18) + 128).clamp(16, 240) as u8;
+        }
+    }
+    Ok(frame)
+}
+
+fn dimensions(width: u16, height: u16) -> io::Result<()> {
+    if width < 16
+        || height < 16
+        || !width.is_multiple_of(2)
+        || !height.is_multiple_of(2)
+        || usize::from(width) * usize::from(height) > 480 * 1920
+    {
+        return Err(invalid("Frames must have even supported panel dimensions."));
+    }
+    Ok(())
+}
+fn invalid(message: &str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, message)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Cursor;
+
+    #[test]
+    fn rgb_primaries_have_limited_range_bt601_values() {
+        for (rgb, expected) in [
+            ([0, 0, 0], [16, 128, 128]),
+            ([255, 255, 255], [235, 128, 128]),
+            ([255, 0, 0], [81, 90, 240]),
+            ([0, 255, 0], [145, 54, 34]),
+            ([0, 0, 255], [41, 240, 110]),
+        ] {
+            let frame = rgb_to_i420(&RgbImage::from_pixel(16, 16, image::Rgb(rgb))).unwrap();
+            assert!(frame.y.iter().all(|value| *value == expected[0]));
+            assert!(frame.u.iter().all(|value| *value == expected[1]));
+            assert!(frame.v.iter().all(|value| *value == expected[2]));
+        }
+        assert!(rgb_to_i420(&RgbImage::new(17, 16)).is_err());
+    }
+
+    #[test]
+    fn variable_delays_match_captured_reference_frame_selection() {
+        let decoder = image::codecs::gif::GifDecoder::new(Cursor::new(include_bytes!(
+            "../fixtures/variable-delay.gif"
+        )))
+        .unwrap();
+        let frames = GifFrames {
+            source: decoder.into_frames(),
+            current: None,
+            remaining: 0,
+            end_ticks: 0,
+            tick: 0,
+            read: 0,
+            width: 16,
+            height: 16,
+            rotate: 0,
+            done: false,
+            deadline: Instant::now() + Duration::from_secs(10),
+        };
+        let expected: Vec<u8> =
+            serde_json::from_str(include_str!("../fixtures/variable-delay-luma.json")).unwrap();
+        let actual: Vec<_> = frames.map(|frame| frame.unwrap().y[0]).collect();
+        assert_eq!(actual.len(), expected.len());
+        for (index, (actual, expected)) in actual.into_iter().zip(expected).enumerate() {
+            assert!(
+                actual.abs_diff(expected) <= 1,
+                "frame {index}: {actual} != {expected}"
+            );
+        }
+    }
+
+    #[test]
+    fn gif_is_read_once_and_resampled_without_collecting_whole_animation() {
+        let mut bytes = Vec::new();
+        {
+            let mut encoder = image::codecs::gif::GifEncoder::new(&mut bytes);
+            encoder
+                .set_repeat(image::codecs::gif::Repeat::Infinite)
+                .unwrap();
+            for rgb in [[255, 0, 0, 255], [0, 0, 255, 255]] {
+                encoder
+                    .encode_frame(image::Frame::from_parts(
+                        image::RgbaImage::from_pixel(16, 32, image::Rgba(rgb)),
+                        0,
+                        0,
+                        image::Delay::from_numer_denom_ms(250, 1),
+                    ))
+                    .unwrap();
+            }
+        }
+        let output = encode_gif(Cursor::new(bytes), Cursor::new(Vec::new()), 16, 32, 90)
+            .unwrap()
+            .into_inner();
+        let mut mp4 =
+            mp4::Mp4Reader::read_header(Cursor::new(&output), output.len() as u64).unwrap();
+        assert_eq!(mp4.sample_count(1).unwrap(), 12);
+        let track = &mp4.tracks()[&1];
+        assert_eq!((track.width(), track.height()), (32, 16));
+        assert!(mp4.read_sample(1, 12).unwrap().is_some());
+    }
+}
