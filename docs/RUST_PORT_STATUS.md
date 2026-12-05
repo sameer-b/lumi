@@ -12,7 +12,7 @@ only qualified application and the panel's only production owner.
   tested GNOME/NVIDIA desktop. A forced X11 `GLXBadFBConfig` was found and corrected
   with a one-time fresh-process software-rendering fallback for graphics errors.
   The Wayland, explicit software-X11, and automatic-X11 captures are byte-identical.
-  No capture or panel startup is enabled by the normal qualification example.
+  The example never starts a panel owner; capture is excluded from normal builds.
   See `RUST_DESKTOP_QUALIFICATION.md` for the sample and limits. This is not
   full interactive/visual parity or physical panel qualification.
 
