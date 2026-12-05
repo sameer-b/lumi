@@ -56,4 +56,10 @@ cargo run -p lumi-ui --example qualify_desktop --features desktop-qualification 
 The synthetic `rust/media/fixtures/avc-5fps.mp4` passed this real-window check on
 2026-12-04. The capture shows the video first frame, pan/zoom controls and explicit
 positioned apply; no owner was started and no panel was contacted. This does not
-qualify animated previews or physical playback.
+qualify arbitrary animated sources or physical playback.
+
+The animated AVC and finite-GIF paths were also captured in real isolated windows
+on 2026-12-05, using `avc-5fps.mp4` and `preview-repeat-two.gif`. These calls use the
+same `--video` qualification path, close automatically and cannot start an owner.
+Headless tests independently exercise frame advancement, finite completion,
+hidden-preview idleness, typed source identity and apply availability.

@@ -1,11 +1,32 @@
 # Rust port status
 
 This is a progress ledger for [`RUST_PORT_PLAN.md`](RUST_PORT_PLAN.md). The
-`port/full-rust` branch is an active rewrite and is not installable or ready to
-replace the current Lumi package. The existing Python application remains the
+`port/full-rust` branch is an active rewrite and is not ready to replace the current Lumi
+package. Native package candidates are qualified in isolated profiles only. The existing Python application remains the
 only qualified application and the panel's only production owner.
 
 ## Rust workspace today
+
+- Native AVC previews now animate the reference UI's bounded 10-fps/72-frame
+  loop. Frames are thumbnailed to a 520-pixel maximum edge, and duplicate CFR
+  frames share allocations. A 10-fps independent RGBA reference matches within
+  the already documented three-value color-rounding bound. Superseded/closed
+  workers cancel source decoding between frames. Rendering advances only on
+  visible media draws and stays idle while hidden/minimized; Apply remains
+  available during animation when the shown geometry is current.
+  GIF previews preserve composited frames, per-frame holds, absent/finite/infinite
+  repeat metadata, and final-frame completion. Isolated Qt observations establish
+  sub-20ms→100ms preview holds and repeat-one→two-pass behavior. The GIF cache is
+  bounded to 96 MiB/4096 thumbnails and rejects overflow explicitly rather than
+  silently truncating. Real isolated movie and GIF window captures passed with
+  owner startup disabled. Broader codec/color/disposal qualification remains.
+- Native serial message writes preserve the reference's absolute three-second
+  write budget even across positive short writes/EINTR, restore read timeouts,
+  and route generic flush through bounded output-queue polling. Tests exercise
+  a steadily progressing but over-deadline device, zero writes and disconnects.
+  This has not been installed over the production Python application and does
+  not establish recovery of the currently unresponsive physical panel; see
+  `MAINTAINER_ISSUES.md` for the failed remote-recovery evidence.
 
 - Positioned AVC/GIF preparation now follows the legacy 24-Hz black-canvas
   composition path, including final-presentation-timestamp EOF, chroma-aligned
@@ -18,7 +39,7 @@ only qualified application and the panel's only production owner.
   can load a video/GIF first-frame preview, pan/zoom it and explicitly apply it;
   media types are kept distinct to prevent applying a stale image as a video.
   A real isolated native-window video capture passed with owner startup disabled.
-  Animated playback and broader color/codec qualification remain open.
+  Broader color/codec/disposal qualification remains open.
 
 - Media image framing is connected end to end: a typed/coalesced worker retains
   one decoded source; the canvas supports pan, cursor-centered zoom, fit/center,
@@ -29,7 +50,7 @@ only qualified application and the panel's only production owner.
   controls remain reachable in small windows. Headless pointer tests exercise
   real drag/wheel events and verify the exported geometry; a real native window
   capture also rendered the positioned image and live-overlay preview without
-  starting or touching the panel. Animated preview playback remains open.
+  starting or touching the panel. Broader animated-preview qualification remains open.
 
 - Positioned-image primitives now match 48 captured full-RGBA reference cases,
   41 independent bicubic resize/crop cases, and 69 circle-mask hashes. Geometry
@@ -339,7 +360,7 @@ variable dialogs now retain invalid drafts, validate named references, and rejec
 duplicate names/nonfinite numbers. Existing reusable groups can be inserted with
 one undoable change. Further editor visual/accessibility qualification is open.
 
-Current automated validation: **277 Rust tests pass** (plus a separately run optimized-release staging check) and strict workspace
+Current automated validation: **286 Rust tests pass** (plus a separately run optimized-release staging check) and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 

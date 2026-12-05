@@ -67,3 +67,8 @@ scaling/color parity remains open.
 `avc-poster.rgba` captures the first display frame of `avc-5fps.mp4` using
 `ffmpeg -i avc-5fps.mp4 -frames:v 1 -pix_fmt rgba -f rawvideo avc-poster.rgba`.
 The native limited-range BT.601 conversion matches within three channel values.
+
+The short animated preview reference `avc-preview-10fps.rgba` uses
+`ffmpeg -i avc-5fps.mp4 -r 10 -frames:v 72 -pix_fmt rgba -f rawvideo avc-preview-10fps.rgba`.
+The one-second 5-fps source yields ten preview frames. Native frame selection
+and counts match; limited-range RGB rounding remains bounded by three values.

@@ -8,6 +8,9 @@ struct Loaded {
     path: PathBuf,
     geometry: Geometry,
     fingerprint: String,
+    frame_count: usize,
+    frame_delays: Arc<[std::time::Duration]>,
+    plays: Option<u32>,
 }
 #[derive(Default)]
 pub(super) struct Framing {
@@ -18,6 +21,11 @@ pub(super) struct Framing {
     texture: Option<egui::TextureHandle>,
     error: Option<String>,
     drag_origin: Option<[f64; 2]>,
+    frame: usize,
+    cycles: u32,
+    finished: bool,
+    next_frame: Option<std::time::Instant>,
+    rendered_geometry: Option<Geometry>,
 }
 impl Framing {
     pub(super) fn load(
@@ -46,6 +54,11 @@ impl Framing {
         self.texture = None;
         self.error = None;
         self.drag_origin = None;
+        self.frame = 0;
+        self.cycles = 0;
+        self.finished = false;
+        self.next_frame = None;
+        self.rendered_geometry = None;
         Ok(())
     }
     fn request(&mut self) -> Result<(), String> {
@@ -57,11 +70,12 @@ impl Framing {
         self.worker
             .as_ref()
             .ok_or("Media preview is unavailable.")?
-            .request(
+            .request_frame(
                 self.token,
                 loaded.path.clone(),
                 Some(loaded.geometry.clone()),
                 loaded.kind,
+                self.frame,
             )
     }
     fn poll(&mut self, context: &egui::Context) {
@@ -73,12 +87,16 @@ impl Framing {
         }
         match frame.result {
             Ok(rendered) => {
+                self.rendered_geometry = Some(rendered.geometry.clone());
                 if let Some((path, kind)) = self.pending_path.take() {
                     self.loaded = Some(Loaded {
                         kind,
                         path,
                         geometry: rendered.geometry,
                         fingerprint: rendered.fingerprint,
+                        frame_count: rendered.frame_count,
+                        frame_delays: rendered.frame_delays,
+                        plays: rendered.plays,
                     });
                 } else if self
                     .loaded
@@ -98,25 +116,79 @@ impl Framing {
                         egui::TextureOptions::LINEAR,
                     ));
                 }
+                let delay = self.frame_delay();
+                self.next_frame
+                    .get_or_insert_with(|| std::time::Instant::now() + delay);
                 self.error = None;
             }
             Err(error) => self.error = Some(error),
         }
     }
     pub(super) fn parameters(&self, rotation: u16, kind: Kind) -> Option<Value> {
-        if self.worker.as_ref().is_some_and(MediaPreview::is_busy) || self.error.is_some() {
+        if self.error.is_some() {
             return None;
         }
         let loaded = self.loaded.as_ref()?;
-        if loaded.kind != kind {
+        if loaded.kind != kind || self.rendered_geometry.as_ref() != Some(&loaded.geometry) {
             return None;
         }
         Some(
             json!({"path":loaded.path,"geometry":loaded.geometry.as_value(),"rotate":rotation,"expected_source":loaded.fingerprint}),
         )
     }
+    fn frame_delay(&self) -> std::time::Duration {
+        self.loaded
+            .as_ref()
+            .and_then(|loaded| loaded.frame_delays.get(self.frame))
+            .copied()
+            .unwrap_or(std::time::Duration::from_millis(100))
+    }
+    fn advance(&mut self) -> Result<(), String> {
+        let loaded = self.loaded.as_ref().ok_or("Load media first.")?;
+        if self.frame + 1 >= loaded.frame_count {
+            self.cycles = self.cycles.saturating_add(1);
+            if loaded.plays.is_some_and(|limit| self.cycles >= limit) {
+                self.finished = true;
+                self.next_frame = None;
+                return Ok(());
+            }
+            self.frame = 0;
+        } else {
+            self.frame += 1;
+        }
+        self.next_frame = Some(std::time::Instant::now() + self.frame_delay());
+        self.request()
+    }
     pub(super) fn show(&mut self, ui: &mut egui::Ui) -> egui::Rect {
         self.poll(ui.ctx());
+        if !self.finished
+            && self.error.is_none()
+            && self
+                .loaded
+                .as_ref()
+                .is_some_and(|loaded| loaded.frame_count > 1)
+            && self.worker.as_ref().is_some_and(|worker| !worker.is_busy())
+            && self
+                .next_frame
+                .is_some_and(|deadline| std::time::Instant::now() >= deadline)
+            && let Err(error) = self.advance()
+        {
+            self.error = Some(error);
+        }
+        if !self.finished
+            && self.error.is_none()
+            && self
+                .loaded
+                .as_ref()
+                .is_some_and(|loaded| loaded.frame_count > 1)
+            && let Some(deadline) = self.next_frame
+        {
+            ui.ctx().request_repaint_after(
+                deadline
+                    .saturating_duration_since(std::time::Instant::now())
+                    .max(std::time::Duration::from_millis(1)),
+            );
+        }
         if let Some(loaded) = &self.loaded {
             ui.label(
                 loaded
@@ -278,6 +350,84 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
     }
+    #[test]
+    fn finite_gif_playback_stops_on_the_last_frame_and_infinite_gifs_keep_looping() {
+        for (bytes, plays) in [
+            (
+                include_bytes!("../../../media/fixtures/preview-once.gif").as_slice(),
+                Some(1),
+            ),
+            (
+                include_bytes!("../../../media/fixtures/preview-repeat-one.gif").as_slice(),
+                Some(2),
+            ),
+            (
+                include_bytes!("../../../media/fixtures/preview-infinite.gif").as_slice(),
+                None,
+            ),
+        ] {
+            let root = tempfile::tempdir().unwrap();
+            let path = root.path().join("animation.gif");
+            std::fs::write(&path, bytes).unwrap();
+            let context = egui::Context::default();
+            let mut framing = Framing::default();
+            framing.load(path, Kind::Video, &context).unwrap();
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+            while framing.loaded.is_none() {
+                framing.poll(&context);
+                assert!(std::time::Instant::now() < deadline);
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+            assert_eq!(framing.loaded.as_ref().unwrap().plays, plays);
+            assert_eq!(framing.frame_delay(), std::time::Duration::from_millis(100));
+            let steps = plays.unwrap_or(3) * 2;
+            for _ in 0..steps {
+                framing.advance().unwrap();
+                while framing.worker.as_ref().unwrap().is_busy() {
+                    assert!(std::time::Instant::now() < deadline);
+                    std::thread::sleep(std::time::Duration::from_millis(2));
+                }
+                framing.poll(&context);
+            }
+            assert_eq!(framing.finished, plays.is_some());
+            assert_eq!(framing.frame, usize::from(plays.is_some()));
+            assert!(framing.parameters(0, Kind::Video).is_some());
+        }
+    }
+
+    #[test]
+    fn movie_animation_runs_only_on_visible_draws_and_keeps_apply_available_during_frame_updates() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("clip.mp4");
+        std::fs::write(
+            &path,
+            include_bytes!("../../../media/fixtures/avc-5fps.mp4"),
+        )
+        .unwrap();
+        let context = egui::Context::default();
+        let mut framing = Framing::default();
+        framing.load(path, Kind::Video, &context).unwrap();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while framing.loaded.is_none() {
+            draw(&context, &mut framing, Vec::new());
+            assert!(std::time::Instant::now() < deadline);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert_eq!(framing.loaded.as_ref().unwrap().frame_count, 10);
+        assert!(framing.parameters(0, Kind::Video).is_some());
+        framing.next_frame = Some(std::time::Instant::now());
+        draw(&context, &mut framing, Vec::new());
+        assert_eq!(framing.frame, 1);
+        assert!(framing.parameters(0, Kind::Video).is_some());
+        let token = framing.token;
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        assert_eq!(framing.token, token); // No window draws means no new render work.
+        assert!(!framing.worker.as_ref().unwrap().is_busy());
+        framing.poll(&context);
+        assert_eq!(framing.frame, 1);
+        assert!(framing.parameters(0, Kind::Image).is_none());
+    }
+
     #[test]
     fn pointer_pan_and_cursor_centered_zoom_export_the_visible_geometry_without_applying() {
         let root = tempfile::tempdir().unwrap();

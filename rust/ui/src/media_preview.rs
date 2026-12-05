@@ -6,7 +6,10 @@ use std::{
     io::{self, Read, Seek, SeekFrom},
     os::unix::fs::OpenOptionsExt,
     path::PathBuf,
-    sync::{Arc, Condvar, Mutex},
+    sync::{
+        Arc, Condvar, Mutex,
+        atomic::{AtomicBool, AtomicU64, Ordering},
+    },
 };
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Kind {
@@ -18,9 +21,13 @@ struct Job {
     token: u64,
     path: PathBuf,
     geometry: Option<Geometry>,
+    frame: usize,
 }
 pub(crate) struct Rendered {
     pub pixels: Vec<u8>,
+    pub frame_count: usize,
+    pub frame_delays: Arc<[std::time::Duration]>,
+    pub plays: Option<u32>,
     pub geometry: Geometry,
     pub fingerprint: String,
 }
@@ -36,6 +43,8 @@ struct State {
     stopped: bool,
 }
 struct Shared {
+    epoch: AtomicU64,
+    closed: AtomicBool,
     state: Mutex<State>,
     wake: Condvar,
 }
@@ -45,7 +54,10 @@ pub(crate) struct MediaPreview {
 struct Source {
     kind: Kind,
     path: PathBuf,
-    image: ImageSource,
+    images: Vec<Arc<ImageSource>>,
+    frame_delays: Arc<[std::time::Duration]>,
+    plays: Option<u32>,
+    dimensions: [u32; 2],
     fingerprint: String,
 }
 fn digest(file: &mut File) -> io::Result<String> {
@@ -67,7 +79,7 @@ fn digest(file: &mut File) -> io::Result<String> {
     file.seek(SeekFrom::Start(0))?;
     Ok(format!("{:x}", hash.finalize()))
 }
-fn load(path: PathBuf, kind: Kind) -> io::Result<Source> {
+fn load(path: PathBuf, kind: Kind, cancelled: &mut dyn FnMut() -> bool) -> io::Result<Source> {
     let mut file = OpenOptions::new()
         .read(true)
         .custom_flags(libc::O_NONBLOCK)
@@ -78,9 +90,21 @@ fn load(path: PathBuf, kind: Kind) -> io::Result<Source> {
         ));
     }
     let fingerprint = digest(&mut file)?;
-    let image = match kind {
-        Kind::Image => ImageSource::read(&mut file)?,
-        Kind::Video => ImageSource::read_video(&mut file)?,
+    let (images, dimensions, frame_delays, plays) = match kind {
+        Kind::Image => {
+            let image = ImageSource::read(&mut file)?;
+            let dimensions = image.dimensions();
+            (
+                vec![Arc::new(image)],
+                dimensions,
+                vec![std::time::Duration::from_millis(100)],
+                Some(1),
+            )
+        }
+        Kind::Video => {
+            let movie = ImageSource::read_video_loop_cancellable(&mut file, cancelled)?;
+            (movie.frames, movie.source, movie.frame_delays, movie.plays)
+        }
     };
     if digest(&mut file)? != fingerprint {
         return Err(io::Error::other(
@@ -90,30 +114,44 @@ fn load(path: PathBuf, kind: Kind) -> io::Result<Source> {
     Ok(Source {
         kind,
         path,
-        image,
+        images,
+        frame_delays: frame_delays.into(),
+        plays,
+        dimensions,
         fingerprint,
     })
 }
-fn render(job: Job, source: &mut Option<Source>) -> io::Result<Rendered> {
+fn render(
+    job: Job,
+    source: &mut Option<Source>,
+    mut cancelled: impl FnMut() -> bool,
+) -> io::Result<Rendered> {
     if job.geometry.is_none()
         || source
             .as_ref()
             .is_none_or(|source| source.path != job.path || source.kind != job.kind)
     {
         *source = None;
-        *source = Some(load(job.path, job.kind)?);
+        *source = Some(load(job.path, job.kind, &mut cancelled)?);
     }
     let source = source
         .as_ref()
         .ok_or_else(|| io::Error::other("Media preview source is unavailable."))?;
-    let dimensions = source.image.dimensions();
+    let dimensions = source.dimensions;
     let geometry = job.geometry.unwrap_or_else(|| Geometry {
         source: dimensions,
         scale: 480.0 / f64::from(dimensions[0].max(dimensions[1])),
         offset: [0.0, 0.0],
     });
-    let pixels = source.image.render(&geometry, 480, 0)?;
+    let image = source
+        .images
+        .get(job.frame.checked_rem(source.images.len()).unwrap_or(0))
+        .ok_or_else(|| io::Error::other("Preview has no frames."))?;
+    let pixels = image.render(&geometry, 480, 0)?;
     Ok(Rendered {
+        frame_count: source.images.len(),
+        frame_delays: Arc::clone(&source.frame_delays),
+        plays: source.plays,
         pixels,
         geometry,
         fingerprint: source.fingerprint.clone(),
@@ -122,6 +160,8 @@ fn render(job: Job, source: &mut Option<Source>) -> io::Result<Rendered> {
 impl MediaPreview {
     pub(crate) fn start(repaint: Arc<dyn Fn() + Send + Sync>) -> io::Result<Self> {
         let shared = Arc::new(Shared {
+            epoch: AtomicU64::new(0),
+            closed: AtomicBool::new(false),
             state: Mutex::default(),
             wake: Condvar::new(),
         });
@@ -153,7 +193,10 @@ impl MediaPreview {
                     };
                     let token = job.token;
                     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                        render(job, &mut source)
+                        render(job, &mut source, || {
+                            worker.closed.load(Ordering::Acquire)
+                                || worker.epoch.load(Ordering::Acquire) != token
+                        })
                     }))
                     .unwrap_or_else(|_| {
                         Err(io::Error::other(
@@ -185,6 +228,16 @@ impl MediaPreview {
         geometry: Option<Geometry>,
         kind: Kind,
     ) -> Result<(), String> {
+        self.request_frame(token, path, geometry, kind, 0)
+    }
+    pub(crate) fn request_frame(
+        &self,
+        token: u64,
+        path: PathBuf,
+        geometry: Option<Geometry>,
+        kind: Kind,
+        frame: usize,
+    ) -> Result<(), String> {
         let mut state = self
             .shared
             .state
@@ -193,11 +246,13 @@ impl MediaPreview {
         if state.stopped {
             return Err("Media preview is closed.".into());
         }
+        self.shared.epoch.store(token, Ordering::Release);
         state.pending = Some(Job {
             kind,
             token,
             path,
             geometry,
+            frame,
         });
         state.completed = None;
         self.shared.wake.notify_one();
@@ -222,6 +277,7 @@ impl MediaPreview {
 }
 impl Drop for MediaPreview {
     fn drop(&mut self) {
+        self.shared.closed.store(true, Ordering::Release);
         let mut state = self
             .shared
             .state
@@ -256,6 +312,21 @@ mod tests {
         let video = wait(&worker).result.unwrap();
         assert_eq!(video.geometry.source, [48, 32]);
         assert_eq!(video.pixels.len(), 480 * 480 * 4);
+        assert_eq!(video.frame_count, 10);
+        worker
+            .request_frame(
+                4,
+                path.clone(),
+                Some(video.geometry.clone()),
+                Kind::Video,
+                8,
+            )
+            .unwrap();
+        let animated = wait(&worker).result.unwrap();
+        assert_ne!(animated.pixels, video.pixels);
+        assert_eq!(animated.fingerprint, video.fingerprint);
+        assert_eq!(animated.geometry, video.geometry);
+        assert!(!worker.is_busy());
         worker
             .request(2, path.clone(), Some(video.geometry), Kind::Image)
             .unwrap();

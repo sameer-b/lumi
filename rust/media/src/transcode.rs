@@ -100,13 +100,16 @@ impl<R: Read + Seek> Iterator for Prepared<R> {
     }
 }
 fn repetitions(frame: &Frame, tick: u64) -> io::Result<u64> {
+    repetitions_at_rate(frame, tick, 24)
+}
+pub(crate) fn repetitions_at_rate(frame: &Frame, tick: u64, rate: u32) -> io::Result<u64> {
     // Same +/-1.1-frame drift thresholds and nearest-even duplication rule as
     // the legacy CFR path. Integer arithmetic avoids long-clip clock drift.
     let scale = i128::from(frame.timescale);
     if scale == 0 {
         return Err(invalid("Zero source timescale."));
     }
-    let end = (i128::from(frame.pts) + i128::from(frame.duration)) * 24;
+    let end = (i128::from(frame.pts) + i128::from(frame.duration)) * i128::from(rate);
     let delta = end - i128::from(tick) * scale;
     if delta * 10 < -11 * scale {
         return Ok(0);

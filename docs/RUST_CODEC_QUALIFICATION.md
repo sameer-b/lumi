@@ -5,6 +5,16 @@ for the installed app's complete media conversion pipeline.
 
 ## Current implementation
 
+- Native movie previews preserve the existing 10-fps, 72-frame short loop with
+  shared duplicate frames and bounded 520-pixel thumbnails. The first-frame
+  poster and 10-fps loop match independent RGBA captures within three channel
+  values; this does not establish arbitrary color/scaling equivalence. GIF
+  previews preserve full composited frame sequences up to an explicit
+  96-MiB/4096-frame bound, variable delays, finite/infinite repeats and the final
+  frame. Qt timing/repeat observations are recorded in
+  `rust/media/fixtures/GIF-PREVIEW-REFERENCE.md`. Hidden/minimized media does no
+  animation rendering; superseded/closed decoder jobs stop between frames.
+
 - Positioned AVC/GIF conversion streams into the native encoder and follows the
   reference black-canvas overlay's EOF, 24-Hz timestamps, crop/chroma alignment,
   scaling and mounting rotation. The 11 committed I420 references were recaptured
@@ -16,7 +26,7 @@ for the installed app's complete media conversion pipeline.
   preparation finishes before the single upload request.
   Native video/GIF first-frame previews are connected to the same framing canvas.
   The AVC poster matches its independent RGBA capture within three channel values;
-  arbitrary color metadata and animated preview playback remain gates.
+  arbitrary color metadata and broader animation/disposal cases remain gates.
 
 - Positioned image composition now has a pure Rust bounded bicubic region
   sampler, stable integer offsets, paste/alpha semantics, circular clipping,

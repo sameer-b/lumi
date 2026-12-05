@@ -223,6 +223,13 @@ pub fn encode_image<R: Read + Seek, W: Write>(
 
 /// One decoded source retained by a media preview worker across pan/zoom edits.
 pub struct ImageSource(RgbaImage);
+/// A bounded 10-fps, at-most-72-frame native video preview, as in the reference UI.
+pub struct VideoLoop {
+    pub frames: Vec<std::sync::Arc<ImageSource>>,
+    pub source: [u32; 2],
+    pub frame_delays: Vec<std::time::Duration>,
+    pub plays: Option<u32>,
+}
 impl ImageSource {
     /// # Errors
     /// Returns bounded native image decoder errors.
@@ -248,6 +255,15 @@ impl ImageSource {
             .transpose()?
             .ok_or_else(|| invalid("Video has no display frames."))?;
         let frame = crate::transcode::rotate(frame.pixels, rotation)?;
+        Self::from_yuv(&frame)
+    }
+    pub(crate) fn preview_rgba(mut image: RgbaImage) -> Self {
+        if image.width() > 520 || image.height() > 520 {
+            image = image::imageops::thumbnail(&image, 520, 520);
+        }
+        Self(image)
+    }
+    fn from_yuv(frame: &rusty_h264_common::YuvFrame) -> io::Result<Self> {
         let mut image = RgbaImage::new(
             u32::try_from(frame.width).map_err(io::Error::other)?,
             u32::try_from(frame.height).map_err(io::Error::other)?,
@@ -273,6 +289,76 @@ impl ImageSource {
         }
         Ok(Self(image))
     }
+    /// Decode the reference UI's short 10-fps movie loop without a subprocess.
+    /// Only 72 thumbnails (maximum edge 520) are retained; duplicated source
+    /// frames share one image allocation. GIF timing is qualified separately.
+    /// # Errors
+    /// Returns bounded decode, timing, or empty-source failures.
+    pub fn read_video_loop(input: impl Read + Seek) -> io::Result<VideoLoop> {
+        Self::read_video_loop_cancellable(input, || false)
+    }
+    /// As above, but stop decoding promptly when a worker is superseded/closed.
+    /// # Errors
+    /// Also returns `Interrupted` when cancellation is requested.
+    pub fn read_video_loop_cancellable(
+        mut input: impl Read + Seek,
+        mut cancelled: impl FnMut() -> bool,
+    ) -> io::Result<VideoLoop> {
+        use std::io::SeekFrom;
+        use std::sync::Arc;
+        let mut header = [0; 6];
+        input.read_exact(&mut header)?;
+        input.seek(SeekFrom::Start(0))?;
+        if matches!(&header, b"GIF87a" | b"GIF89a") {
+            return crate::gif_preview::read(input, &mut cancelled);
+        }
+        let mut decoder = crate::decode::Frames::open(input)?;
+        let rotation = decoder.movie().rotation_cw;
+        let mut frames = Vec::new();
+        let mut dimensions = None;
+        let mut base = None;
+        for frame in &mut decoder {
+            if cancelled() {
+                return Err(io::Error::new(
+                    io::ErrorKind::Interrupted,
+                    "Media preview was superseded.",
+                ));
+            }
+            let mut frame = frame?;
+            let origin = *base.get_or_insert(frame.pts);
+            frame.pts = frame
+                .pts
+                .checked_sub(origin)
+                .ok_or_else(|| invalid("Preview timestamp overflow."))?;
+            let repetitions = crate::transcode::repetitions_at_rate(
+                &frame,
+                u64::try_from(frames.len()).map_err(io::Error::other)?,
+                10,
+            )?;
+            if repetitions == 0 {
+                continue;
+            }
+            let mut image = Self::from_yuv(&crate::transcode::rotate(frame.pixels, rotation)?)?;
+            dimensions.get_or_insert(image.dimensions());
+            if image.0.width() > 520 || image.0.height() > 520 {
+                image.0 = image::imageops::thumbnail(&image.0, 520, 520);
+            }
+            let image = Arc::new(image);
+            let remaining = u64::try_from(72 - frames.len()).map_err(io::Error::other)?;
+            for _ in 0..repetitions.min(remaining) {
+                frames.push(Arc::clone(&image));
+            }
+            if frames.len() == 72 {
+                break;
+            }
+        }
+        Ok(VideoLoop {
+            frame_delays: vec![std::time::Duration::from_millis(100); frames.len()],
+            plays: None,
+            frames,
+            source: dimensions.ok_or_else(|| invalid("Video has no display frames."))?,
+        })
+    }
     #[must_use]
     pub fn dimensions(&self) -> [u32; 2] {
         [self.0.width(), self.0.height()]
@@ -288,6 +374,70 @@ impl ImageSource {
 mod tests {
     use super::*;
     use sha2::{Digest, Sha256};
+    #[test]
+    fn superseded_video_decoding_stops_before_building_a_whole_loop() {
+        let mut checks = 0;
+        let result = ImageSource::read_video_loop_cancellable(
+            std::io::Cursor::new(include_bytes!("../fixtures/avc-60fps.mp4")),
+            || {
+                checks += 1;
+                checks > 2
+            },
+        );
+        assert_eq!(result.err().unwrap().kind(), io::ErrorKind::Interrupted);
+        assert_eq!(checks, 3);
+    }
+    #[test]
+    fn long_video_previews_stop_at_72_frames_and_keep_only_bounded_thumbnails() {
+        let frame = rusty_h264_common::YuvFrame {
+            width: 16,
+            height: 16,
+            y: vec![80; 256],
+            u: vec![128; 64],
+            v: vec![128; 64],
+        };
+        let encoded = crate::video::encode_mp4(
+            std::io::Cursor::new(Vec::new()),
+            (0..200).map(|_| Ok(frame.clone())),
+            16,
+            16,
+        )
+        .unwrap();
+        let preview =
+            ImageSource::read_video_loop(std::io::Cursor::new(encoded.into_inner())).unwrap();
+        assert_eq!(preview.frames.len(), 72);
+        assert!(
+            preview
+                .frames
+                .iter()
+                .all(|image| image.0.width() <= 520 && image.0.height() <= 520)
+        );
+    }
+    #[test]
+    fn video_preview_loop_matches_reference_rate_limit_and_reuses_duplicate_frames() {
+        let movie = ImageSource::read_video_loop(std::io::Cursor::new(include_bytes!(
+            "../fixtures/avc-5fps.mp4"
+        )))
+        .unwrap();
+        assert_eq!(movie.source, [48, 32]);
+        assert_eq!(movie.frames.len(), 10);
+        assert!(std::sync::Arc::ptr_eq(&movie.frames[0], &movie.frames[1]));
+        assert!(!std::sync::Arc::ptr_eq(&movie.frames[0], &movie.frames[2]));
+        let raw = include_bytes!("../fixtures/avc-preview-10fps.rgba");
+        let pixels: Vec<_> = movie
+            .frames
+            .iter()
+            .flat_map(|frame| frame.0.as_raw().iter().copied())
+            .collect();
+        assert_eq!(pixels.len(), raw.len());
+        let delta = pixels
+            .iter()
+            .zip(raw)
+            .map(|(a, b)| a.abs_diff(*b))
+            .max()
+            .unwrap();
+        assert!(delta <= 3, "maximum preview-loop color delta {delta}");
+    }
     #[test]
     fn avc_first_display_frame_matches_independent_rgb_capture_with_bounded_color_rounding() {
         let image = ImageSource::read_video(std::io::Cursor::new(include_bytes!(
