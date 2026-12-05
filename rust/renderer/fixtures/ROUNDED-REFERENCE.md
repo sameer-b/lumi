@@ -43,3 +43,26 @@ All 2,048 captured bordered shapes match. Catalog baseline hashes changed only
 for color-sunrise, maximal-command and minimal-focus after this independent
 qualification; stable reference captures were not altered. Wider borders remain
 a separate gate.
+
+## Wider outline integration (2026-12-05)
+
+`rounded-outlines-wide.json` adds 2,048 independent Pillow 13.0.0 grayscale
+captures on a 64×64 canvas (seed 20261209). They vary clipping, odd/even and
+thin geometry, radii 0–100, and outline widths 1–24. Native quarter/half ellipse
+outlines and rectangle edges match every mask, including the reference's
+outward vertical edges for degenerate outlined rectangles.
+
+`text-widget-wide-borders.json` adds 720 independently rendered complete RGBA
+text layouts. They cover widths 2/3/8/16, radii 0/3/11/50, multiple anchors,
+clipped positions, transparent/partial/opaque backgrounds, empty text and
+joined ellipse plates. These run forward and backward alongside the previous
+650 captures with one renderer/cache, so dirty bounds and cache reuse are
+checked too. The reference delegates radius-zero rectangles and fully joined
+ellipses using fractional bounds truncated toward zero; other rounded corners
+use rounded coordinates. The native text bounds now preserve that distinction.
+
+Wider borders paint a bounded temporary layer on cache misses, then composite
+once; cache hits reuse their tile. Dirty bounds include possible edge extension
+from thick outlined thin shapes. The existing bounded fallback remains for
+legacy geometry outside the exact helper's dimensions/width limits. This is
+reference parity for the captured domain, not an exhaustive geometry proof.

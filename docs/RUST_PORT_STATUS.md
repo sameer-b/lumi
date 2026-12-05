@@ -505,7 +505,8 @@ dependency graph required selecting a Rust-1.88-compatible UUID release.
   8,160 full pixel/panel-payload variants. Text shaping, hinted rasterization,
   bearings, widget-layer painting, anchors and one-pixel borders are independently
   covered. Analog/arc/spark now additionally pass 768 complete independent layouts
-  using primitives qualified against 4,352 masks. Wider borders, unusual custom
+  using primitives qualified against 4,352 masks. Wider borders also have 2,048
+  independent masks and 720 extra text-layout captures. Unusual custom
   layouts, additional image decoders and color profiles still need reference coverage.
 - The native GUI still needs production desktop qualification and an exact clipping / mask golden harness,
   or on-panel visual qualification. Its frame-refresh and clock-boundary
@@ -741,3 +742,13 @@ Non-finite/excessive geometry and ellipse-width overflow are explicitly bounded.
 The existing production owner and user settings are untouched. This milestone
 does not resolve the frozen physical panel, qualify every custom layout or
 complete the full Rust port. See `rust/renderer/fixtures/DRAWING-REFERENCE.md`.
+
+## Wider text borders integrated (2026-12-05)
+
+Native wider outlines now match 2,048 additional independent rounded-shape
+masks. Another 720 complete text layouts supplement the original 650 and run
+forward/backward through the same cache. Reference rectangle/ellipse fractional
+bounds and thick-edge extension are preserved, including cache dirty bounds.
+The qualified helper is bounded; extreme legacy geometry retains a fallback.
+All expected data comes from the stable application, without regenerating it
+from Rust. See `rust/renderer/fixtures/ROUNDED-REFERENCE.md` for scope.

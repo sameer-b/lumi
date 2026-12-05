@@ -288,6 +288,27 @@ impl Surface {
             return;
         }
         let border_width = border.map_or(0, |(_, thickness)| thickness.max(0));
+        if let Some((outline, thickness)) = border
+            && (2..=480).contains(&thickness)
+            && width <= 8192
+            && height <= 8192
+        {
+            let Ok(mut tile) = Surface::new(self.width, self.height) else {
+                return;
+            };
+            drawing::rounded_rectangle(&mut tile, rect, radius, color, outline, thickness);
+            for (destination, source) in self
+                .pixels
+                .as_chunks_mut::<4>()
+                .0
+                .iter_mut()
+                .zip(tile.pixels.as_chunks::<4>().0)
+            {
+                composite_pixel(destination, *source);
+            }
+            return;
+        }
+
         if width == 1 && height == 1 && border_width == 1 {
             if let Some((paint, _)) = border {
                 self.blend(x, y, paint);
@@ -581,22 +602,31 @@ fn render_text_layer(
             )
         });
         let extra = if border.is_some() { border_width } else { 0 };
-        let rectangle = [
-            (ink_x - (padding + extra) as f32).round_ties_even() as i32,
-            (ink_y - (padding + extra) as f32).round_ties_even() as i32,
-            (ink_x + metrics.width + (padding + extra) as f32).round_ties_even() as i32
-                - (ink_x - (padding + extra) as f32).round_ties_even() as i32
-                + 1,
-            (ink_y + metrics.height + (padding + extra) as f32).round_ties_even() as i32
-                - (ink_y - (padding + extra) as f32).round_ties_even() as i32
-                + 1,
-        ];
+        let rectangle = rounded_bounds(
+            [
+                ink_x - (padding + extra) as f32,
+                ink_y - (padding + extra) as f32,
+                ink_x + metrics.width + (padding + extra) as f32,
+                ink_y + metrics.height + (padding + extra) as f32,
+            ],
+            radius,
+        );
         bounds = [
             bounds[0].min(rectangle[0]),
             bounds[1].min(rectangle[1]),
             bounds[2].max(rectangle[0].saturating_add(rectangle[2])),
             bounds[3].max(rectangle[1].saturating_add(rectangle[3])),
         ];
+        // The reference's thick rectangle edges may extend beyond a thin
+        // shape's nominal box. Retain/clear those pixels in the cached tile.
+        if border_width > 1 {
+            bounds = [
+                bounds[0].saturating_sub(border_width),
+                bounds[1].saturating_sub(border_width),
+                bounds[2].saturating_add(border_width),
+                bounds[3].saturating_add(border_width),
+            ];
+        }
         surface.fill_round_rect(rectangle, radius, background, border);
     }
     let text_bounds = draw_text(surface, font, text, size, ink_x, ink_y, text_color)?;
@@ -606,6 +636,30 @@ fn render_text_layer(
         bounds[2].max(text_bounds[2]),
         bounds[3].max(text_bounds[3]),
     ])
+}
+
+fn rounded_bounds(bounds: [f32; 4], radius: i32) -> [i32; 4] {
+    let [left, top, right, bottom] = bounds;
+    let rounded = bounds.map(f32::round_ties_even);
+    let mut diameter = (right - left)
+        .min(bottom - top)
+        .min(radius.max(0).saturating_mul(2) as f32);
+    let full_x = diameter >= rounded[2] - rounded[0] - 1.0;
+    if full_x {
+        diameter = rounded[2] - rounded[0];
+    }
+    let full_y = diameter >= rounded[3] - rounded[1] - 1.0;
+    if full_y {
+        diameter = rounded[3] - rounded[1];
+    }
+    // Pillow delegates rectangles and fully joined ellipses using the original
+    // fractional coordinates; only separate rounded corners use rounded bounds.
+    let [left, top, right, bottom] = if diameter == 0.0 || (full_x && full_y) {
+        bounds.map(|v| v as i32)
+    } else {
+        rounded.map(|v| v as i32)
+    };
+    [left, top, right - left + 1, bottom - top + 1]
 }
 
 fn fit_clock(font: &mut Font, text: &str, mut size: f32) -> Result<f32, RenderError> {
@@ -1235,10 +1289,16 @@ mod tests {
         assert_eq!(renderer.text_cache.tiles.len(), 1);
     }
     #[test]
-    fn text_widgets_match_650_stable_clipping_backing_and_cache_invalidation_captures() {
+    fn text_widgets_match_1370_stable_clipping_backing_and_cache_invalidation_captures() {
         let cases: Vec<Value> =
             serde_json::from_str(include_str!("../fixtures/text-widget-cases.json")).unwrap();
         assert_eq!(cases.len(), 650);
+        let mut cases = cases;
+        let wider: Vec<Value> =
+            serde_json::from_str(include_str!("../fixtures/text-widget-wide-borders.json"))
+                .unwrap();
+        assert_eq!(wider.len(), 720);
+        cases.extend(wider);
         let mut renderer = FaceRenderer::default();
         for case in cases.iter().chain(cases.iter().rev()) {
             let assets = RenderAssets {

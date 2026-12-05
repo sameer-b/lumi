@@ -369,7 +369,14 @@ fn clip_half(left: i32, y: i32, right: i32, a: f64, b: f64) -> Option<(i32, i32)
     }
     (left <= right).then_some((left, right))
 }
-fn pie(surface: &mut Surface, bounds: [f64; 4], start: f64, end: f64, color: [u8; 4]) {
+fn pie_with_width(
+    surface: &mut Surface,
+    bounds: [f64; 4],
+    start: f64,
+    end: f64,
+    color: [u8; 4],
+    width: Option<i32>,
+) {
     if bounds.iter().any(|v| !v.is_finite() || v.abs() > 65536.0)
         || !start.is_finite()
         || !end.is_finite()
@@ -378,7 +385,7 @@ fn pie(surface: &mut Surface, bounds: [f64; 4], start: f64, end: f64, color: [u8
     }
     let (mut start, mut end) = (start as f32, end as f32);
     if end - start >= 360.0 {
-        ellipse(surface, bounds, None, color);
+        ellipse(surface, bounds, width, color);
         return;
     }
     start = if start < 0.0 {
@@ -405,7 +412,7 @@ fn pie(surface: &mut Surface, bounds: [f64; 4], start: f64, end: f64, color: [u8
         f64::from(a) * cr,
         f64::from(b) * sr,
     );
-    for (left, y, right) in ellipse_segments(a, b, a + b) {
+    for (left, y, right) in ellipse_segments(a, b, width.unwrap_or(a + b)) {
         let l = clip_half(left, y, right, -yl, xl);
         let r = clip_half(left, y, right, yr, -xr);
         let segments = if end - start < 180.0 {
@@ -434,6 +441,109 @@ fn pie(surface: &mut Surface, bounds: [f64; 4], start: f64, end: f64, color: [u8
                 color,
             );
         }
+    }
+}
+fn pie(surface: &mut Surface, bounds: [f64; 4], start: f64, end: f64, color: [u8; 4]) {
+    pie_with_width(surface, bounds, start, end, color, None);
+}
+pub(super) fn rounded_rectangle(
+    surface: &mut Surface,
+    rect: [i32; 4],
+    radius: i32,
+    fill: [u8; 4],
+    outline: [u8; 4],
+    width: i32,
+) {
+    let [x, y, box_width, box_height] = rect;
+    if box_width < 1 || box_height < 1 || box_width > 8192 || box_height > 8192 {
+        return;
+    }
+    let shape = super::rounded::RoundedRect::new(box_width, box_height, radius);
+    for row in 0..box_height {
+        if let Some((l, half)) = shape.span(row) {
+            horizontal(surface, x + l, y + row, x + half, fill);
+        }
+    }
+    if !(1..=480).contains(&width) {
+        return;
+    }
+    let (x1, y1) = (x + box_width - 1, y + box_height - 1);
+    let mut diameter = (box_width - 1)
+        .min(box_height - 1)
+        .min(radius.max(0).saturating_mul(2));
+    let full_x = diameter >= box_width - 2;
+    if full_x {
+        diameter = box_width - 1;
+    }
+    let full_y = diameter >= box_height - 2;
+    if full_y {
+        diameter = box_height - 1;
+    }
+    if full_x && full_y {
+        ellipse(
+            surface,
+            [f64::from(x), f64::from(y), f64::from(x1), f64::from(y1)],
+            Some(width),
+            outline,
+        );
+        return;
+    }
+    let mut rectangle = |bounds: [i32; 4]| {
+        for row in bounds[1].min(bounds[3])..=bounds[1].max(bounds[3]) {
+            horizontal(surface, bounds[0], row, bounds[2], outline);
+        }
+    };
+    if diameter == 0 {
+        for inset in 0..width {
+            horizontal(surface, x, y + inset, x1, outline);
+            horizontal(surface, x, y1 - inset, x1, outline);
+            let (start, end) = (y + width, y1 - width + 1);
+            let step = if end > start { 1 } else { -1 };
+            let mut row = start;
+            while row != end {
+                put(surface, x + inset, row, outline);
+                put(surface, x1 - inset, row, outline);
+                row += step;
+            }
+        }
+        return;
+    }
+    let half = diameter / 2;
+    if !full_x {
+        rectangle([x + half + 1, y, x1 - half - 1, y + width - 1]);
+        rectangle([x + half + 1, y1 - width + 1, x1 - half - 1, y1]);
+    }
+    if !full_y {
+        rectangle([x, y + half + 1, x + width - 1, y1 - half - 1]);
+        rectangle([x1 - width + 1, y + half + 1, x1, y1 - half - 1]);
+    }
+    let parts = if full_x {
+        vec![
+            ([x, y, x + diameter, y + diameter], 180.0, 360.0),
+            ([x, y1 - diameter, x + diameter, y1], 0.0, 180.0),
+        ]
+    } else if full_y {
+        vec![
+            ([x, y, x + diameter, y + diameter], 90.0, 270.0),
+            ([x1 - diameter, y, x1, y + diameter], 270.0, 450.0),
+        ]
+    } else {
+        vec![
+            ([x, y, x + diameter, y + diameter], 180.0, 270.0),
+            ([x1 - diameter, y, x1, y + diameter], 270.0, 360.0),
+            ([x1 - diameter, y1 - diameter, x1, y1], 0.0, 90.0),
+            ([x, y1 - diameter, x + diameter, y1], 90.0, 180.0),
+        ]
+    };
+    for (bounds, start, end) in parts {
+        pie_with_width(
+            surface,
+            bounds.map(f64::from),
+            start,
+            end,
+            outline,
+            Some(width),
+        );
     }
 }
 pub(super) fn curved_lines(
@@ -508,6 +618,27 @@ mod tests {
             .iter()
             .map(|pixel| pixel[3])
             .collect()
+    }
+    #[test]
+    fn rounded_borders_match_independent_reference_masks() {
+        let cases: Vec<Value> =
+            serde_json::from_str(include_str!("../fixtures/rounded-outlines-wide.json")).unwrap();
+        for case in cases {
+            let mut surface = Surface::new(64, 64).unwrap();
+            rounded_rectangle(
+                &mut surface,
+                std::array::from_fn(|i| case["rect"][i].as_i64().unwrap() as i32),
+                case["radius"].as_i64().unwrap() as i32,
+                [0, 0, 0, 80],
+                [255; 4],
+                case["width"].as_i64().unwrap() as i32,
+            );
+            assert_eq!(
+                format!("{:x}", Sha256::digest(mask(&surface))),
+                case["sha256"].as_str().unwrap(),
+                "{case}"
+            );
+        }
     }
     #[test]
     fn invalid_geometry_is_bounded_and_leaves_the_destination_unchanged() {
