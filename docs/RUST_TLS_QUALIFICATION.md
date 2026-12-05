@@ -42,3 +42,16 @@ can be run with:
 ```sh
 cargo run -p lumi-community --features network --example qualify_refresh -- /tmp/lumi-native-community-cache
 ```
+
+## Alternative provider review (2026-12-05)
+
+Graviola/rustls-graviola 0.4.6 was reviewed as an alternative, not added to the
+dependency graph. The provider wrapper declares Rust 1.85, but its graviola
+dependency requires 1.89, above Lumi's 1.88 minimum. The
+[upstream status and limitations](https://github.com/ctz/graviola) also retain a
+new-project caution and require AVX2/ADX/BMI2 and other CPU features on x86_64;
+these cannot silently become minimum requirements for all Arch installations.
+It incorporates formally verified assembly, so it would also require an
+explicit interpretation of the strict Rust-only dependency gate. This review
+does not resolve the current provider's production warning or justify enabling
+the existing network prototype by default.
