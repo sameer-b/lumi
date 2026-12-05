@@ -1,6 +1,8 @@
 //! Bounded text shaping and rasterization through safe system font wrappers.
 use crate::{RenderError, invalid};
-use freetype::{Library, bitmap::PixelMode, face::LoadFlag};
+use freetype::{bitmap::PixelMode, face::LoadFlag};
+use sha2::{Digest, Sha256};
+mod engine;
 use std::{collections::BTreeMap, sync::Arc};
 
 const MAX_MASK_BYTES: usize = 8 * 1024 * 1024;
@@ -14,10 +16,16 @@ pub(super) struct Mask {
     pub offset: [i32; 2],
 }
 pub(super) struct Font {
+    fingerprint: String,
     bytes: Arc<[u8]>,
     instance: Option<lumi_face_core::font_instance::NamedInstance>,
-    cache: BTreeMap<(u32, String), Arc<Mask>>,
+    cache: BTreeMap<(u32, String), MaskEntry>,
+    clock: u64,
     cache_bytes: usize,
+}
+struct MaskEntry {
+    mask: Arc<Mask>,
+    used: u64,
 }
 impl Font {
     pub fn new(bytes: &[u8], regular: bool) -> Result<Self, RenderError> {
@@ -25,9 +33,11 @@ impl Font {
         let instance = lumi_face_core::font_instance::named_instance(bytes, "Regular")
             .map_err(native_error)?;
         Ok(Self {
+            fingerprint: format!("{:x}", Sha256::digest(bytes)),
             bytes: Arc::from(bytes),
             instance: regular.then_some(instance).flatten(),
             cache: BTreeMap::new(),
+            clock: 0,
             cache_bytes: 0,
         })
     }
@@ -35,21 +45,39 @@ impl Font {
         if !(1..=512).contains(&size) || text.chars().count() > 4096 {
             return Err(invalid("Text or font size exceeds the rendering limit."));
         }
+        self.clock = self.clock.wrapping_add(1);
+        if self.clock == 0 {
+            self.cache.clear();
+            self.cache_bytes = 0;
+        }
         let key = (size, text.to_owned());
-        if let Some(mask) = self.cache.get(&key) {
-            return Ok(Arc::clone(mask));
+        if let Some(entry) = self.cache.get_mut(&key) {
+            entry.used = self.clock;
+            return Ok(Arc::clone(&entry.mask));
         }
         let mask = Arc::new(self.decode(text, size)?);
         let cost = mask.pixels.len() + key.1.len();
         while !self.cache.is_empty()
             && (self.cache.len() >= MAX_CACHE_ENTRIES || self.cache_bytes + cost > MAX_CACHE_BYTES)
         {
-            if let Some((old_key, old)) = self.cache.pop_first() {
-                self.cache_bytes -= old.pixels.len() + old_key.1.len();
+            let oldest = self
+                .cache
+                .iter()
+                .min_by_key(|(_, entry)| entry.used)
+                .map(|(key, _)| key.clone())
+                .ok_or_else(|| invalid("Mask cache eviction invariant failed."))?;
+            if let Some(old) = self.cache.remove(&oldest) {
+                self.cache_bytes -= old.mask.pixels.len() + oldest.1.len();
             }
         }
         self.cache_bytes += cost;
-        self.cache.insert(key, Arc::clone(&mask));
+        self.cache.insert(
+            key,
+            MaskEntry {
+                mask: Arc::clone(&mask),
+                used: self.clock,
+            },
+        );
         Ok(mask)
     }
     fn decode(&self, text: &str, size: u32) -> Result<Mask, RenderError> {
@@ -61,15 +89,14 @@ impl Font {
                 offset: [0, 0],
             });
         }
-        let library = Library::init().map_err(native_error)?;
-        let instance = self
-            .instance
-            .as_ref()
-            .map_or(0, |instance| instance.index as isize);
-        let face = library
-            .new_memory_face2(Arc::clone(&self.bytes), instance << 16)
-            .map_err(native_error)?;
-        face.set_pixel_sizes(0, size).map_err(native_error)?;
+        engine::with_face(self, size, |face| self.decode_with_face(face, text, size))
+    }
+    fn decode_with_face(
+        &self,
+        face: &freetype::Face<Arc<[u8]>>,
+        text: &str,
+        size: u32,
+    ) -> Result<Mask, RenderError> {
         let hb_face = harfbuzz_rs::Face::from_bytes(&self.bytes, 0);
         let mut hb_font = harfbuzz_rs::Font::new(hb_face);
         let scale = i32::try_from(size * 64).map_err(native_error)?;
@@ -81,7 +108,7 @@ impl Font {
             .map(|(tag, value)| harfbuzz_rs::Variation::new(tag, *value))
             .collect();
         hb_font.set_variations(&variations);
-        let shaped = shape_with_freetype_advances(&face, hb_font, text)?;
+        let shaped = shape_with_freetype_advances(face, hb_font.to_shared(), text)?;
         let mut cursor = 0_i64;
         let (mut left, mut right, mut bottom, mut top) = (0_i64, 0_i64, 0_i64, 0_i64);
         let mut glyphs = Vec::new();
@@ -216,7 +243,7 @@ impl harfbuzz_rs::FontFuncs for FontAdvances {
 }
 fn shape_with_freetype_advances(
     face: &freetype::Face<Arc<[u8]>>,
-    font: harfbuzz_rs::Owned<harfbuzz_rs::Font<'_>>,
+    font: harfbuzz_rs::Shared<harfbuzz_rs::Font<'_>>,
     text: &str,
 ) -> Result<Vec<PositionedGlyph>, RenderError> {
     let initial = shape_runs(&font, text)?;
@@ -356,6 +383,34 @@ pub(super) fn paint_pixel(destination: &mut [u8], color: [u8; 4], coverage: u8) 
 mod tests {
     use super::*;
     #[test]
+    fn font_can_move_threads_without_moving_native_handles_or_losing_owned_pixels() {
+        let mut font =
+            Font::new(lumi_face_core::font_catalog::bytes("inter").unwrap(), true).unwrap();
+        let original = font.raster("12:34 PM", 32).unwrap();
+        font.cache.clear();
+        font.cache_bytes = 0;
+        let moved = std::thread::spawn(move || font.raster("12:34 PM", 32))
+            .join()
+            .unwrap()
+            .unwrap();
+        assert_eq!(moved.pixels, original.pixels);
+        let cases: Vec<serde_json::Value> =
+            serde_json::from_str(include_str!("../fixtures/text-reference/cases.json")).unwrap();
+        let expected = cases
+            .iter()
+            .find(|case| {
+                case["font"] == "inter"
+                    && case["style"] == "Regular"
+                    && case["size"] == 32
+                    && case["text"] == "12:34 PM"
+            })
+            .unwrap();
+        assert_eq!(
+            format!("{:x}", Sha256::digest(&moved.pixels)),
+            expected["sha256"].as_str().unwrap()
+        );
+    }
+    #[test]
     fn mask_paint_matches_5000_independent_pillow_bitmap_pixels() {
         let data = include_bytes!("../fixtures/text-mask-paint.rgba");
         assert_eq!(data.len(), 5000 * 13);
@@ -393,6 +448,9 @@ mod tests {
         }
         assert!(font.cache.len() <= MAX_CACHE_ENTRIES && font.cache_bytes <= MAX_CACHE_BYTES);
         assert_eq!(retained.pixels, pixels);
+        font.raster("12:34 PM", 32).unwrap();
+        font.clock = u64::MAX;
+        assert_eq!(font.raster("12:34 PM", 32).unwrap().pixels, pixels);
         assert_eq!(font.raster("", 32).unwrap().pixels.len(), 0);
     }
 }

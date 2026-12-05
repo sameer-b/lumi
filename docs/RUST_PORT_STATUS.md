@@ -660,3 +660,32 @@ five unmaintained warnings after removing the old parser. Arch runtime dependenc
 now explicitly include FreeType and HarfBuzz; these permitted third-party
 libraries do not add Python or Lumi-owned unsafe code. The installed Python
 application and physical panel have not been replaced by this change.
+
+## Dynamic renderer resource qualification (2026-12-05)
+
+The first exact renderer took 3.277 ms/frame in a changing-clock/readout stress
+workload, versus 0.765 ms for the earlier, pixel-inexact fontdue implementation.
+This was found before installing the port. Native font faces now stay in a
+bounded thread-local cache (eight faces, 32 MiB source-byte budget); no native
+handle moves with a Font or crosses rendering threads. Masks and completed text
+tiles evict least recently used entries, preserving their existing count/byte
+limits. The layer painter reuses one panel-sized scratch buffer, clears its
+previous painted bounds, and clears everything after an error or size change.
+Duplicate font hashing and repeated metric-string formatting on misses were
+also removed. A larger per-size/shaper cache cost about 6 MiB for little benefit
+and was not retained.
+
+Five alternating release runs over 510 frames each, changing clocks, CPU
+frequency and CPU temperature, measured the final native renderer at 0.9037
+ms/frame versus 1.5837 for the stable Python renderer: about 43% less time. Peak
+process RSS was 35,168–35,720 KiB versus 80,660–81,140 KiB, about 56% lower.
+The earlier pixel-inexact Rust renderer remains faster in this stress case
+(~0.77 ms/frame); that tradeoff is retained explicitly rather than concealed.
+These are synthetic renderer-process observations, excluding GUI/device I/O
+and wall power, not a claim about application power or panel latency.
+
+All 328 workspace tests, strict Clippy and Rust 1.88 checks pass. Both exact
+gates still pass (34 default frames/masks and 8,160 pixel/payload variants).
+Additional checks cover native-cache source bounds/eviction, counter wrap,
+Font movement between threads with independent stable pixel hashes, scratch
+cleanup after a partial paint failure, size changes and retained pixel ownership.

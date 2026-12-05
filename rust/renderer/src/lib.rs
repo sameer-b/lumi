@@ -362,16 +362,78 @@ fn composite_pixel(destination: &mut [u8], source: [u8; 4]) {
 
 #[derive(Default)]
 struct TextCache {
+    scratch: Option<TextScratch>,
+    clock: u64,
     tiles: BTreeMap<String, TextTile>,
     bytes: usize,
 }
 struct TextTile {
+    used: u64,
     left: usize,
     top: usize,
     width: usize,
     height: usize,
     pixels: Vec<u8>,
 }
+struct TextScratch {
+    surface: Surface,
+    dirty: [usize; 4],
+}
+impl TextCache {
+    fn paint_tile(
+        &mut self,
+        width: u32,
+        height: u32,
+        paint: impl FnOnce(&mut Surface) -> Result<[i32; 4], RenderError>,
+    ) -> Result<TextTile, RenderError> {
+        if self.scratch.as_ref().is_none_or(|scratch| {
+            scratch.surface.width != width || scratch.surface.height != height
+        }) {
+            self.scratch = Some(TextScratch {
+                surface: Surface::new(width, height)?,
+                dirty: [0; 4],
+            });
+        }
+        let scratch = self
+            .scratch
+            .as_mut()
+            .ok_or_else(|| invalid("Text scratch initialization invariant failed."))?;
+        let [left, top, right, bottom] = scratch.dirty;
+        for row in top..bottom {
+            let start = (row * width as usize + left) * 4;
+            scratch.surface.pixels[start..start + (right - left) * 4].fill(0);
+        }
+        let bounds = match paint(&mut scratch.surface) {
+            Ok(bounds) => bounds,
+            Err(error) => {
+                scratch.surface.pixels.fill(0);
+                scratch.dirty = [0; 4];
+                return Err(error);
+            }
+        };
+        let [left, top, right, bottom] = bounds;
+        let left = left.clamp(0, width as i32) as usize;
+        let top = top.clamp(0, height as i32) as usize;
+        let right = right.clamp(left as i32, width as i32) as usize;
+        let bottom = bottom.clamp(top as i32, height as i32) as usize;
+        scratch.dirty = [left, top, right, bottom];
+        let (tile_width, tile_height) = (right - left, bottom - top);
+        let mut pixels = Vec::with_capacity(tile_width * tile_height * 4);
+        for row in top..bottom {
+            let start = (row * width as usize + left) * 4;
+            pixels.extend_from_slice(&scratch.surface.pixels[start..start + tile_width * 4]);
+        }
+        Ok(TextTile {
+            used: self.clock,
+            left,
+            top,
+            width: tile_width,
+            height: tile_height,
+            pixels,
+        })
+    }
+}
+
 fn render_text(
     surface: &mut Surface,
     widget: &Value,
@@ -384,7 +446,12 @@ fn render_text(
     if text.chars().count() > 4096 {
         return Err(invalid("Overlay text exceeds 4096 characters."));
     }
-    let (font_key, _) = font_bytes(widget, assets)?;
+    let (font_key, font_data) = font_bytes(widget, assets)?;
+    text_cache.clock = text_cache.clock.wrapping_add(1);
+    if text_cache.clock == 0 {
+        text_cache.tiles.clear();
+        text_cache.bytes = 0;
+    }
     let identity = serde_json::to_vec(&serde_json::json!([
         widget,
         text,
@@ -395,43 +462,32 @@ fn render_text(
     .map_err(|error| invalid(error.to_string()))?;
     let key = format!("{:x}", Sha256::digest(identity));
     if !text_cache.tiles.contains_key(&key) {
-        let mut layer = Surface::new(surface.width, surface.height)?;
-        let [left, top, right, bottom] =
-            render_text_layer(&mut layer, widget, metrics, assets, cache)?;
-        let left = left.clamp(0, surface.width as i32) as usize;
-        let top = top.clamp(0, surface.height as i32) as usize;
-        let right = right.clamp(left as i32, surface.width as i32) as usize;
-        let bottom = bottom.clamp(top as i32, surface.height as i32) as usize;
-        let (width, height) = (right - left, bottom - top);
-        let mut pixels = Vec::with_capacity(width * height * 4);
-        for row in top..bottom {
-            let start = (row * surface.width as usize + left) * 4;
-            pixels.extend_from_slice(&layer.pixels[start..start + width * 4]);
-        }
-        let cost = pixels.len();
+        let tile = text_cache.paint_tile(surface.width, surface.height, |layer| {
+            render_text_layer(layer, widget, &text, cache, &font_key, font_data)
+        })?;
+        let cost = tile.pixels.len();
         while !text_cache.tiles.is_empty()
             && (text_cache.tiles.len() >= 128 || text_cache.bytes + cost > 16 * 1024 * 1024)
         {
-            if let Some((_, tile)) = text_cache.tiles.pop_first() {
+            let oldest = text_cache
+                .tiles
+                .iter()
+                .min_by_key(|(_, tile)| tile.used)
+                .map(|(key, _)| key.clone())
+                .ok_or_else(|| invalid("Text cache eviction invariant failed."))?;
+            if let Some(tile) = text_cache.tiles.remove(&oldest) {
                 text_cache.bytes -= tile.pixels.len();
             }
         }
         text_cache.bytes += cost;
-        text_cache.tiles.insert(
-            key.clone(),
-            TextTile {
-                left,
-                top,
-                width,
-                height,
-                pixels,
-            },
-        );
+        text_cache.tiles.insert(key.clone(), tile);
     }
+
     let tile = text_cache
         .tiles
-        .get(&key)
+        .get_mut(&key)
         .ok_or_else(|| invalid("Text tile cache invariant failed."))?;
+    tile.used = text_cache.clock;
     for row in 0..tile.height {
         for col in 0..tile.width {
             let source = (row * tile.width + col) * 4;
@@ -449,34 +505,30 @@ fn render_text(
 fn render_text_layer(
     surface: &mut Surface,
     widget: &Value,
-    metrics: &RenderMetrics,
-    assets: &RenderAssets,
+    text: &str,
     cache: &mut BTreeMap<String, Font>,
+    key: &str,
+    font_data: &[u8],
 ) -> Result<[i32; 4], RenderError> {
-    let text = text_for(widget, metrics);
-    if text.chars().count() > 4096 {
-        return Err(invalid("Overlay text exceeds 4096 characters."));
-    }
     let mut size = widget["size"]
         .as_f64()
         .unwrap_or(f64::from(surface.width * 12 / 100))
         .clamp(8.0, 480.0) as f32;
-    let (key, font_bytes) = font_bytes(widget, assets)?;
-    if !cache.contains_key(&key) {
-        let font = Font::new(font_bytes, widget["font_asset"]["style"] == "Regular")?;
+    if !cache.contains_key(key) {
+        let font = Font::new(font_data, widget["font_asset"]["style"] == "Regular")?;
         if cache.len() >= 8 {
             cache.pop_first();
         }
-        cache.insert(key.clone(), font);
+        cache.insert(key.to_owned(), font);
     }
     let font = cache
-        .get_mut(&key)
+        .get_mut(key)
         .ok_or_else(|| invalid("Font cache invariant failed."))?;
     let text_color = parse_color(widget["color"].as_str().unwrap_or("#F0F4FA"), 255);
     if widget["clock_format"] == "12h" {
-        size = fit_clock(font, &text, size)?;
+        size = fit_clock(font, text, size)?;
     }
-    let metrics = text_metrics(font, &text, size)?;
+    let metrics = text_metrics(font, text, size)?;
     let (anchor_x, anchor_y) = pair_i32(
         &widget["pos"],
         (surface.width as i32 / 2, surface.height as i32 / 2),
@@ -544,7 +596,7 @@ fn render_text_layer(
         ];
         surface.fill_round_rect(rectangle, radius, background, border);
     }
-    let text_bounds = draw_text(surface, font, &text, size, ink_x, ink_y, text_color)?;
+    let text_bounds = draw_text(surface, font, text, size, ink_x, ink_y, text_color)?;
     Ok([
         bounds[0].min(text_bounds[0]),
         bounds[1].min(text_bounds[1]),
@@ -1045,6 +1097,68 @@ mod tests {
         }
     }
 
+    #[test]
+    fn shared_text_scratch_clears_partial_errors_and_resets_dimensions() {
+        let mut cache = TextCache::default();
+        cache
+            .paint_tile(64, 64, |surface| {
+                surface.blend(12, 12, [255, 0, 0, 255]);
+                Ok([12, 12, 13, 13])
+            })
+            .unwrap();
+        assert!(
+            cache
+                .paint_tile(64, 64, |surface| {
+                    surface.blend(1, 1, [255, 0, 0, 255]);
+                    Err(invalid("injected partial paint failure"))
+                })
+                .is_err()
+        );
+        let blank = cache.paint_tile(64, 64, |_| Ok([0, 0, 64, 64])).unwrap();
+        assert!(blank.pixels.iter().all(|byte| *byte == 0));
+        let resized = cache
+            .paint_tile(32, 32, |surface| {
+                surface.blend(0, 0, [1, 2, 3, 255]);
+                Ok([0, 0, 32, 32])
+            })
+            .unwrap();
+        assert_eq!(&resized.pixels[..4], &[1, 2, 3, 255]);
+        assert!(resized.pixels[4..].iter().all(|byte| *byte == 0));
+    }
+    #[test]
+    fn text_cache_counter_wrap_preserves_captured_pixels_and_drops_stale_age_records() {
+        let cases: Vec<Value> =
+            serde_json::from_str(include_str!("../fixtures/text-widget-cases.json")).unwrap();
+        let assets = RenderAssets {
+            assets: BTreeMap::new(),
+            default_font: lumi_face_core::font_catalog::bytes("inter")
+                .unwrap()
+                .to_vec(),
+        };
+        let mut renderer = FaceRenderer::default();
+        for index in [0, 1, 0] {
+            if index == 0 && !renderer.text_cache.tiles.is_empty() {
+                renderer.text_cache.clock = u64::MAX;
+            }
+            let case = &cases[index];
+            let face = CompiledFace {
+                id: "wrap".into(),
+                label: "Wrap".into(),
+                strict: true,
+                interval_seconds: 1.0,
+                widgets: case["widgets"].as_array().unwrap().clone(),
+            };
+            let pixels = renderer
+                .render(&face, &RenderMetrics::default(), &assets, 64, 64)
+                .unwrap();
+            assert_eq!(
+                format!("{:x}", Sha256::digest(pixels)),
+                case["sha256"].as_str().unwrap()
+            );
+        }
+        assert_eq!(renderer.text_cache.clock, 0);
+        assert_eq!(renderer.text_cache.tiles.len(), 1);
+    }
     #[test]
     fn text_widgets_match_650_stable_clipping_backing_and_cache_invalidation_captures() {
         let cases: Vec<Value> =
