@@ -52,6 +52,26 @@ untouched.
 
 ## Host inspection findings
 
+## Alpha 3 refresh
+
+- Source: `24a4de22ffa9c005c1113a2cea7d9ace9792d4d6`, pinned archive with
+  verified checksum. A fresh host build passed all 317 workspace tests,
+  desktop entry validation and empty-profile diagnostics. This includes
+  corrected renderer compositing/corners, bounded GIF disposal/color handling,
+  VP8 IVF/WebM/Matroska, and the shared CFR selector.
+- Package: `lumi-rust-0.3.0alpha3.g24a4de2-1-x86_64.pkg.tar.zst`,
+  9,493,163 bytes, SHA-256
+  `c87074c17e444ec5bef31e2f62ac53896c2c20dd84cb89ecb5d4c0c9a6408279`.
+- Extracted payload has no Python source/bytecode, venv or site-packages;
+  299 dependency notice/manifest files include the VP8 decoder's BSD notice.
+  Help and desktop/system diagnostics pass with a new HOME and nonexistent
+  PATH. The package was not installed and opened no serial device.
+- Clean-chroot/install/upgrade and physical qualification remain open. The
+  previously recorded host namcap/SPDX-data limitation was not requalified in
+  this refresh. Community HTTPS is still default-off in this pinned candidate.
+
+## Host checker findings
+
 Static ELF scanning reports dynamically loaded display libraries and invoked
 systemd tools as potentially unused. They remain runtime dependencies. `libgcc`
 was selected using the actual installed owner of `libgcc_s.so.1`.
