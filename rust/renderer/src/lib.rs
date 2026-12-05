@@ -17,6 +17,8 @@ use native_text::Font;
 
 pub mod clock_schedule;
 #[cfg(test)]
+mod drawing;
+#[cfg(test)]
 mod image_reference;
 pub mod layouts;
 pub mod legacy;
