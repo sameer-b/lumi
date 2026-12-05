@@ -7,6 +7,15 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- `PKGBUILD.rust` now builds a separate native Arch qualification candidate from
+  pinned/hashed source with no interpreter, Qt, or FFmpeg runtime dependency.
+  An isolated makepkg build passed all 264 tests and desktop/diagnostic checks;
+  its 9-MB compressed payload contains no Python code/environment. Extracted
+  help/fonts/catalog/doctor work with an empty helper PATH outside the checkout.
+  The package preserves font and component notices. Stale local SPDX checker
+  data was distinguished from valid license metadata without modifying the host.
+  See `RUST_PACKAGE_QUALIFICATION.md`; no package was installed or published.
+
 - Real native desktop qualification now captures only the isolated application's
   framebuffer and closes automatically. Wayland renders successfully on the
   tested GNOME/NVIDIA desktop. A forced X11 `GLXBadFBConfig` was found and corrected
@@ -363,7 +372,8 @@ dependency graph required selecting a Rust-1.88-compatible UUID release.
   the native media path must pass its remaining gates before replacing it.
 - Existing settings, media, Faces, favorites, tags, and applied state have not
   been migrated or tested from a clean account. The native installer core/runtime exist but full OS activation/migration and a
-  Rust package still need qualification. Python has not been removed from the tree or runtime.
+  native package install/upgrade still need qualification. Python remains in the
+  reference source tree and installed stable app; the native package has none.
 
 ## Immediate next gates
 
