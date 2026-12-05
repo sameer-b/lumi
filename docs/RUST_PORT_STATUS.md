@@ -7,6 +7,13 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Native VP9 profile-zero input now decodes through IVF, WebM and Matroska.
+  72 independent pixel/timing/CFR/position/preview comparisons cover 18 inputs,
+  including indexed hidden references, show-existing packets and variable-rate
+  timing. Packet headers are checked before decoder allocation; native preview
+  and leased H.264 preparation pass, along with an isolated real-window capture.
+  Higher profiles, MP4 VP9, other codecs/metadata and hardware remain gates.
+
 - VP8 WebM/Matroska now uses the same bounded decoder as IVF. Fifty-two new
   decoded/CFR/positioned/preview captures are exact, including hidden reference
   frames, omitted durations, discarded audio and both document types. Combined
@@ -784,3 +791,18 @@ now uses reduction-gap-two plus integer bicubic sampling; no full-source RGBA
 copy is required. JPEG bitstream/appearance, arbitrary decoder/profile and
 physical playback qualification remain distinct gates. See
 `rust/media/fixtures/STORED-THUMBNAIL-REFERENCE.md`.
+
+## Native VP9 input integrated (2026-12-05)
+
+The shared decoder now dispatches fixed-size 8-bit 4:2:0 VP9 profile zero in IVF,
+WebM and Matroska to pinned `rusty_vp9` 0.3.0. All 72 independent comparisons
+across 18 synthetic sources match exactly, including hidden superframes,
+reference replay and VFR. Native preview and leased AVC output run through the
+actual client paths. All subframes are header/geometry/size checked before
+queueing; errors/panics latch and inputs retain packet/byte/time bounds.
+
+The dependency has no C build/transitive dependencies; its third-party Rust
+SIMD remains behind safe API/runtime detection. A fresh audit reports zero
+known vulnerabilities and five existing unmaintained warnings. A real isolated
+Media window displayed `hidden.webm`; this opened no panel or production owner.
+See `rust/media/fixtures/vp9/REFERENCE.md` for exact limits and unresolved gates.

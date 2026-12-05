@@ -194,3 +194,17 @@ captures cover factor/remainder rounding. This closes the targeted thumbnail
 pixel gap while preserving the distinct JPEG-encoding, decoder/profile and
 physical display gates. Evidence and scope are recorded in
 `rust/media/fixtures/STORED-THUMBNAIL-REFERENCE.md`.
+
+## VP9 profile-zero input (2026-12-05)
+
+IVF, WebM and Matroska VP9 now use a bounded native driver over pinned
+`rusty_vp9` 0.3.0. 72 independent complete pixel/timing/CFR/position/preview
+comparisons pass across lossy/lossless, hidden-superframe, show-existing and
+VFR sources. Native preview, leased preparation and output decode pass for
+three source/container combinations; an isolated real desktop window displayed
+the public VP9 fixture. Per-packet/subframe geometry checks precede decoder
+allocation and error paths latch without replay. No FFmpeg/Python runtime was
+added. The dependency is Rust including its runtime-dispatched SIMD.
+
+Higher profiles/bit depths, MP4 VP9, arbitrary input/color/scaling and physical
+playback remain open. Corpus and bounds: `rust/media/fixtures/vp9/REFERENCE.md`.

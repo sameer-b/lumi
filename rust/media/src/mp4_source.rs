@@ -23,6 +23,7 @@ pub struct Sample {
 pub enum VideoCodec {
     Avc,
     Vp8,
+    Vp9,
 }
 #[derive(Clone, Debug)]
 pub struct Movie {

@@ -24,18 +24,21 @@ pub struct Frames<R> {
 enum Driver<R> {
     Avc(Box<AvcFrames<R>>),
     Vp8(Box<crate::vp8::Frames<R>>),
+    Vp9(Box<crate::vp9::Frames<R>>),
 }
 impl<R: Read + Seek> Frames<R> {
     /// # Errors
     /// Rejects unsupported containers, codecs, timing and resource limits.
     pub fn open(mut source: R) -> io::Result<Self> {
-        let mut signature = [0; 4];
+        let mut signature = [0; 12];
         source.read_exact(&mut signature)?;
         source.seek(SeekFrom::Start(0))?;
-        let driver = if &signature == b"DKIF" {
+        let driver = if &signature[..4] == b"DKIF" && &signature[8..12] == b"VP90" {
+            Driver::Vp9(Box::new(crate::vp9::Frames::open(source)?))
+        } else if &signature[..4] == b"DKIF" {
             Driver::Vp8(Box::new(crate::vp8::Frames::open(source)?))
         } else {
-            let movie = if signature == [0x1a, 0x45, 0xdf, 0xa3] {
+            let movie = if signature[..4] == [0x1a, 0x45, 0xdf, 0xa3] {
                 crate::matroska::inspect(&mut source)?
             } else {
                 mp4_source::inspect(&mut source)?
@@ -47,6 +50,9 @@ impl<R: Read + Seek> Frames<R> {
                 mp4_source::VideoCodec::Vp8 => {
                     Driver::Vp8(Box::new(crate::vp8::Frames::from_movie(source, movie)?))
                 }
+                mp4_source::VideoCodec::Vp9 => {
+                    Driver::Vp9(Box::new(crate::vp9::Frames::from_movie(source, movie)?))
+                }
             }
         };
         Ok(Self { driver })
@@ -56,6 +62,7 @@ impl<R: Read + Seek> Frames<R> {
         match &self.driver {
             Driver::Avc(frames) => frames.movie(),
             Driver::Vp8(frames) => frames.movie(),
+            Driver::Vp9(frames) => frames.movie(),
         }
     }
 }
@@ -65,6 +72,7 @@ impl<R: Read + Seek> Iterator for Frames<R> {
         match &mut self.driver {
             Driver::Avc(frames) => frames.next(),
             Driver::Vp8(frames) => frames.next(),
+            Driver::Vp9(frames) => frames.next(),
         }
     }
 }

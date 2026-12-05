@@ -6,7 +6,7 @@ use std::{
     path::Path,
 };
 
-/// Sniff a pinned source descriptor and prepare GIF or AVC/MP4 in the cache.
+/// Sniff a pinned source descriptor and prepare qualified GIF/AVC/VP8/VP9 in the cache.
 /// Keep the lease until upload completes so concurrent pruning cannot remove it.
 /// Other source codecs remain an explicit port qualification gap.
 ///
@@ -73,7 +73,7 @@ pub fn positioned_image(
     })
 }
 
-/// Prepare positioned AVC or GIF playback, pinning the preview source digest.
+/// Prepare qualified positioned video/GIF playback, pinning the preview source digest.
 /// Keep the returned lease alive until upload completes.
 /// # Errors
 /// Rejects unsupported inputs, invalid geometry, changing sources or conversion errors.

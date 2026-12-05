@@ -19,3 +19,4 @@ use lumi_resample as resample;
 pub mod transcode;
 pub mod video;
 mod vp8;
+mod vp9;

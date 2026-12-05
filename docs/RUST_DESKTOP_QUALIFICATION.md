@@ -82,3 +82,13 @@ JSON result file exclusively. It can be used with another conforming private
 portal test service. Unit tests additionally cover duplicate/cancelled choosers,
 invalid paths, stale dialog identifiers and changed media drafts. This is not
 a claim that every desktop portal backend has been interactively tested.
+
+## VP9 preview capture (2026-12-05)
+
+The real isolated native Media window successfully displayed
+`rust/media/fixtures/vp9/hidden.webm` with `qualify_desktop --video`. The saved
+`video.png` was visually inspected: synthetic video appears inside the round
+preview with overlay and pan/zoom controls. This fixture includes hidden VP9
+references. Owner startup was disabled; no personal settings/media or physical
+panel were changed. It qualifies preview availability, not every desktop
+interaction or physical playback.
