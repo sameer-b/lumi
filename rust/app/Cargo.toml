@@ -11,7 +11,7 @@ name = "lumi-rust"
 path = "src/main.rs"
 
 [features]
-default = ["desktop"]
+default = ["desktop", "community-network"]
 desktop = ["dep:lumi-ui","lumi-ui/desktop"]
 community-network = ["desktop","lumi-ui/community-network"]
 

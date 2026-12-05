@@ -285,15 +285,15 @@ only qualified application and the panel's only production owner.
   catalog metadata/path validation, hash-verified bundles and offline cache,
   bounded pruning, preview preflight without installation, and explicit import.
   Fake-fetch tests cover the shipped community bundles and malformed/tampered
-  inputs. Default-off native HTTPS qualification uses an explicit RustCrypto
-  provider without a C crypto helper. Loopback certificate/hostname/body/deadline
-  checks and an isolated GitHub refresh passed; the upstream provider's production
-  warning remains an open release gate. See `RUST_TLS_QUALIFICATION.md`.
+  inputs. Default desktop builds include native HTTPS using Rustls's Ring
+  provider. Loopback certificate/hostname/body/deadline checks and an isolated
+  GitHub refresh passed. Third-party crypto internals follow the dependency
+  scope in the accepted plan; see `RUST_TLS_QUALIFICATION.md`.
   The native browser now previews verified Faces without installation, offers
   explicit import/import-and-apply, and retains bundled public examples offline.
   Community previews use a separate bounded worker so downloads do not block
-  the editor preview. Networking is opt-in through the qualification feature;
-  browsing the bundled catalog needs no network support.
+  the editor preview. Downloads require an explicit refresh; startup and
+  browsing the bundled catalog do not contact the network.
 
 - `lumi-face-core`: Face schema validation for the current formats, option
   normalization, group/design expansion, editor state and undo, font catalog,

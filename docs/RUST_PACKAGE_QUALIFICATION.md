@@ -50,8 +50,6 @@ untouched.
   refresh did not re-run the current-SPDX namespace workaround.
 - No package was installed; the stable application remains the production owner.
 
-## Host inspection findings
-
 ## Alpha 3 refresh
 
 - Source: `24a4de22ffa9c005c1113a2cea7d9ace9792d4d6`, pinned archive with

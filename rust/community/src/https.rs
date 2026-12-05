@@ -1,5 +1,5 @@
-//! Native HTTPS transport under qualification. No native TLS or C crypto helper.
-//! The `RustCrypto` provider is experimental; see `docs/RUST_TLS_QUALIFICATION.md`.
+//! Native HTTPS using the supported rustls/Ring provider and verified roots.
+//! Dependency scope is documented in `docs/RUST_TLS_QUALIFICATION.md`.
 use crate::{Fetch, invalid};
 use std::{
     io::{self, Read},
@@ -7,6 +7,14 @@ use std::{
     time::{Duration, Instant},
 };
 use url::Url;
+
+// Ring remains a supported classical TLS provider. Its deprecation in rustls
+// 0.23.48 signals missing post-quantum key exchange, not broken certificate
+// verification. Keep this exception local to the explicitly chosen provider.
+#[allow(deprecated)]
+fn crypto_provider() -> rustls::crypto::CryptoProvider {
+    rustls::crypto::ring::default_provider()
+}
 
 pub struct Https {
     agent: ureq::Agent,
@@ -21,7 +29,7 @@ impl Https {
     fn configured(roots: ureq::tls::RootCerts, timeout: Duration, environment_proxy: bool) -> Self {
         let tls = ureq::tls::TlsConfig::builder()
             .root_certs(roots)
-            .unversioned_rustls_crypto_provider(Arc::new(rustls_rustcrypto::provider()))
+            .unversioned_rustls_crypto_provider(Arc::new(crypto_provider()))
             .build();
         let config = ureq::Agent::config_builder()
             .tls_config(tls)
@@ -163,16 +171,15 @@ mod loopback_tests {
         let key = rustls::pki_types::PrivatePkcs8KeyDer::from(
             include_bytes!("../fixtures/server-test-key.der").to_vec(),
         );
-        let config =
-            rustls::ServerConfig::builder_with_provider(Arc::new(rustls_rustcrypto::provider()))
-                .with_safe_default_protocol_versions()
-                .unwrap()
-                .with_no_client_auth()
-                .with_single_cert(
-                    vec![rustls::pki_types::CertificateDer::from(cert.to_vec())],
-                    key.into(),
-                )
-                .unwrap();
+        let config = rustls::ServerConfig::builder_with_provider(Arc::new(crypto_provider()))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(
+                vec![rustls::pki_types::CertificateDer::from(cert.to_vec())],
+                key.into(),
+            )
+            .unwrap();
         let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
         let port = listener.local_addr().unwrap().port();
         listener.set_nonblocking(true).unwrap();
