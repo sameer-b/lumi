@@ -7,6 +7,8 @@ use lumi_protocol::{
     orientation_options_packet,
 };
 use serialport::{ClearBuffer, FlowControl, SerialPort};
+mod bounded_write;
+
 use std::fs;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
@@ -243,8 +245,30 @@ impl Write for SerialPanelIo {
     fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
         self.port.write(buffer)
     }
+    fn write_all(&mut self, bytes: &[u8]) -> io::Result<()> {
+        let timeout = self.port.timeout();
+        let started = Instant::now();
+        let result = bounded_write::all(
+            bytes,
+            Duration::from_secs(3),
+            || started.elapsed(),
+            |bytes, remaining| {
+                self.port
+                    .set_timeout(remaining)
+                    .map_err(|error| io::Error::other(error.to_string()))?;
+                self.port.write(bytes)
+            },
+        );
+        let restored = self
+            .port
+            .set_timeout(timeout)
+            .map_err(|error| io::Error::other(error.to_string()));
+        result.and(restored)
+    }
     fn flush(&mut self) -> io::Result<()> {
-        self.port.flush()
+        // serialport's tcdrain can block in the kernel despite its configured
+        // timeout. Use the same bounded output-queue polling as the reference.
+        PanelIo::flush_output(self)
     }
 }
 impl PanelIo for SerialPanelIo {

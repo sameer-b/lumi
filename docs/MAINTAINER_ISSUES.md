@@ -1,10 +1,12 @@
 # Remaining issues and validation limits
 
-The current requested software batch is implemented. These items remain visible
-for the maintainer; none silently blocks local use or requires an approval prompt.
+The adoption roadmap and full Rust port are still in progress. These items
+remain visible for the maintainer; physical and external limits are recorded
+separately from software completion.
 
 | Item | Evidence / impact | Current handling | Next validation |
 | --- | --- | --- | --- |
+| Display unresponsive across warm reboot (2026-12-04) | Installed Python rc20 owner remains alive but HELLO receives no response and subsequent writes time out; the display is USB-enumerated. User reports the last displayed time was 2:41 AM. Retained journal evidence starts at 14:50, already failing, so the initial failure cannot be timestamped or attributed from those logs. Failure also appears before the latest reboot. Native Rust was not installed as the production owner | Preserved private configuration/journal evidence. Graceful owner restart, wake-interface opens, targeted USB reset/re-enumeration, flow-control-disabled HELLO and one documented firmware RESTART request did not restore replies. USB tty numbers changed correctly and were rediscovered; no settings were reset. Existing service restored | User cannot perform a full shutdown/PSU-off cycle now. Retest after an attended cold power cycle; do not claim a software fix or physical recovery. Determine firmware/protocol/transport cause after recovery; generic USB enumeration does not prove a responsive panel application |
 | Hosted Actions disabled (#27) | Workflow dispatch returns HTTP 422 | Local installed-artifact tests plus [actual 3.9/3.11 profiles](reviews/PYTHON_MATRIX_2026-12-02.md), recorded exact-head merge exception, protection restoration; no official new release | Restore repository Actions, rerun the configured Python matrix before publishing |
 | Physical lifecycle qualification (#10) | Attended suspend visibly recovered with unchanged settings after a timeout/reset; about 22 seconds to first completed overlay. Warm reboot restored Face/media/settings with user-confirmed output; cold power-on pending; deliberate hotplug testing deferred | Preserve measured limitation and existing recovery guards; warm reboot checker completed and removed | Retain resume-delay evidence; warm reboot is distinct from cold power-on. Hotplug testing is not a release gate |
 | Native startup serial reenumeration | Earlier stop/TURNOFF could leave a stale awake port during immediate restart | Negotiated handoff passed three trials and the rc15→rc16 upgrade without that error; two panel power cycles also passed | Observe cold boot and test supported hardware/firmware variants |
