@@ -96,7 +96,7 @@ impl<R: Read + Seek> Positioned<R> {
             }
             let frame = crate::transcode::rotate(current.pixels, self.container_rotation)?;
             self.current = Some(crate::transcode::rotate(
-                compose(frame, &self.geometry, self.panel)?,
+                compose(frame.try_into()?, &self.geometry, self.panel)?,
                 self.rotation,
             )?);
         }
@@ -127,14 +127,18 @@ impl<R: Read + Seek> Iterator for Positioned<R> {
         }
     }
 }
-fn compose(frame: YuvFrame, geometry: &Geometry, panel: u16) -> io::Result<YuvFrame> {
+fn compose(
+    frame: crate::frames::Source420,
+    geometry: &Geometry,
+    panel: u16,
+) -> io::Result<YuvFrame> {
     let placement = geometry.placement(u32::from(panel))?;
     // FFmpeg's 4:2:0 overlay aligns both axes to the chroma grid, including
     // negative coordinates. Keep this distinct from positioned RGBA images.
     let origin = placement.origin.map(|value| value & !1);
     let plane = |data: Vec<u8>, divisor: u32, background: u8| -> io::Result<Vec<u8>> {
-        let src_w = u32::try_from(frame.width).map_err(io::Error::other)? / divisor;
-        let src_h = u32::try_from(frame.height).map_err(io::Error::other)? / divisor;
+        let src_w = frame.width.div_ceil(divisor);
+        let src_h = frame.height.div_ceil(divisor);
         let source = image::GrayImage::from_raw(src_w, src_h, data)
             .ok_or_else(|| invalid("Invalid source plane."))?;
         let size = placement.size.map(|value| value.div_ceil(divisor));
@@ -302,11 +306,42 @@ mod tests {
     use serde_json::Value;
     use std::io::Cursor;
     #[test]
+    fn tiny_odd_gif_sources_encode_only_even_panel_frames() {
+        let source = include_bytes!("../fixtures/gif-disposal/odd-3x3-transparent.gif");
+        let output = encode_gif(
+            Cursor::new(source),
+            Cursor::new(Vec::new()),
+            Geometry {
+                source: [3, 3],
+                scale: 1.0,
+                offset: [0.0, 0.0],
+            },
+            32,
+            90,
+        )
+        .unwrap();
+        let frames = Frames::open(Cursor::new(output.into_inner())).unwrap();
+        let mut count = 0;
+        for frame in frames {
+            let frame = frame.unwrap();
+            assert_eq!((frame.pixels.width, frame.pixels.height), (32, 32));
+            assert!(frame.pixels.is_valid());
+            count += 1;
+        }
+        assert_eq!(count, 3);
+    }
+    #[test]
     fn positioned_gif_disposal_keeps_exact_luma_and_one_value_chroma_bound() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/gif-disposal");
-        let cases: Vec<Value> =
+        let mut cases: Vec<Value> =
             serde_json::from_slice(&std::fs::read(root.join("upload-cases.json")).unwrap())
                 .unwrap();
+        cases.extend(
+            serde_json::from_slice::<Vec<Value>>(
+                &std::fs::read(root.join("odd-upload-cases.json")).unwrap(),
+            )
+            .unwrap(),
+        );
         for case in cases {
             let name = case["name"].as_str().unwrap();
             let source = std::fs::read(root.join(format!("{name}.gif"))).unwrap();

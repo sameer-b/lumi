@@ -7,6 +7,13 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Odd/tiny GIF sources now use explicit decoded source planes with ceil-sized
+  chroma, independently of even encoder frames. Twenty-two new 1x1 through
+  31x29 captures bring positioned GIF coverage to 52 cases with exact frame
+  selection/luma and a one-value chroma bound. An odd 3x3 source also completes
+  native encode/decode into three valid rotated 32x32 panel frames. Arbitrary
+  scaling and exact fixed-point color parity remain open.
+
 - Positioned GIF upload now filters chroma vertically with the reference
   bicubic kernel and composites using mean alpha, retaining only supporting
   source rows. This reduces the thirty disposal/transparency captures' maximum

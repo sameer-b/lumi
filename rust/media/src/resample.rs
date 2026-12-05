@@ -197,19 +197,40 @@ fn video_weights(source: u32, target: u32, index: u32, chroma_left: bool) -> Wei
 }
 
 /// Normalized source-row weights for GIF RGB chroma downsampling.
-#[allow(clippy::cast_precision_loss)] // Normalized 22-bit coefficients are exactly representable.
+#[allow(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss
+)] // Source dimensions are bounded and filter support is at most nine rows.
 pub(crate) fn gif_chroma_weights(height: u32, index: u32) -> Vec<(u32, f64)> {
-    let weights = video_weights(height, height / 2, index, false);
-    weights
-        .values
-        .into_iter()
-        .enumerate()
-        .map(|(offset, value)| {
-            (
-                weights.start + u32::try_from(offset).unwrap_or(0),
-                value as f64 / PRECISION as f64,
-            )
-        })
+    let target = height.div_ceil(2);
+    if height == target {
+        return vec![(index, 1.0)];
+    }
+    let ratio = f64::from(height) / f64::from(target);
+    let center = (f64::from(index) + 0.5) * ratio - 0.5;
+    // The reference scaler shortens support for tiny inputs; a 3-row source
+    // uses one row, not an extrapolated full bicubic kernel.
+    let count = (1 + (4.0 * ratio).ceil() as u32)
+        .min(height.saturating_sub(2))
+        .max(1);
+    let start = (center - (f64::from(count) - 2.0) / 2.0).trunc() as i64;
+    let mut rows = BTreeMap::<u32, f64>::new();
+    for source in start..start + i64::from(count) {
+        let distance = ((source as f64 - center) / ratio).abs();
+        let value = if distance < 1.0 {
+            (1.4 * distance - 2.4) * distance * distance + 1.0
+        } else if distance < 2.0 {
+            ((-0.6 * distance + 3.0) * distance - 4.8) * distance + 2.4
+        } else {
+            0.0
+        };
+        let row = source.clamp(0, i64::from(height) - 1) as u32;
+        *rows.entry(row).or_default() += value;
+    }
+    let sum: f64 = rows.values().sum();
+    rows.into_iter()
+        .map(|(row, value)| (row, value / sum))
         .collect()
 }
 

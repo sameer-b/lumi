@@ -5,6 +5,27 @@ use rusty_h264_common::YuvFrame;
 use std::io::{self, BufRead, Seek, Write};
 use std::time::{Duration, Instant};
 
+/// Decoded source planes may have odd dimensions; final encoder frames remain even.
+pub(crate) struct Source420 {
+    pub width: u32,
+    pub height: u32,
+    pub y: Vec<u8>,
+    pub u: Vec<u8>,
+    pub v: Vec<u8>,
+}
+impl TryFrom<YuvFrame> for Source420 {
+    type Error = io::Error;
+    fn try_from(frame: YuvFrame) -> io::Result<Self> {
+        Ok(Self {
+            width: u32::try_from(frame.width).map_err(io::Error::other)?,
+            height: u32::try_from(frame.height).map_err(io::Error::other)?,
+            y: frame.y,
+            u: frame.u,
+            v: frame.v,
+        })
+    }
+}
+
 /// Encode one pass through an animated GIF, retaining only the decoder's
 /// disposal canvas and current prepared frame. GIF loop counts are ignored.
 ///

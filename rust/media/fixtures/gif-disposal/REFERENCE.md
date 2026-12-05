@@ -51,3 +51,18 @@ Kernel parameters can be checked against the primary
 [FFmpeg scaler implementation](https://github.com/FFmpeg/FFmpeg/blob/master/libswscale/utils.c).
 Captures use the installed FFmpeg n9.1. No FFmpeg runtime or foreign codec library
 was added to the native implementation.
+
+## Odd and tiny source dimensions
+
+Twenty-two additional GIF/I420 pairs in `odd-upload-cases.json` use 1x1, 1x2,
+2x1, 2x2, 2x3, 3x2, 3x3, 15x13, 17x16, 16x17 and 31x29 canvases, each opaque
+and transparent, with four colored patches and Keep/Background/Previous holds.
+They use the same FFmpeg capture graph and one-pass timing as above. All 52
+positioned cases have exact luma/frame selection and a one-value chroma bound.
+
+Decoded source planes now carry ceil-divided chroma extents independently of
+the encoder's even-size frame type. The scaler uses full horizontal chroma
+filtering for odd-width RGB and shortened support for very small axes. This
+avoids padding/distorting odd content to fit the encoder. An end-to-end 3x3 GIF
+encodes and decodes as three valid 32x32 frames after rotation. These targeted
+unscaled fixtures do not establish exact arbitrary-scale parity.
