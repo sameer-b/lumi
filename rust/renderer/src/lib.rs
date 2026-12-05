@@ -463,7 +463,7 @@ fn text_metrics(font: &Font, text: &str, size: f32) -> TextMetrics {
                 .horizontal_kern(previous, character, size)
                 .unwrap_or(0.0);
         }
-        let (metrics, _) = font.rasterize_indexed(glyph, size);
+        let metrics = font.metrics_indexed(glyph, size);
         let x = cursor + metrics.xmin as f32;
         let top = -(metrics.ymin as f32) - metrics.height as f32;
         min_x = min_x.min(x);

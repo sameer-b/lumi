@@ -580,3 +580,13 @@ captured masks still match when the candidate uses the runtime parser instead
 of fixture-provided selections. Truncated, excessive and invalid tables reject
 without panics; static fonts and unknown names remain distinguishable from
 malformed input. Production fontdue rendering is still unchanged.
+
+Text measurement now uses fontdue's metrics-only API instead of allocating and
+rasterizing discarded glyph bitmaps. All 34 captured comparison frames, their
+difference images and all 34 masks are byte-identical to the previous Rust
+output. Five alternating release benchmark runs (510 catalog frames each)
+measured median 0.7977 to 0.7690 ms/frame, about 3.6% lower, with overlapping
+peak RSS ranges (48,496–48,768 vs 48,568–48,828 KiB). This is a short synthetic
+renderer measurement, not a device/application latency claim. All 320 workspace
+tests, strict Clippy and Rust 1.88 checks pass; dependency audit retains zero
+known vulnerabilities and six unmaintained warnings.
