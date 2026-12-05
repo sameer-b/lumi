@@ -7,6 +7,14 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Source-over compositing now retains straight RGBA colors and matches 4,582
+  independent Pillow pixel-pair captures, including transparent/opaque boundary
+  cases. This fixes irreversible eight-bit premultiplication loss. Across all
+  34 reference Face frames mean error fell from 1.15982 to 1.13156/255; eight
+  cases have small increases because other widget/text differences remain.
+  The whole-renderer gate still fails. Rust catalog hashes were deliberately
+  updated only after this independently checked component correction.
+
 - A Rust-only `compare_reference` example now verifies 34 committed stable
   Python RGBA/mask captures, checks Face/font/input hashes and full catalog
   coverage, and emits actual/difference images plus integer error totals. It

@@ -1,6 +1,6 @@
 //! Pure Rust renderer for the current portable Face widget set.
 //!
-//! Surfaces use premultiplied RGBA and source-over composition, matching Lumi's
+//! Surfaces use straight RGBA and source-over composition, matching Lumi's
 //! transparent widget layers before conversion to the panel overlay mask.
 //!
 //! Integer casts operate on validated widget ranges and panel dimensions
@@ -239,7 +239,7 @@ pub fn render_overlay(
 struct Surface {
     width: u32,
     height: u32,
-    pixels: Vec<u8>, // premultiplied RGBA
+    pixels: Vec<u8>, // straight RGBA, preserving translucent source colors
 }
 
 impl Surface {
@@ -258,15 +258,7 @@ impl Surface {
             return;
         }
         let offset = (y as usize * self.width as usize + x as usize) * 4;
-        let alpha = u16::from(color[3]);
-        let inverse = 255 - alpha;
-        for channel in 0..3 {
-            let source = u16::from(color[channel]) * alpha / 255;
-            self.pixels[offset + channel] =
-                (source + u16::from(self.pixels[offset + channel]) * inverse / 255).min(255) as u8;
-        }
-        self.pixels[offset + 3] =
-            (alpha + u16::from(self.pixels[offset + 3]) * inverse / 255).min(255) as u8;
+        composite_pixel(&mut self.pixels[offset..offset + 4], color);
     }
 
     fn fill_round_rect(
@@ -309,18 +301,33 @@ impl Surface {
         }
     }
 
-    fn into_straight_rgba(mut self) -> Vec<u8> {
-        for pixel in self.pixels.as_chunks_mut::<4>().0 {
-            let alpha = u16::from(pixel[3]);
-            if alpha == 0 {
-                continue;
-            }
-            for channel in &mut pixel[..3] {
-                *channel = ((u16::from(*channel) * 255 + alpha / 2) / alpha).min(255) as u8;
-            }
-        }
+    fn into_straight_rgba(self) -> Vec<u8> {
         self.pixels
     }
+}
+
+// Match the stable renderer's seven-bit fixed-point source-over rounding.
+// Retaining straight colors avoids irrecoverable 8-bit premultiplication loss.
+fn composite_pixel(destination: &mut [u8], source: [u8; 4]) {
+    if source[3] == 0 {
+        return;
+    }
+    if source[3] == 255 {
+        destination.copy_from_slice(&source);
+        return;
+    }
+    let alpha = u32::from(source[3]);
+    let output_alpha = alpha * 255 + u32::from(destination[3]) * (255 - alpha);
+    let source_weight = alpha * 255 * 255 * 128 / output_alpha;
+    let destination_weight = 255 * 128 - source_weight;
+    for channel in 0..3 {
+        let value = u32::from(source[channel]) * source_weight
+            + u32::from(destination[channel]) * destination_weight
+            + (128 << 7);
+        destination[channel] = (((value >> 8) + value) >> 15) as u8;
+    }
+    let value = output_alpha + 128;
+    destination[3] = (((value >> 8) + value) >> 8) as u8;
 }
 
 fn inside_rounded(x: i32, y: i32, width: i32, height: i32, radius: i32) -> bool {
@@ -933,6 +940,17 @@ mod tests {
         RenderAssets {
             assets: BTreeMap::new(),
             default_font: bytes.to_vec(),
+        }
+    }
+
+    #[test]
+    fn source_over_matches_independently_captured_pillow_color_and_alpha_pairs() {
+        let cases = include_bytes!("../fixtures/alpha-composite.rgba");
+        assert_eq!(cases.len() % 12, 0);
+        for (index, case) in cases.as_chunks::<12>().0.iter().enumerate() {
+            let mut destination = case[..4].to_vec();
+            composite_pixel(&mut destination, case[4..8].try_into().unwrap());
+            assert_eq!(destination, case[8..12], "reference pair {index}");
         }
     }
 
