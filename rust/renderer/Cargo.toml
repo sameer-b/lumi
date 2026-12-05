@@ -22,3 +22,5 @@ workspace = true
 
 [dev-dependencies]
 tempfile = "3"
+freetype-rs = "=0.38.0"
+harfbuzz_rs = { version = "=3.0.1", default-features = false }

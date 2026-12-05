@@ -1,0 +1,27 @@
+# Candidate text backend reference
+
+864 grayscale text masks were captured on 2026-12-05 with the installed stable
+Pillow 13.0.0, FreeType 2.15.0 and Raqm layout. SHA-256 hashes and dimensions,
+plus the font content hashes, are committed in cases.json. Inputs are all twelve
+bundled font files, at 12/32/64 px, with twelve strings in file-default and named Regular styles covering telemetry,
+clocks, kerning, ligatures, accents, combining marks, Hebrew and Arabic.
+Named Regular instance indices and axis coordinates were independently read
+from the bundled fonts. Production discovery of those values and mixed-direction
+runs remain separate gates.
+
+The candidate safe Rust wrappers for system FreeType and HarfBuzz reproduce all
+864 masks byte for byte. FreeType uses default hinted grayscale rendering;
+HarfBuzz shapes at 26.6 pixel scale. A Rustybuzz prototype matched 429/432 but
+rounding of scaled positions differed in three strings, so it was not selected
+for this candidate. A separate 67-character Inter capture also matched exactly.
+
+The test recomputes output hashes without Python. Capture scripts and initial
+prototypes were kept outside the repository. The backend is qualification-only:
+production fontdue rendering has not yet changed. Full Face parity, safe runtime named-instance discovery,
+bidirectional runs, bounded caches and performance must be qualified
+before integration. Third-party native libraries follow the dependency scope
+in docs/RUST_PORT_PLAN.md; no Lumi-owned code here uses unsafe or Python.
+
+These hashes deliberately detect library-version rendering drift. The host used
+HarfBuzz 15.2.0 and FreeType 2.15.0; other library versions need qualification
+rather than regenerating the expected hashes to accept a difference.

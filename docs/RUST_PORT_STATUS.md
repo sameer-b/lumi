@@ -559,3 +559,17 @@ dependency graph required selecting a Rust-1.88-compatible UUID release.
    existing gallery/editor/media/setup workflows and accessibility behavior.
 6. Keep the existing installer and live Lumi untouched until all parity,
    restore, package, and hardware gates in the full plan pass.
+
+## Candidate text rasterizer qualification (2026-12-05)
+
+A test-only safe FreeType/HarfBuzz backend matches 864 independent Pillow masks
+across all twelve bundled fonts, three sizes, twelve strings, and both
+file-default and named Regular instances. Cases cover clocks, telemetry,
+kerning/ligatures, accents, combining marks, Arabic and Hebrew. The committed
+font hashes, mask hashes and dimensions are checked by Rust without Python.
+An initial Rustybuzz shaping prototype differed in three of the 432 file-default
+cases; it was not added as a dependency. Production rendering remains fontdue:
+full Face geometry/composition, mixed-direction runs, runtime named-instance
+discovery, bounded caches and performance must pass before switching. System
+FreeType/HarfBuzz are currently test dependencies and follow the accepted
+third-party library scope. See `rust/renderer/fixtures/text-reference/REFERENCE.md`.

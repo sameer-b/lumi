@@ -10,7 +10,7 @@ url='https://github.com/sameer-b/lumi'
 license=('GPL-3.0-or-later AND OFL-1.1 AND Ubuntu-font-1.0')
 depends=('libgcc' 'glibc' 'libx11' 'libxcursor' 'libxi' 'libxrandr'
          'libxkbcommon-x11' 'wayland' 'libglvnd' 'systemd' 'dbus' 'xdg-desktop-portal')
-makedepends=('cargo' 'pkgconf')
+makedepends=('cargo' 'pkgconf' 'freetype2' 'harfbuzz')
 checkdepends=('desktop-file-utils' 'ttf-dejavu')
 optdepends=('lm_sensors: additional hardware temperature metrics'
             'nvidia-utils: NVIDIA telemetry through nvidia-smi'

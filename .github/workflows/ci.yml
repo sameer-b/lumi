@@ -32,6 +32,10 @@ jobs:
           persist-credentials: false
       - name: Install Rust toolchain
         run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component rustfmt --component clippy
+      - name: Install native text qualification dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfreetype-dev libharfbuzz-dev pkg-config
       - name: Check formatting
         if: matrix.toolchain == 'stable'
         run: cargo +stable fmt --all --check
