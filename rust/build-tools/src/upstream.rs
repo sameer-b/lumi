@@ -60,4 +60,8 @@ pub const FILES: &[(&str, &[u8])] = &[
         "remade-with-rust_rusty_h264_d4b6c952d30f/LICENSE",
         include_bytes!("../notices/remade-with-rust_rusty_h264_d4b6c952d30f/LICENSE"),
     ),
+    (
+        "Remade-With-Rust_rusty_h265_ca8c64df8a3d/LICENSE",
+        include_bytes!("../notices/Remade-With-Rust_rusty_h265_ca8c64df8a3d/LICENSE"),
+    ),
 ];

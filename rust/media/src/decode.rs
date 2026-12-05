@@ -25,6 +25,7 @@ enum Driver<R> {
     Avc(Box<AvcFrames<R>>),
     Vp8(Box<crate::vp8::Frames<R>>),
     Vp9(Box<crate::vp9::Frames<R>>),
+    Hevc(Box<crate::hevc::Frames<R>>),
 }
 impl<R: Read + Seek> Frames<R> {
     /// # Errors
@@ -53,6 +54,9 @@ impl<R: Read + Seek> Frames<R> {
                 mp4_source::VideoCodec::Vp9 => {
                     Driver::Vp9(Box::new(crate::vp9::Frames::from_movie(source, movie)?))
                 }
+                mp4_source::VideoCodec::Hevc => {
+                    Driver::Hevc(Box::new(crate::hevc::Frames::from_movie(source, movie)?))
+                }
             }
         };
         Ok(Self { driver })
@@ -63,6 +67,7 @@ impl<R: Read + Seek> Frames<R> {
             Driver::Avc(frames) => frames.movie(),
             Driver::Vp8(frames) => frames.movie(),
             Driver::Vp9(frames) => frames.movie(),
+            Driver::Hevc(frames) => frames.movie(),
         }
     }
 }
@@ -73,6 +78,7 @@ impl<R: Read + Seek> Iterator for Frames<R> {
             Driver::Avc(frames) => frames.next(),
             Driver::Vp8(frames) => frames.next(),
             Driver::Vp9(frames) => frames.next(),
+            Driver::Hevc(frames) => frames.next(),
         }
     }
 }

@@ -92,3 +92,11 @@ preview with overlay and pan/zoom controls. This fixture includes hidden VP9
 references. Owner startup was disabled; no personal settings/media or physical
 panel were changed. It qualifies preview availability, not every desktop
 interaction or physical playback.
+
+## HEVC preview capture (2026-12-05)
+
+`qualify_desktop --video` successfully displayed the public
+`rust/media/fixtures/hevc/bframes.mp4` in an isolated native Media window.
+`video.png` was visually inspected: the synthetic clip appears in the round
+preview with overlay and positioning controls. Owner startup was disabled,
+and no production service, settings, video or panel operation changed.

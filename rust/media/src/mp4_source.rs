@@ -24,6 +24,7 @@ pub enum VideoCodec {
     Avc,
     Vp8,
     Vp9,
+    Hevc,
 }
 #[derive(Clone, Debug)]
 pub struct Movie {
@@ -144,15 +145,30 @@ fn parse_track(
         ));
     }
     let entries = children(field(description, 8, description.len().saturating_sub(8))?)?;
-    let avc = required(&entries, b"avc1")?;
-    let width = u16_at(avc.data, 24)?;
-    let height = u16_at(avc.data, 26)?;
+    let [entry] = entries.as_slice() else {
+        return Err(invalid("Video needs one sample entry."));
+    };
+    let width = u16_at(entry.data, 24)?;
+    let height = u16_at(entry.data, 26)?;
     if width == 0 || height == 0 {
         return Err(invalid("Video dimensions are empty."));
     }
-    let extensions = children(field(avc.data, 78, avc.data.len().saturating_sub(78))?)?;
-    let (length_size, sequence_parameters, picture_parameters) =
-        avc_config(required(&extensions, b"avcC")?.data)?;
+    let extensions = children(field(entry.data, 78, entry.data.len().saturating_sub(78))?)?;
+    let (codec, (length_size, sequence_parameters, picture_parameters)) = match &entry.kind {
+        b"avc1" => (
+            VideoCodec::Avc,
+            avc_config(required(&extensions, b"avcC")?.data)?,
+        ),
+        b"hvc1" | b"hev1" => (
+            VideoCodec::Hevc,
+            crate::hevc::config(required(&extensions, b"hvcC")?.data)?,
+        ),
+        _ => {
+            return Err(invalid(
+                "Only qualified AVC/HEVC MP4 sample entries are supported.",
+            ));
+        }
+    };
     let sizes = sample_sizes(required(&table, b"stsz")?.data)?;
     let durations = expand_table(required(&table, b"stts")?.data, sizes.len(), false)?;
     let offsets = if let Some(atom) = optional(&table, b"ctts")? {
@@ -205,7 +221,7 @@ fn parse_track(
     }
     let rotation_cw = rotation(required(atoms, b"tkhd")?.data)?;
     Ok(Movie {
-        codec: VideoCodec::Avc,
+        codec,
         width,
         height,
         timescale,

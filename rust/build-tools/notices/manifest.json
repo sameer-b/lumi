@@ -60,6 +60,10 @@
     "remade-with-rust_rusty_h264_d4b6c952d30f/LICENSE": {
       "url": "https://raw.githubusercontent.com/remade-with-rust/rusty_h264/d4b6c952d30fef0838c3d28355f58bf419eef7ed/LICENSE",
       "sha256": "238db9d6a751f2ba7d6e33edf4a6131d95bc80f3d0f6dadb35e4589956108381"
+    },
+    "Remade-With-Rust_rusty_h265_ca8c64df8a3d/LICENSE": {
+      "url": "https://raw.githubusercontent.com/Remade-With-Rust/rusty_h265/ca8c64df8a3d849bd10d75394ae3eb3778b2c23e/LICENSE",
+      "sha256": "615853bfaaac274883e826894fa8ac2c441e6ff7d23733822b2992b8ea5bfd1a"
     }
   },
   "packages": {
@@ -241,6 +245,14 @@
       "vcs_sha1": "d4b6c952d30fef0838c3d28355f58bf419eef7ed",
       "files": [
         "remade-with-rust_rusty_h264_d4b6c952d30f/LICENSE"
+      ]
+    },
+    "rusty_h265-accel@1.0.0": {
+      "repository": "Remade-With-Rust/rusty_h265",
+      "vcs_sha1": "ca8c64df8a3d849bd10d75394ae3eb3778b2c23e",
+      "license": "Apache-2.0",
+      "files": [
+        "Remade-With-Rust_rusty_h265_ca8c64df8a3d/LICENSE"
       ]
     }
   }

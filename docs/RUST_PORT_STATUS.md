@@ -7,6 +7,12 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Native bounded HEVC Main-profile MP4/Matroska now passes 36 independent
+  pixel/timing/CFR/position/preview comparisons, including B frames, edit-list
+  trimming, VFR and both hvc1/hev1 entries. Configuration/length/error guards,
+  native preview/preparation and an isolated real-window capture pass. Main10,
+  other formats/metadata and physical playback remain separate gates.
+
 - Native VP9 profile-zero input now decodes through IVF, WebM and Matroska.
   72 independent pixel/timing/CFR/position/preview comparisons cover 18 inputs,
   including indexed hidden references, show-existing packets and variable-rate
@@ -806,3 +812,22 @@ SIMD remains behind safe API/runtime detection. A fresh audit reports zero
 known vulnerabilities and five existing unmaintained warnings. A real isolated
 Media window displayed `hidden.webm`; this opened no panel or production owner.
 See `rust/media/fixtures/vp9/REFERENCE.md` for exact limits and unresolved gates.
+
+## HEVC Main-profile input integrated (2026-12-05)
+
+MP4 hvc1/hev1 and Matroska HEVC now dispatch to a guarded Main-profile driver
+using pinned Rust-only `rusty_h265`/accel 1.0.0 with default SIMD disabled.
+36 independent comparisons across nine synthetic streams match pixels, PTS,
+durations, CFR, positioned output and preview. The trim corpus caught a packet
+versus presentation-gap duration error; Matroska default duration rounding was
+also corrected without changing existing media reference output. Conversion
+revision 5 rejects reuse of valid earlier revision 1/2/3/4 outputs.
+
+Before allocation, SPS geometry/format/reference memory is bounded; parameter
+arrays, NAL lengths, picture counts and decode time are bounded as well. Native
+preview and leased AVC preparation pass, and the isolated desktop displayed the
+B-frame fixture. Errors latch instead of replaying failed packets. The omitted
+accel-crate license is embedded from its exact upstream commit with existing
+identity/hash checks. No production owner or user settings changed. Main10,
+other formats, migration/package/hardware gates and Python removal remain open.
+See `rust/media/fixtures/hevc/REFERENCE.md` for precise scope.

@@ -208,3 +208,19 @@ added. The dependency is Rust including its runtime-dispatched SIMD.
 
 Higher profiles/bit depths, MP4 VP9, arbitrary input/color/scaling and physical
 playback remain open. Corpus and bounds: `rust/media/fixtures/vp9/REFERENCE.md`.
+
+## HEVC Main-profile source update (2026-12-05)
+
+Bounded MP4 hvc1/hev1 and Matroska HEVC now use native Rust decoding. All 36
+independent decode/timing/CFR/position/preview comparisons across B-frame,
+trimmed, VFR and constant sources pass. Guard cases cover configuration
+truncation/extent/layers, all four NAL length sizes and latched failures. Native
+preview, leased H.264 output/decode and an isolated desktop capture pass.
+The trim reference corrected HEVC packet durations; nearest Matroska default
+durations preserve all older media corpora. Cache revision 5 avoids reusing
+older timing results. No FFmpeg/Python runtime is introduced.
+
+The driver qualifies only bounded fixed-size 8-bit 4:2:0 base-layer Main input.
+Main10/HDR, non-output/multilayer pictures, other formats/scaling/metadata,
+fragmented/raw input and physical playback remain gates. Evidence and exact
+resource limits: `rust/media/fixtures/hevc/REFERENCE.md`.

@@ -8,6 +8,7 @@ pub mod frames;
 mod gif_color;
 mod gif_decode;
 mod gif_preview;
+mod hevc;
 pub mod images;
 pub mod matroska;
 pub mod mp4_source;

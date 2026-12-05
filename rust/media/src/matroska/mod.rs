@@ -1,4 +1,4 @@
-//! Native AVC/VP8/VP9 Matroska indexing. Payloads remain in the pinned source descriptor.
+//! Native AVC/HEVC/VP8/VP9 Matroska indexing. Payloads remain in the pinned source descriptor.
 mod ebml;
 #[cfg(test)]
 mod tests;
@@ -27,7 +27,7 @@ fn top_level(id: u32) -> bool {
             | 0x1254_c367
     )
 }
-/// Inspect AVC/VP8/VP9 Matroska or VP8/VP9 `WebM` with bounded metadata/sample indices.
+/// Inspect AVC/HEVC/VP8/VP9 Matroska or VP8/VP9 `WebM` with bounded metadata/sample indices.
 /// # Errors
 /// Rejects malformed boundaries, encryption/transforms, unsupported codecs,
 /// lacing, timestamp scales and excessive metadata. Unsupported inputs are
@@ -105,6 +105,7 @@ pub fn inspect(source: &mut (impl Read + Seek)) -> io::Result<Movie> {
     }
     let (length_size, sequence_parameters, picture_parameters) = match track.codec {
         VideoCodec::Avc => crate::mp4_source::avc_config(&track.private)?,
+        VideoCodec::Hevc => crate::hevc::config(&track.private)?,
         VideoCodec::Vp8 | VideoCodec::Vp9 => (0, Vec::new(), Vec::new()),
     };
     let mut samples = Vec::new();
@@ -173,7 +174,9 @@ fn finish(
     }
     // VP8 has no intrinsic frame rate. Missing durations must stay zero,
     // as in the reference demuxer; inferring a hold changes CFR selection.
-    if track.codec == VideoCodec::Avc && samples.iter().any(|sample| sample.duration == 0) {
+    if matches!(track.codec, VideoCodec::Avc | VideoCodec::Hevc)
+        && samples.iter().any(|sample| sample.duration == 0)
+    {
         let mut order: Vec<_> = samples.iter().map(|sample| sample.pts).collect();
         order.sort_unstable();
         let inferred = order
@@ -221,6 +224,25 @@ fn unknown_cluster_end<R: Read + Seek>(input: &mut Input<R>, cluster: Element) -
         }
         input.seek(child.end)?;
     }
+}
+fn track_codec(codec: &str, private: Option<Vec<u8>>) -> io::Result<(VideoCodec, Vec<u8>)> {
+    Ok(match codec {
+        "V_MPEG4/ISO/AVC" => (
+            VideoCodec::Avc,
+            private.ok_or_else(|| invalid("Matroska AVC private parameters are missing."))?,
+        ),
+        "V_VP8" if private.as_ref().is_none_or(Vec::is_empty) => (VideoCodec::Vp8, Vec::new()),
+        "V_VP9" if private.as_ref().is_none_or(Vec::is_empty) => (VideoCodec::Vp9, Vec::new()),
+        "V_MPEGH/ISO/HEVC" => (
+            VideoCodec::Hevc,
+            private.ok_or_else(|| invalid("HEVC track has no decoder configuration."))?,
+        ),
+        _ => {
+            return Err(invalid(
+                "Unsupported Matroska video codec or private parameters.",
+            ));
+        }
+    })
 }
 fn read_track<R: Read + Seek>(input: &mut Input<R>, tracks: Element) -> io::Result<Track> {
     let mut selected = None;
@@ -298,19 +320,7 @@ fn read_track<R: Read + Seek>(input: &mut Input<R>, tracks: Element) -> io::Resu
         if number == 0 || size.0 == 0 || size.1 == 0 {
             return Err(invalid("Unsupported Matroska track identity or geometry."));
         }
-        let (codec, private) = match codec.as_str() {
-            "V_MPEG4/ISO/AVC" => (
-                VideoCodec::Avc,
-                private.ok_or_else(|| invalid("Matroska AVC private parameters are missing."))?,
-            ),
-            "V_VP8" if private.as_ref().is_none_or(Vec::is_empty) => (VideoCodec::Vp8, Vec::new()),
-            "V_VP9" if private.as_ref().is_none_or(Vec::is_empty) => (VideoCodec::Vp9, Vec::new()),
-            _ => {
-                return Err(invalid(
-                    "Unsupported Matroska video codec or private parameters.",
-                ));
-            }
-        };
+        let (codec, private) = track_codec(&codec, private)?;
         selected = Some(Track {
             codec,
             number,
@@ -421,7 +431,10 @@ fn block<R: Read + Seek>(
         * i128::from(factor);
     let offset = input.position()?;
     let size = u32::try_from(element.end - offset).map_err(io::Error::other)?;
-    let maximum = if matches!(track.codec, VideoCodec::Vp8 | VideoCodec::Vp9) {
+    let maximum = if matches!(
+        track.codec,
+        VideoCodec::Vp8 | VideoCodec::Vp9 | VideoCodec::Hevc
+    ) {
         crate::vp8::MAX_PACKETS
     } else {
         1_000_000
@@ -429,9 +442,10 @@ fn block<R: Read + Seek>(
     if size == 0 || size > MAX_SAMPLE_BYTES || samples.len() >= maximum {
         return Err(invalid("Matroska video packet exceeds its bound."));
     }
-    let duration = duration.map_or(track.default_ns / divisor, |value| {
-        value.saturating_mul(factor)
-    });
+    let duration = duration.map_or(
+        track.default_ns.saturating_add(divisor / 2) / divisor,
+        |value| value.saturating_mul(factor),
+    );
     samples.push(Sample {
         visible: header[2] & 8 == 0,
         offset,
