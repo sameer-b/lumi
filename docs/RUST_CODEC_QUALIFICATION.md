@@ -5,6 +5,19 @@ for the installed app's complete media conversion pipeline.
 
 ## Current implementation
 
+- Positioned AVC/GIF conversion streams into the native encoder and follows the
+  reference black-canvas overlay's EOF, 24-Hz timestamps, crop/chroma alignment,
+  scaling and mounting rotation. The 11 committed I420 references were recaptured
+  independently with FFmpeg on 2026-12-04 and every reference file matched exactly.
+  Rust timing/frame counts and unscaled planes match exactly. Scaled cases differ
+  by at most three values per channel; positioned GIF conversion differs by at
+  most two. These are bounded regression checks, not proof of exact scaling/color
+  parity. Source fingerprints are checked even on converted-cache hits, and
+  preparation finishes before the single upload request.
+  Native video/GIF first-frame previews are connected to the same framing canvas.
+  The AVC poster matches its independent RGBA capture within three channel values;
+  arbitrary color metadata and animated preview playback remain gates.
+
 - Positioned image composition now has a pure Rust bounded bicubic region
   sampler, stable integer offsets, paste/alpha semantics, circular clipping,
   and mounting rotation. All 48 captured composed RGBA fixtures and 41 additional
@@ -13,7 +26,8 @@ for the installed app's complete media conversion pipeline.
   A huge-zoom test exercises visible-region sampling without allocating the
   conceptual enlarged image. The image path is now connected to a coalesced
   native media preview/canvas and leased apply, including stale-source rejection.
-  Positioned video, animated previews, and broader image/color cases remain open.
+  Positioned video is connected separately below; animated previews and broader
+  image/color cases remain open.
 
 - Development CLI/desktop clients now use leased native conversion outputs for
   GIF and AVC MP4. Conversion runs outside the owner executor, and a lease spans

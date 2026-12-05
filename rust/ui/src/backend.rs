@@ -66,10 +66,11 @@ impl<T: Transport> Backend<T> {
         DesktopStore::new(self.resources.config_dir.join("gui.json"))
     }
 
-    fn apply_positioned_image(
+    fn apply_positioned_media(
         &mut self,
         params: &Value,
         progress: &mut dyn FnMut(&str, &[Value]),
+        video: bool,
     ) -> Result<Value> {
         only(params, &["path", "geometry", "rotate", "expected_source"])?;
         let source = Path::new(string(params, "path")?).canonicalize()?;
@@ -81,30 +82,46 @@ impl<T: Transport> Backend<T> {
             .ok_or("Invalid mounting rotation.")?;
         progress(
             "progress",
-            &[json!("Rendering positioned image…"), json!(-1.0)],
+            &[
+                json!(if video {
+                    "Preparing positioned video…"
+                } else {
+                    "Rendering positioned image…"
+                }),
+                json!(-1.0),
+            ],
         );
-        let output = lumi_media::prepare::positioned_image(
-            &lumi_media::cache::ConversionCache::new(
-                self.resources.cache_dir.join("conversions/v1"),
+        let cache = lumi_media::cache::ConversionCache::new(
+            self.resources.cache_dir.join("conversions/v1"),
+        );
+        let expected = match params.get("expected_source") {
+            None | Some(Value::Null) => None,
+            Some(value) => Some(
+                value
+                    .as_str()
+                    .ok_or("Invalid preview source fingerprint.")?,
             ),
-            &source,
-            &geometry,
-            480,
-            u16::try_from(rotation)?,
-            match params.get("expected_source") {
-                None | Some(Value::Null) => None,
-                Some(value) => Some(
-                    value
-                        .as_str()
-                        .ok_or("Invalid preview source fingerprint.")?,
-                ),
-            },
-        )?;
-        Ok(self.owner.request(
-            "upload",
-            json!({"path":output.path(),"mode":"image","rotate":0,"play":true}),
-            progress,
-        )?)
+        };
+        let output = if video {
+            lumi_media::prepare::positioned_video(
+                &cache,
+                &source,
+                &geometry,
+                480,
+                u16::try_from(rotation)?,
+                expected,
+            )?
+        } else {
+            lumi_media::prepare::positioned_image(
+                &cache,
+                &source,
+                &geometry,
+                480,
+                u16::try_from(rotation)?,
+                expected,
+            )?
+        };
+        Ok(self.owner.request("upload",json!({"path":output.path(),"mode":if video {"video"} else {"image"},"rotate":0,"play":true}),progress)?)
     }
 
     fn upload_video(
@@ -331,7 +348,10 @@ impl<T: Transport> Backend<T> {
                 options.desktop = true;
                 Ok(lumi_diagnostics::collect(&options).as_value())
             }
-            "desktop.apply_positioned_image" => self.apply_positioned_image(params, progress),
+            "desktop.apply_positioned_image" => {
+                self.apply_positioned_media(params, progress, false)
+            }
+            "desktop.apply_positioned_video" => self.apply_positioned_media(params, progress, true),
             "desktop.upload_video" => self.upload_video(params, progress),
             "desktop.overlay" => {
                 only(params, &[])?;
@@ -555,6 +575,57 @@ mod tests {
                 .contains("changed since preview")
         );
         assert_eq!(calls.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn positioned_video_is_fully_prepared_before_one_upload_and_stale_sources_never_upload() {
+        use sha2::{Digest, Sha256};
+        struct VideoOwner {
+            calls: usize,
+        }
+        impl Transport for VideoOwner {
+            fn request(
+                &mut self,
+                operation: &str,
+                params: Value,
+                _: &mut dyn FnMut(&str, &[Value]),
+            ) -> std::result::Result<Value, String> {
+                assert_eq!(operation, "upload");
+                assert_eq!(params["mode"], "video");
+                assert_eq!(params["rotate"], 0);
+                assert_eq!(params["play"], true);
+                let mut file = std::fs::File::open(params["path"].as_str().unwrap()).unwrap();
+                let movie = lumi_media::mp4_source::inspect(&mut file).unwrap();
+                assert_eq!((movie.width, movie.height), (480, 480));
+                self.calls += 1;
+                Ok(
+                    json!({"destination":"/mnt/SDCARD/video/positioned.mp4","status":{"state":"ready"}}),
+                )
+            }
+        }
+        let root = tempfile::tempdir().unwrap();
+        let (existing, _) = backend(root.path(), false);
+        let mut backend = Backend::with_owner(existing.resources, VideoOwner { calls: 0 });
+        let path = root.path().join("source.gif");
+        let bytes = include_bytes!("../../media/fixtures/variable-delay.gif");
+        std::fs::write(&path, bytes).unwrap();
+        let params = json!({"path":path,"geometry":{"src_w":16,"src_h":16,"scale":1,"offset":[3,-5]},"rotate":90,"expected_source":format!("{:x}",Sha256::digest(bytes))});
+        backend
+            .request(
+                "desktop.apply_positioned_video",
+                params.clone(),
+                &mut |_, _| {},
+            )
+            .unwrap();
+        assert_eq!(backend.owner.calls, 1);
+        std::fs::write(&path, b"changed after preview").unwrap();
+        assert!(
+            backend
+                .request("desktop.apply_positioned_video", params, &mut |_, _| {})
+                .unwrap_err()
+                .contains("changed since preview")
+        );
+        assert_eq!(backend.owner.calls, 1);
     }
 
     #[test]

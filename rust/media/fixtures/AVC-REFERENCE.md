@@ -43,3 +43,27 @@ These are small targeted regression fixtures, not proof that arbitrary AVC,
 other codecs/containers, color metadata, scaling, or physical-panel playback is
 qualified. Frame-rate selection intentionally follows the stable legacy command,
 including its drift thresholds and end-of-stream duplication behavior.
+
+## Positioned black-canvas captures
+
+`positioned-video.json` supplies the geometry, panel size, mounting rotation and
+expected frame count for 11 positioned AVC/GIF cases. Compute resized dimensions
+as `max(1, trunc(source_dimension * scale))` and origin as
+`trunc((panel - resized_dimension) / 2 + offset)`. Capture before encoding:
+
+```sh
+ffmpeg -i INPUT -f lavfi -i color=c=black:s=PANELxPANEL:r=24 \
+  -filter_complex '[0:v]scale=WIDTH:HEIGHT[fg];[1:v][fg]overlay=X:Y:eof_action=endall,setsar=1:1' \
+  -shortest -r 24 -pix_fmt yuv420p -an -f rawvideo OUTPUT.i420
+```
+
+For GIF put `-ignore_loop 1` before the source input. For clockwise 90/180/270
+mounting rotation insert `transpose=1`, `transpose=1,transpose=1`, or `transpose=2`
+after `overlay` and before `setsar`. All 11 files were independently recaptured
+on 2026-12-04 and matched committed reference bytes. Native scaled comparisons
+currently permit the explicit small channel deltas in the manifest; exact
+scaling/color parity remains open.
+
+`avc-poster.rgba` captures the first display frame of `avc-5fps.mp4` using
+`ffmpeg -i avc-5fps.mp4 -frames:v 1 -pix_fmt rgba -f rawvideo avc-poster.rgba`.
+The native limited-range BT.601 conversion matches within three channel values.

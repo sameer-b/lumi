@@ -7,6 +7,19 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Positioned AVC/GIF preparation now follows the legacy 24-Hz black-canvas
+  composition path, including final-presentation-timestamp EOF, chroma-aligned
+  negative offsets, crop and mounting rotation. Eleven synthetic reference
+  clips were independently recaptured with FFmpeg and match committed bytes.
+  Native unscaled output matches exactly; scaled planes currently allow up to
+  three channel values of drift and GIF color conversion up to two, which remain
+  exact-parity gates. Cache leases and source fingerprints protect preparation
+  through upload, and malformed/stale inputs never trigger upload. The desktop
+  can load a video/GIF first-frame preview, pan/zoom it and explicitly apply it;
+  media types are kept distinct to prevent applying a stale image as a video.
+  A real isolated native-window video capture passed with owner startup disabled.
+  Animated playback and broader color/codec qualification remain open.
+
 - Media image framing is connected end to end: a typed/coalesced worker retains
   one decoded source; the canvas supports pan, cursor-centered zoom, fit/center,
   and mounting rotation on apply. Live overlays remain fixed in panel space.
@@ -16,7 +29,7 @@ only qualified application and the panel's only production owner.
   controls remain reachable in small windows. Headless pointer tests exercise
   real drag/wheel events and verify the exported geometry; a real native window
   capture also rendered the positioned image and live-overlay preview without
-  starting or touching the panel. Video framing/animation remains open.
+  starting or touching the panel. Animated preview playback remains open.
 
 - Positioned-image primitives now match 48 captured full-RGBA reference cases,
   41 independent bicubic resize/crop cases, and 69 circle-mask hashes. Geometry
@@ -326,7 +339,7 @@ variable dialogs now retain invalid drafts, validate named references, and rejec
 duplicate names/nonfinite numbers. Existing reusable groups can be inserted with
 one undoable change. Further editor visual/accessibility qualification is open.
 
-Current automated validation: **271 Rust tests pass** (plus a separately run optimized-release staging check) and strict workspace
+Current automated validation: **277 Rust tests pass** (plus a separately run optimized-release staging check) and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 

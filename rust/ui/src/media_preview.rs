@@ -8,7 +8,13 @@ use std::{
     path::PathBuf,
     sync::{Arc, Condvar, Mutex},
 };
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Kind {
+    Image,
+    Video,
+}
 struct Job {
+    kind: Kind,
     token: u64,
     path: PathBuf,
     geometry: Option<Geometry>,
@@ -37,6 +43,7 @@ pub(crate) struct MediaPreview {
     shared: Arc<Shared>,
 }
 struct Source {
+    kind: Kind,
     path: PathBuf,
     image: ImageSource,
     fingerprint: String,
@@ -60,7 +67,7 @@ fn digest(file: &mut File) -> io::Result<String> {
     file.seek(SeekFrom::Start(0))?;
     Ok(format!("{:x}", hash.finalize()))
 }
-fn load(path: PathBuf) -> io::Result<Source> {
+fn load(path: PathBuf, kind: Kind) -> io::Result<Source> {
     let mut file = OpenOptions::new()
         .read(true)
         .custom_flags(libc::O_NONBLOCK)
@@ -71,22 +78,30 @@ fn load(path: PathBuf) -> io::Result<Source> {
         ));
     }
     let fingerprint = digest(&mut file)?;
-    let image = ImageSource::read(&mut file)?;
+    let image = match kind {
+        Kind::Image => ImageSource::read(&mut file)?,
+        Kind::Video => ImageSource::read_video(&mut file)?,
+    };
     if digest(&mut file)? != fingerprint {
         return Err(io::Error::other(
             "Media changed while loading its preview; retry.",
         ));
     }
     Ok(Source {
+        kind,
         path,
         image,
         fingerprint,
     })
 }
 fn render(job: Job, source: &mut Option<Source>) -> io::Result<Rendered> {
-    if job.geometry.is_none() || source.as_ref().is_none_or(|source| source.path != job.path) {
+    if job.geometry.is_none()
+        || source
+            .as_ref()
+            .is_none_or(|source| source.path != job.path || source.kind != job.kind)
+    {
         *source = None;
-        *source = Some(load(job.path)?);
+        *source = Some(load(job.path, job.kind)?);
     }
     let source = source
         .as_ref()
@@ -168,6 +183,7 @@ impl MediaPreview {
         token: u64,
         path: PathBuf,
         geometry: Option<Geometry>,
+        kind: Kind,
     ) -> Result<(), String> {
         let mut state = self
             .shared
@@ -178,6 +194,7 @@ impl MediaPreview {
             return Err("Media preview is closed.".into());
         }
         state.pending = Some(Job {
+            kind,
             token,
             path,
             geometry,
@@ -230,13 +247,35 @@ mod tests {
         }
     }
     #[test]
+    fn video_and_gif_framing_decode_offline_and_keep_typed_source_identity() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("media.bin");
+        let worker = MediaPreview::start(Arc::new(|| {})).unwrap();
+        std::fs::write(&path, include_bytes!("../../media/fixtures/avc-5fps.mp4")).unwrap();
+        worker.request(1, path.clone(), None, Kind::Video).unwrap();
+        let video = wait(&worker).result.unwrap();
+        assert_eq!(video.geometry.source, [48, 32]);
+        assert_eq!(video.pixels.len(), 480 * 480 * 4);
+        worker
+            .request(2, path.clone(), Some(video.geometry), Kind::Image)
+            .unwrap();
+        assert!(wait(&worker).result.is_err());
+        std::fs::write(
+            &path,
+            include_bytes!("../../media/fixtures/variable-delay.gif"),
+        )
+        .unwrap();
+        worker.request(3, path, None, Kind::Video).unwrap();
+        assert_eq!(wait(&worker).result.unwrap().geometry.source, [16, 16]);
+    }
+    #[test]
     fn previews_coalesce_edits_and_reuse_the_loaded_source_until_explicit_reload() {
         let root = tempfile::tempdir().unwrap();
         let path = root.path().join("source.png");
         let bytes = include_bytes!("../../media/fixtures/rgba.png");
         std::fs::write(&path, bytes).unwrap();
         let worker = MediaPreview::start(Arc::new(|| {})).unwrap();
-        worker.request(1, path.clone(), None).unwrap();
+        worker.request(1, path.clone(), None, Kind::Image).unwrap();
         let first = wait(&worker).result.unwrap();
         assert_eq!(first.fingerprint, format!("{:x}", Sha256::digest(bytes)));
         assert_eq!(first.pixels.len(), 480 * 480 * 4);
@@ -244,10 +283,10 @@ mod tests {
         let mut geometry = first.geometry.clone();
         geometry.offset = [20.0, -10.0];
         worker
-            .request(2, path.clone(), Some(geometry.clone()))
+            .request(2, path.clone(), Some(geometry.clone()), Kind::Image)
             .unwrap();
         worker
-            .request(3, path.clone(), Some(geometry.clone()))
+            .request(3, path.clone(), Some(geometry.clone()), Kind::Image)
             .unwrap();
         let next = wait(&worker);
         assert_eq!(next.token, 3);
@@ -255,7 +294,7 @@ mod tests {
         assert_eq!(next.geometry, geometry);
         assert_eq!(next.fingerprint, first.fingerprint);
         assert_ne!(next.pixels, first.pixels);
-        worker.request(4, path, None).unwrap();
+        worker.request(4, path, None, Kind::Image).unwrap();
         assert!(wait(&worker).result.is_err());
         assert!(!worker.is_busy());
     }

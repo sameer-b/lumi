@@ -24,7 +24,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         launch: None,
     };
     if let Some(image) = std::env::args_os().nth(2) {
-        lumi_ui::desktop::run_media_qualification(resources, root.join("media.png"), image.into())?;
+        if std::env::args_os()
+            .nth(3)
+            .is_some_and(|flag| flag == "--video")
+        {
+            lumi_ui::desktop::run_video_qualification(
+                resources,
+                root.join("video.png"),
+                image.into(),
+            )?;
+        } else {
+            lumi_ui::desktop::run_media_qualification(
+                resources,
+                root.join("media.png"),
+                image.into(),
+            )?;
+        }
     } else {
         lumi_ui::desktop::run_qualification(resources, root.join("gallery.png"))?;
     }

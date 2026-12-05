@@ -151,6 +151,134 @@ pub(crate) fn rgba_region(
     Ok(output)
 }
 
+// Video uses the reference scaler's B=0, C=0.6 cubic and replicated
+// boundary samples; RGBA intentionally retains its independently qualified filter.
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_precision_loss
+)] // Sample positions are bounded by u32 geometry and its finite filter support, exactly representable in f64.
+fn video_weights(source: u32, target: u32, index: u32, chroma_left: bool) -> Weights {
+    if source == target {
+        return weights(source, target, index);
+    }
+    let ratio = f64::from(source) / f64::from(target);
+    let filter = ratio.max(1.0);
+    let center = (f64::from(index) + 0.5) * ratio - 0.5
+        + if chroma_left {
+            (1.0 - ratio) / 4.0
+        } else {
+            0.0
+        };
+    let start = (center - 2.0 * filter).ceil() as i64;
+    let end = (center + 2.0 * filter).floor() as i64;
+    let first = start.clamp(0, i64::from(source) - 1) as u32;
+    let last = end.clamp(0, i64::from(source) - 1) as u32;
+    let mut values = vec![0.0; (last - first + 1) as usize];
+    for sample in start..=end {
+        let x = ((sample as f64 - center) / filter).abs();
+        let value = if x < 1.0 {
+            (1.4 * x - 2.4) * x * x + 1.0
+        } else if x < 2.0 {
+            ((-0.6 * x + 3.0) * x - 4.8) * x + 2.4
+        } else {
+            0.0
+        };
+        values[(sample.clamp(0, i64::from(source) - 1) as u32 - first) as usize] += value;
+    }
+    let sum: f64 = values.iter().sum();
+    Weights {
+        start: first,
+        values: values
+            .into_iter()
+            .map(|v| (v / sum * f64::from(1_u32 << 22)).round() as i64)
+            .collect(),
+    }
+}
+
+/// Bicubic sampling of one YUV plane, with the same bounded visible-row cache.
+pub(crate) fn gray_region(
+    source: &image::GrayImage,
+    size: [u32; 2],
+    region: [u32; 4],
+    chroma_left: bool,
+) -> io::Result<image::GrayImage> {
+    let [width, height] = size;
+    let [left, top, columns, rows] = region;
+    if width == 0
+        || height == 0
+        || source.width() == 0
+        || source.height() == 0
+        || columns > 1920
+        || rows > 1920
+        || left.checked_add(columns).is_none_or(|end| end > width)
+        || top.checked_add(rows).is_none_or(|end| end > height)
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Invalid bounded plane region.",
+        ));
+    }
+    if size == [source.width(), source.height()] {
+        return Ok(image::imageops::crop_imm(source, left, top, columns, rows).to_image());
+    }
+    let horizontal: Vec<_> = (left..left + columns)
+        .map(|x| video_weights(source.width(), width, x, chroma_left))
+        .collect();
+    let capacity = (4 * 1024 * 1024 / usize::try_from(columns.max(1)).unwrap_or(1)).max(1);
+    let mut cache: BTreeMap<u32, Vec<u8>> = BTreeMap::new();
+    let mut output = image::GrayImage::new(columns, rows);
+    for y in 0..rows {
+        let vertical = video_weights(source.height(), height, top + y, false);
+        cache.retain(|row, _| *row >= vertical.start);
+        let mut sums = vec![HALF; usize::try_from(columns).map_err(io::Error::other)?];
+        for (index, weight) in vertical.values.iter().enumerate() {
+            let index = vertical.start + u32::try_from(index).map_err(io::Error::other)?;
+            if !cache.contains_key(&index) {
+                if cache.len() >= capacity {
+                    cache.pop_first();
+                }
+                let row = horizontal
+                    .iter()
+                    .map(|weights| {
+                        let sum =
+                            weights
+                                .values
+                                .iter()
+                                .enumerate()
+                                .fold(HALF, |sum, (x, weight)| {
+                                    sum + i64::from(
+                                        source
+                                            .get_pixel(
+                                                weights.start + u32::try_from(x).unwrap_or(0),
+                                                index,
+                                            )
+                                            .0[0],
+                                    ) * weight
+                                });
+                        channel(sum)
+                    })
+                    .collect();
+                cache.insert(index, row);
+            }
+            let row = cache
+                .get(&index)
+                .ok_or_else(|| io::Error::other("Missing sampled plane row."))?;
+            for (sum, pixel) in sums.iter_mut().zip(row) {
+                *sum += i64::from(*pixel) * weight;
+            }
+        }
+        for (x, sum) in sums.into_iter().enumerate() {
+            output.put_pixel(
+                u32::try_from(x).map_err(io::Error::other)?,
+                y,
+                image::Luma([channel(sum)]),
+            );
+        }
+    }
+    Ok(output)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

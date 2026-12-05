@@ -1,9 +1,10 @@
 //! Image preview interaction; file decoding and sampling belong to its worker.
-use crate::media_preview::MediaPreview;
+use crate::media_preview::{Kind, MediaPreview};
 use lumi_media::position::Geometry;
 use serde_json::{Value, json};
 use std::{path::PathBuf, sync::Arc};
 struct Loaded {
+    kind: Kind,
     path: PathBuf,
     geometry: Geometry,
     fingerprint: String,
@@ -12,14 +13,19 @@ struct Loaded {
 pub(super) struct Framing {
     worker: Option<MediaPreview>,
     token: u64,
-    pending_path: Option<PathBuf>,
+    pending_path: Option<(PathBuf, Kind)>,
     loaded: Option<Loaded>,
     texture: Option<egui::TextureHandle>,
     error: Option<String>,
     drag_origin: Option<[f64; 2]>,
 }
 impl Framing {
-    pub(super) fn load(&mut self, path: PathBuf, context: &egui::Context) -> Result<(), String> {
+    pub(super) fn load(
+        &mut self,
+        path: PathBuf,
+        kind: Kind,
+        context: &egui::Context,
+    ) -> Result<(), String> {
         if self.worker.is_none() {
             let context = context.clone();
             self.worker = Some(
@@ -34,8 +40,8 @@ impl Framing {
         self.worker
             .as_ref()
             .ok_or("Media preview is unavailable.")?
-            .request(self.token, path.clone(), None)?;
-        self.pending_path = Some(path);
+            .request(self.token, path.clone(), None, kind)?;
+        self.pending_path = Some((path, kind));
         self.loaded = None;
         self.texture = None;
         self.error = None;
@@ -43,7 +49,7 @@ impl Framing {
         Ok(())
     }
     fn request(&mut self) -> Result<(), String> {
-        let loaded = self.loaded.as_ref().ok_or("Load an image first.")?;
+        let loaded = self.loaded.as_ref().ok_or("Load media first.")?;
         self.token = self
             .token
             .checked_add(1)
@@ -55,6 +61,7 @@ impl Framing {
                 self.token,
                 loaded.path.clone(),
                 Some(loaded.geometry.clone()),
+                loaded.kind,
             )
     }
     fn poll(&mut self, context: &egui::Context) {
@@ -66,8 +73,9 @@ impl Framing {
         }
         match frame.result {
             Ok(rendered) => {
-                if let Some(path) = self.pending_path.take() {
+                if let Some((path, kind)) = self.pending_path.take() {
                     self.loaded = Some(Loaded {
+                        kind,
                         path,
                         geometry: rendered.geometry,
                         fingerprint: rendered.fingerprint,
@@ -95,11 +103,14 @@ impl Framing {
             Err(error) => self.error = Some(error),
         }
     }
-    pub(super) fn parameters(&self, rotation: u16) -> Option<Value> {
+    pub(super) fn parameters(&self, rotation: u16, kind: Kind) -> Option<Value> {
         if self.worker.as_ref().is_some_and(MediaPreview::is_busy) || self.error.is_some() {
             return None;
         }
         let loaded = self.loaded.as_ref()?;
+        if loaded.kind != kind {
+            return None;
+        }
         Some(
             json!({"path":loaded.path,"geometry":loaded.geometry.as_value(),"rotate":rotation,"expected_source":loaded.fingerprint}),
         )
@@ -115,7 +126,7 @@ impl Framing {
                     .to_string_lossy(),
             );
         } else {
-            ui.label("Load an image to position it before applying.");
+            ui.label("Load media to position it before applying.");
         }
         let side = ui.available_width().clamp(120.0, 300.0);
         let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(side), egui::Sense::drag());
@@ -260,7 +271,7 @@ mod tests {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
         loop {
             let screen = draw(context, framing, Vec::new());
-            if framing.parameters(0).is_some() {
+            if framing.parameters(0, Kind::Image).is_some() {
                 return screen;
             }
             assert!(std::time::Instant::now() < deadline, "{:?}", framing.error);
@@ -274,7 +285,7 @@ mod tests {
         std::fs::write(&path, include_bytes!("../../../media/fixtures/rgba.png")).unwrap();
         let context = egui::Context::default();
         let mut framing = Framing::default();
-        framing.load(path.clone(), &context).unwrap();
+        framing.load(path.clone(), Kind::Image, &context).unwrap();
         let screen = ready(&context, &mut framing);
         let center = screen.center();
         let end = center + egui::vec2(24.0, 12.0);
@@ -329,7 +340,8 @@ mod tests {
             let new = (pixel * ratio - after.offset[index]) / after.scale;
             assert!((old - new).abs() < 1e-9);
         }
-        let params = framing.parameters(90).unwrap();
+        assert!(framing.parameters(90, Kind::Video).is_none());
+        let params = framing.parameters(90, Kind::Image).unwrap();
         assert_eq!(params["path"], json!(path));
         assert_eq!(params["rotate"], 90);
         assert_eq!(params["expected_source"].as_str().unwrap().len(), 64);

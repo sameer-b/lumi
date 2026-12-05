@@ -346,7 +346,9 @@ impl Controller {
 
     fn file_completed(&mut self, operation: &str, value: Value) {
         match operation {
-            "desktop.upload_video" | "desktop.apply_positioned_image" => {
+            "desktop.upload_video"
+            | "desktop.apply_positioned_image"
+            | "desktop.apply_positioned_video" => {
                 self.owner_completed("upload", value);
             }
             "desktop.diagnostics" => self.setup_report = value,

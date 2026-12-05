@@ -1,6 +1,7 @@
 //! Media controls return explicit requests; drawing never performs file/device I/O.
 mod framing;
 
+use crate::media_preview::Kind;
 use serde_json::{Value, json};
 
 #[derive(Default, PartialEq)]
@@ -35,11 +36,30 @@ impl Media {
     ) -> Result<(), String> {
         self.source = path.to_str().ok_or("Image path must be UTF-8.")?.into();
         self.upload_kind = UploadKind::Image;
-        self.framing.load(path, context)
+        self.framing.load(path, Kind::Image, context)
+    }
+    pub(crate) fn load_video(
+        &mut self,
+        path: std::path::PathBuf,
+        context: &egui::Context,
+    ) -> Result<(), String> {
+        self.source = path.to_str().ok_or("Video path must be UTF-8.")?.into();
+        self.upload_kind = UploadKind::Video;
+        self.no_transcode = false;
+        self.framing.load(path, Kind::Video, context)
     }
     #[cfg(feature = "desktop-qualification")]
     pub(crate) fn preview_ready(&self) -> bool {
-        self.framing.parameters(0).is_some()
+        self.framing
+            .parameters(
+                0,
+                if self.upload_kind == UploadKind::Video {
+                    Kind::Video
+                } else {
+                    Kind::Image
+                },
+            )
+            .is_some()
     }
 
     /// Draw a media preview; decoding/sampling runs in its bounded worker.
@@ -131,9 +151,20 @@ impl Media {
             if !self.source.trim().is_empty() && !valid_path { ui.label("Enter the full absolute file path."); }
             if self.upload_kind==UploadKind::Image {
                 if ui.add_enabled(valid_path,egui::Button::new("Load image preview")).clicked() && let Err(error)=self.load_image(std::path::PathBuf::from(self.source.trim()),ui.ctx()){ui.colored_label(egui::Color32::LIGHT_RED,error);}
-                let positioned=self.framing.parameters(self.rotation);
+                let positioned=self.framing.parameters(self.rotation, Kind::Image);
                 if ui.add_enabled(positioned.is_some(),egui::Button::new("Apply positioned image")).clicked()&&let Some(params)=positioned {
                     request=Some(Request{operation:"desktop.apply_positioned_image",params});
+                }
+            }
+            if self.upload_kind == UploadKind::Video && !self.no_transcode {
+                if ui.add_enabled(valid_path, egui::Button::new("Load video/GIF preview")).clicked()
+                    && let Err(error) = self.load_video(std::path::PathBuf::from(self.source.trim()), ui.ctx()) {
+                    ui.colored_label(egui::Color32::LIGHT_RED,error);
+                }
+                let positioned = self.framing.parameters(self.rotation, Kind::Video);
+                if ui.add_enabled(positioned.is_some(),egui::Button::new("Apply positioned video/GIF")).clicked()
+                    && let Some(params) = positioned {
+                    request = Some(Request { operation:"desktop.apply_positioned_video",params });
                 }
             }
             if ui.add_enabled(valid_path, egui::Button::new(if self.upload_kind == UploadKind::Video { "Upload video" } else { "Upload and play image" })).clicked() {

@@ -46,3 +46,14 @@ fixture: fit/center, fixed live-overlay alignment, and reachable media controls
 rendered successfully. Separate headless pointer/wheel tests verify pan and
 cursor-centered zoom geometry; a fake-owner test verifies prepared PNG upload
 and rejection of a changed preview source. No hardware apply was performed.
+
+A video/GIF first-frame framing capture uses the third argument `--video`:
+
+```sh
+cargo run -p lumi-ui --example qualify_desktop --features desktop-qualification -- /tmp/new-lumi-video-capture /absolute/path/to/public-fixture.mp4 --video
+```
+
+The synthetic `rust/media/fixtures/avc-5fps.mp4` passed this real-window check on
+2026-12-04. The capture shows the video first frame, pan/zoom controls and explicit
+positioned apply; no owner was started and no panel was contacted. This does not
+qualify animated previews or physical playback.

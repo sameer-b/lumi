@@ -145,7 +145,7 @@ fn resize(frame: YuvFrame, width: u32, height: u32) -> io::Result<YuvFrame> {
         v: plane(frame.v, 2)?,
     })
 }
-fn rotate(frame: YuvFrame, angle: u16) -> io::Result<YuvFrame> {
+pub(crate) fn rotate(frame: YuvFrame, angle: u16) -> io::Result<YuvFrame> {
     if angle == 0 {
         return Ok(frame);
     }

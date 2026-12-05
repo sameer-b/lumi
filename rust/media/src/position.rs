@@ -229,6 +229,50 @@ impl ImageSource {
     pub fn read(source: impl Read + Seek) -> io::Result<Self> {
         Ok(Self(crate::images::decode(source)?.into_rgba8()))
     }
+    /// Decode the first display frame of a native AVC movie for framing.
+    /// GIF sources use the image decoder's first composited frame.
+    /// # Errors
+    /// Returns bounded container/codec errors or empty-video errors.
+    pub fn read_video(mut source: impl Read + Seek) -> io::Result<Self> {
+        use std::io::SeekFrom;
+        let mut header = [0; 6];
+        source.read_exact(&mut header)?;
+        source.seek(SeekFrom::Start(0))?;
+        if matches!(&header, b"GIF87a" | b"GIF89a") {
+            return Self::read(source);
+        }
+        let mut frames = crate::decode::Frames::open(source)?;
+        let rotation = frames.movie().rotation_cw;
+        let frame = frames
+            .next()
+            .transpose()?
+            .ok_or_else(|| invalid("Video has no display frames."))?;
+        let frame = crate::transcode::rotate(frame.pixels, rotation)?;
+        let mut image = RgbaImage::new(
+            u32::try_from(frame.width).map_err(io::Error::other)?,
+            u32::try_from(frame.height).map_err(io::Error::other)?,
+        );
+        for y in 0..frame.height {
+            for x in 0..frame.width {
+                let c = i32::from(frame.y[y * frame.width + x]) - 16;
+                let d = i32::from(frame.u[(y / 2) * (frame.width / 2) + x / 2]) - 128;
+                let e = i32::from(frame.v[(y / 2) * (frame.width / 2) + x / 2]) - 128;
+                let channel =
+                    |value: i32| u8::try_from(((value + 128) >> 8).clamp(0, 255)).unwrap_or(0);
+                image.put_pixel(
+                    u32::try_from(x).map_err(io::Error::other)?,
+                    u32::try_from(y).map_err(io::Error::other)?,
+                    Rgba([
+                        channel(298 * c + 409 * e),
+                        channel(298 * c - 100 * d - 208 * e),
+                        channel(298 * c + 516 * d),
+                        255,
+                    ]),
+                );
+            }
+        }
+        Ok(Self(image))
+    }
     #[must_use]
     pub fn dimensions(&self) -> [u32; 2] {
         [self.0.width(), self.0.height()]
@@ -244,6 +288,24 @@ impl ImageSource {
 mod tests {
     use super::*;
     use sha2::{Digest, Sha256};
+    #[test]
+    fn avc_first_display_frame_matches_independent_rgb_capture_with_bounded_color_rounding() {
+        let image = ImageSource::read_video(std::io::Cursor::new(include_bytes!(
+            "../fixtures/avc-5fps.mp4"
+        )))
+        .unwrap();
+        assert_eq!(image.dimensions(), [48, 32]);
+        let reference = include_bytes!("../fixtures/avc-poster.rgba");
+        let maximum = image
+            .0
+            .as_raw()
+            .iter()
+            .zip(reference)
+            .map(|(a, b)| a.abs_diff(*b))
+            .max()
+            .unwrap();
+        assert!(maximum <= 3, "maximum RGB rounding delta {maximum}");
+    }
     #[test]
     fn circle_alpha_masks_match_reference_for_odd_even_and_panel_sizes() {
         let cases: Vec<(u32, String)> =

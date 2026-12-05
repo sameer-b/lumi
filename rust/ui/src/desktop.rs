@@ -43,13 +43,32 @@ pub fn run_media_qualification(
     output: std::path::PathBuf,
     image: std::path::PathBuf,
 ) -> Result<(), String> {
-    qualify(resources, output, Some(image))
+    qualify(
+        resources,
+        output,
+        Some((image, crate::media_preview::Kind::Image)),
+    )
+}
+/// Capture an isolated positioned video/GIF first-frame preview.
+/// # Errors
+/// Returns native-window, media-preview, capture or timeout errors.
+#[cfg(feature = "desktop-qualification")]
+pub fn run_video_qualification(
+    resources: Resources,
+    output: std::path::PathBuf,
+    video: std::path::PathBuf,
+) -> Result<(), String> {
+    qualify(
+        resources,
+        output,
+        Some((video, crate::media_preview::Kind::Video)),
+    )
 }
 #[cfg(feature = "desktop-qualification")]
 fn qualify(
     resources: Resources,
     output: std::path::PathBuf,
-    image: Option<std::path::PathBuf>,
+    image: Option<(std::path::PathBuf, crate::media_preview::Kind)>,
 ) -> Result<(), String> {
     if resources.launch.is_some() {
         return Err("Desktop qualification cannot launch a panel owner.".into());
@@ -61,12 +80,17 @@ fn qualify(
         let controller = Controller::start(resources, Arc::new(move || context.request_repaint()))
             .map_err(std::io::Error::other)?;
         let mut desktop = Desktop::new(controller);
-        if let Some(image) = image {
+        if let Some((image, kind)) = image {
             desktop.page = Some(Page::Media);
-            desktop
-                .media
-                .load_image(image, &creation.egui_ctx)
-                .map_err(std::io::Error::other)?;
+            match kind {
+                crate::media_preview::Kind::Image => {
+                    desktop.media.load_image(image, &creation.egui_ctx)
+                }
+                crate::media_preview::Kind::Video => {
+                    desktop.media.load_video(image, &creation.egui_ctx)
+                }
+            }
+            .map_err(std::io::Error::other)?;
         } else {
             desktop.page = Some(Page::Faces);
         }
