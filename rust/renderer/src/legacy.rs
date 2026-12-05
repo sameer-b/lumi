@@ -58,6 +58,7 @@ pub(super) fn external_image(
         {
             return Err(super::invalid("Image checksum changed."));
         }
+        super::image_dimensions(&bytes)?;
         let mut reader = image::ImageReader::new(std::io::Cursor::new(bytes))
             .with_guessed_format()
             .map_err(|error| super::invalid(error.to_string()))?;
@@ -69,7 +70,7 @@ pub(super) fn external_image(
         let mut image = reader
             .decode()
             .map_err(|error| super::invalid(error.to_string()))?
-            .to_rgba8();
+            .into_rgba8();
         if u64::from(image.width()) * u64::from(image.height()) > 4 * 1024 * 1024 {
             return Err(super::invalid("Image exceeds its pixel limit."));
         }
@@ -90,20 +91,16 @@ pub(super) fn external_image(
     let image = cache
         .get(&key)
         .ok_or_else(|| super::invalid("Image cache invariant failed."))?;
-    let (x, y) = pair_i32(
-        &widget["pos"],
-        (surface.width as i32 / 2, surface.height as i32 / 2),
+    let (x, y) = super::image_origin(
+        widget,
+        [image.width(), image.height()],
+        [surface.width, surface.height],
     );
-    let (x, y) = if widget["anchor"] == "nw" {
-        (x, y)
-    } else {
-        (x - image.width() as i32 / 2, y - image.height() as i32 / 2)
-    };
     for (px, py, pixel) in image.enumerate_pixels() {
         let mut color = pixel.0;
         if widget["alpha_composite"] != true {
             for channel in &mut color {
-                *channel = (u16::from(*channel) * u16::from(pixel[3]) / 255) as u8;
+                *channel = ((u32::from(*channel) * u32::from(pixel[3]) + 127) / 255) as u8;
             }
         }
         surface.blend(x + px as i32, y + py as i32, color);
@@ -115,30 +112,8 @@ fn resize_external(
     image: image::RgbaImage,
     widget: &Value,
 ) -> Result<image::RgbaImage, super::RenderError> {
-    if widget["size"].is_null() {
-        return Ok(image);
-    }
-    let size = widget["size"]
-        .as_array()
-        .filter(|items| items.len() == 2)
-        .ok_or_else(|| super::invalid("Invalid image size."))?;
-    let width = size[0]
-        .as_u64()
-        .filter(|value| (1..=4096).contains(value))
-        .ok_or_else(|| super::invalid("Invalid image width."))?;
-    let height = size[1]
-        .as_u64()
-        .filter(|value| (1..=4096).contains(value))
-        .ok_or_else(|| super::invalid("Invalid image height."))?;
-    if width * height > 4 * 1024 * 1024 {
-        return Err(super::invalid("Image exceeds its pixel limit."));
-    }
-    Ok(image::imageops::resize(
-        &image,
-        width as u32,
-        height as u32,
-        image::imageops::FilterType::CatmullRom,
-    ))
+    let size = super::image_size(widget, image.dimensions())?;
+    lumi_resample::rgba_image(image, size).map_err(|error| super::invalid(error.to_string()))
 }
 
 pub(crate) fn gradient_pixel(index: i32, extent: i32) -> [u8; 4] {

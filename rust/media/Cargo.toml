@@ -7,6 +7,7 @@ rust-version.workspace = true
 description = "Rust media preparation for Lumi panels"
 
 [dependencies]
+lumi-resample = { path = "../resample" }
 fs2 = "0.4"
 gif = { version = "0.14", default-features = false, features = ["std"] }
 vp8-decoder = "=0.1.3"

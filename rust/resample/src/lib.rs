@@ -58,15 +58,18 @@ fn channel(sum: i64) -> u8 {
 fn premultiply(value: u8, alpha: u8) -> u8 {
     u8::try_from((u32::from(value) * u32::from(alpha) + 127) / 255).unwrap_or(0)
 }
-fn row(source: &RgbaImage, y: u32, columns: &[Weights]) -> Vec<[u8; 4]> {
+fn row(source: &RgbaImage, y: u32, columns: &[Weights], transpose: bool) -> Vec<[u8; 4]> {
     columns
         .iter()
         .map(|weights| {
             let mut sums = [HALF; 4];
             for (index, weight) in weights.values.iter().enumerate() {
-                let pixel = source
-                    .get_pixel(weights.start + u32::try_from(index).unwrap_or(0), y)
-                    .0;
+                let x = weights.start + u32::try_from(index).unwrap_or(0);
+                let pixel = if transpose {
+                    source.get_pixel(y, x).0
+                } else {
+                    source.get_pixel(x, y).0
+                };
                 for c in 0..4 {
                     let value = if c == 3 {
                         pixel[c]
@@ -82,17 +85,37 @@ fn row(source: &RgbaImage, y: u32, columns: &[Weights]) -> Vec<[u8; 4]> {
 }
 /// Return exactly the visible region of a conceptual resize without allocating
 /// the enlarged image. Geometry must fit u32 and be wholly inside the output.
-pub(crate) fn rgba_region(
+///
+/// # Errors
+/// Rejects empty geometry, regions outside the output and visible axes over 1920 pixels.
+pub fn rgba_region(source: &RgbaImage, size: [u32; 2], region: [u32; 4]) -> io::Result<RgbaImage> {
+    let vertical_reduction = i64::from(source.height()) - i64::from(size[1]);
+    let horizontal_reduction = i64::from(source.width()) - i64::from(size[0]);
+    let transpose = vertical_reduction > 0 && vertical_reduction > horizontal_reduction * 2;
+    if transpose {
+        let [left, top, columns, rows] = region;
+        rgba_passes(source, [size[1], size[0]], [top, left, rows, columns], true)
+    } else {
+        rgba_passes(source, size, region, false)
+    }
+}
+fn rgba_passes(
     source: &RgbaImage,
     size: [u32; 2],
     region: [u32; 4],
+    transpose: bool,
 ) -> io::Result<RgbaImage> {
+    let (source_width, source_height) = if transpose {
+        (source.height(), source.width())
+    } else {
+        source.dimensions()
+    };
     let [width, height] = size;
     let [left, top, columns, rows] = region;
     if width == 0
         || height == 0
-        || source.width() == 0
-        || source.height() == 0
+        || source_width == 0
+        || source_height == 0
         || columns > 1920
         || rows > 1920
         || left.checked_add(columns).is_none_or(|end| end > width)
@@ -103,17 +126,25 @@ pub(crate) fn rgba_region(
             "Invalid bounded resize region.",
         ));
     }
-    if size == [source.width(), source.height()] {
-        return Ok(image::imageops::crop_imm(source, left, top, columns, rows).to_image());
+    if size == [source_width, source_height] {
+        return if transpose {
+            Ok(image::imageops::crop_imm(source, top, left, rows, columns).to_image())
+        } else {
+            Ok(image::imageops::crop_imm(source, left, top, columns, rows).to_image())
+        };
     }
     let weights: Vec<_> = (left..left + columns)
-        .map(|x| weights(source.width(), width, x))
+        .map(|x| weights(source_width, width, x))
         .collect();
     let capacity = (4 * 1024 * 1024 / (usize::try_from(columns.max(1)).unwrap_or(1) * 4)).max(1);
     let mut cache: BTreeMap<u32, Vec<[u8; 4]>> = BTreeMap::new();
-    let mut output = RgbaImage::new(columns, rows);
+    let mut output = if transpose {
+        RgbaImage::new(rows, columns)
+    } else {
+        RgbaImage::new(columns, rows)
+    };
     for y in 0..rows {
-        let vertical = self::weights(source.height(), height, top + y);
+        let vertical = self::weights(source_height, height, top + y);
         cache.retain(|row, _| *row >= vertical.start);
         let mut sums = vec![[HALF; 4]; usize::try_from(columns).unwrap_or(0)];
         for (index, weight) in vertical.values.iter().enumerate() {
@@ -122,7 +153,7 @@ pub(crate) fn rgba_region(
                 if cache.len() >= capacity {
                     cache.pop_first();
                 }
-                cache.insert(index, row(source, index, &weights));
+                cache.insert(index, row(source, index, &weights, transpose));
             }
             let horizontal = cache
                 .get(&index)
@@ -145,7 +176,55 @@ pub(crate) fn rgba_region(
                 )
                 .unwrap_or(0);
             }
-            output.put_pixel(u32::try_from(x).map_err(io::Error::other)?, y, Rgba(pixel));
+            let x = u32::try_from(x).map_err(io::Error::other)?;
+            if transpose {
+                output.put_pixel(y, x, Rgba(pixel));
+            } else {
+                output.put_pixel(x, y, Rgba(pixel));
+            }
+        }
+    }
+    Ok(output)
+}
+
+/// Resize a complete RGBA image with the qualified premultiplied bicubic sampler.
+/// The output is assembled from bounded tiles, including across tile seams.
+///
+/// # Errors
+/// Rejects empty images, axes above 4096, or input/output areas over four million pixels.
+pub fn rgba_image(source: RgbaImage, size: [u32; 2]) -> io::Result<RgbaImage> {
+    let [width, height] = size;
+    if [width, height, source.width(), source.height()]
+        .iter()
+        .any(|axis| *axis == 0 || *axis > 4096)
+        || u64::from(width) * u64::from(height) > 4 * 1024 * 1024
+        || u64::from(source.width()) * u64::from(source.height()) > 4 * 1024 * 1024
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Image resize exceeds its geometry limit.",
+        ));
+    }
+    if size == [source.width(), source.height()] {
+        return Ok(source);
+    }
+    if width <= 1920 && height <= 1920 {
+        return rgba_region(&source, size, [0, 0, width, height]);
+    }
+    let mut output = RgbaImage::new(width, height);
+    for top in (0..height).step_by(1920) {
+        for left in (0..width).step_by(1920) {
+            let tile = rgba_region(
+                &source,
+                size,
+                [
+                    left,
+                    top,
+                    (width - left).min(1920),
+                    (height - top).min(1920),
+                ],
+            )?;
+            image::imageops::replace(&mut output, &tile, i64::from(left), i64::from(top));
         }
     }
     Ok(output)
@@ -202,7 +281,8 @@ fn video_weights(source: u32, target: u32, index: u32, chroma_left: bool) -> Wei
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss
 )] // Source dimensions are bounded and filter support is at most nine rows.
-pub(crate) fn gif_chroma_weights(height: u32, index: u32) -> Vec<(u32, f64)> {
+#[must_use]
+pub fn gif_chroma_weights(height: u32, index: u32) -> Vec<(u32, f64)> {
     let target = height.div_ceil(2);
     if height == target {
         return vec![(index, 1.0)];
@@ -235,7 +315,10 @@ pub(crate) fn gif_chroma_weights(height: u32, index: u32) -> Vec<(u32, f64)> {
 }
 
 /// Bicubic sampling of one YUV plane, with the same bounded visible-row cache.
-pub(crate) fn gray_region(
+///
+/// # Errors
+/// Rejects empty geometry, regions outside the output and visible axes over 1920 pixels.
+pub fn gray_region(
     source: &image::GrayImage,
     size: [u32; 2],
     region: [u32; 4],
@@ -321,6 +404,50 @@ pub(crate) fn gray_region(
 mod tests {
     use super::*;
     use serde_json::Value;
+    #[test]
+    fn complete_rgba_resizes_match_396_independent_pillow_captures() {
+        use sha2::{Digest, Sha256};
+        let fixture: Value =
+            serde_json::from_str(include_str!("../fixtures/rgba-resize.json")).unwrap();
+        let mut count = 0;
+        for item in fixture["sources"].as_array().unwrap() {
+            let width = u32::try_from(item["size"][0].as_u64().unwrap()).unwrap();
+            let height = u32::try_from(item["size"][1].as_u64().unwrap()).unwrap();
+            let bytes: Vec<u8> = item["rgba"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| u8::try_from(v.as_u64().unwrap()).unwrap())
+                .collect();
+            assert_eq!(
+                format!("{:x}", Sha256::digest(&bytes)),
+                item["sha256"].as_str().unwrap()
+            );
+            let source = RgbaImage::from_raw(width, height, bytes).unwrap();
+            for case in item["cases"].as_array().unwrap() {
+                let size = [
+                    u32::try_from(case["size"][0].as_u64().unwrap()).unwrap(),
+                    u32::try_from(case["size"][1].as_u64().unwrap()).unwrap(),
+                ];
+                let output = rgba_image(source.clone(), size).unwrap();
+                assert_eq!(
+                    format!("{:x}", Sha256::digest(output.as_raw())),
+                    case["sha256"].as_str().unwrap(),
+                    "source {width}x{height} {} target {size:?}",
+                    item["kind"]
+                );
+                count += 1;
+            }
+        }
+        assert_eq!(count, 396);
+    }
+    #[test]
+    fn complete_resize_rejects_invalid_geometry_before_allocating_outputs() {
+        for size in [[0, 1], [1, 0], [4097, 1], [4096, 4096], [2049, 2049]] {
+            assert!(rgba_image(RgbaImage::new(1, 1), size).is_err());
+        }
+        assert!(rgba_image(RgbaImage::new(0, 0), [1, 1]).is_err());
+    }
     #[test]
     fn bicubic_regions_match_reference_with_arbitrary_alpha_and_degenerate_axes() {
         let fixture: Value =

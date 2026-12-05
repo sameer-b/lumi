@@ -15,7 +15,7 @@ pub mod position;
 pub mod position_video;
 pub mod prepare;
 mod rate_guess;
-mod resample;
+use lumi_resample as resample;
 pub mod transcode;
 pub mod video;
 mod vp8;

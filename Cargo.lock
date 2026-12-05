@@ -1998,6 +1998,7 @@ dependencies = [
  "image",
  "jpeg-encoder",
  "libc",
+ "lumi-resample",
  "mp4",
  "rusty_h264-common",
  "rusty_h264-decoder",
@@ -2032,12 +2033,22 @@ dependencies = [
  "libc",
  "lumi-face-core",
  "lumi-protocol",
+ "lumi-resample",
  "lumi-sensors",
  "serde_json",
  "sha2",
  "tempfile",
  "unicode-bidi",
  "unicode-script",
+]
+
+[[package]]
+name = "lumi-resample"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]

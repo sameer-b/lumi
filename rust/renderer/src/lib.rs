@@ -16,6 +16,8 @@
 use native_text::Font;
 
 pub mod clock_schedule;
+#[cfg(test)]
+mod image_reference;
 pub mod layouts;
 pub mod legacy;
 pub mod live;
@@ -25,7 +27,7 @@ mod rounded;
 pub mod samples;
 #[cfg(test)]
 mod text_reference;
-use image::{GenericImageView, ImageReader, Limits, imageops::FilterType};
+use image::{ImageReader, Limits};
 use lumi_face_core::compile::CompiledFace;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -967,15 +969,22 @@ fn render_image(
         .assets
         .get(name)
         .ok_or_else(|| invalid("Image asset is missing from the render asset set."))?;
-    let [width, height] = pair_u32(&widget["size"], (1, 1));
+    let natural = image_dimensions(bytes)?;
+    let [width, height] = image_size(widget, natural)?;
+    let (x, y) = image_origin(widget, [width, height], [surface.width, surface.height]);
+    let left = (-x).clamp(0, width as i32) as u32;
+    let top = (-y).clamp(0, height as i32) as u32;
+    let right = (surface.width as i32 - x).clamp(left as i32, width as i32) as u32;
+    let bottom = (surface.height as i32 - y).clamp(top as i32, height as i32) as u32;
+    let region = [left, top, right - left, bottom - top];
     let cache_key = format!(
-        "{}:{width}x{height}",
-        format_args!("{:x}", Sha256::digest(bytes))
+        "asset:{:x}:{width}x{height}:{region:?}",
+        Sha256::digest(bytes)
     );
     if !cache.contains_key(&cache_key) {
         let mut reader = ImageReader::new(Cursor::new(bytes))
             .with_guessed_format()
-            .map_err(|_| invalid("Image decoder could not identify the bundled image."))?;
+            .map_err(|error| invalid(error.to_string()))?;
         let mut limits = Limits::default();
         limits.max_image_width = Some(4096);
         limits.max_image_height = Some(4096);
@@ -983,37 +992,113 @@ fn render_image(
         reader.limits(limits);
         let image = reader
             .decode()
-            .map_err(|_| invalid("Image decoder could not load the bundled image."))?;
-        let (source_width, source_height) = image.dimensions();
-        if u64::from(source_width) * u64::from(source_height) > 4 * 1024 * 1024 {
+            .map_err(|error| invalid(error.to_string()))?
+            .into_rgba8();
+        if u64::from(image.width()) * u64::from(image.height()) > 4 * 1024 * 1024 {
             return Err(invalid("Image dimensions exceed four million pixels."));
         }
-        if cache.len() >= 4 {
+        let sampled = if [width, height] == [image.width(), image.height()]
+            && region == [0, 0, width, height]
+        {
+            image
+        } else {
+            lumi_resample::rgba_region(&image, [width, height], region)
+                .map_err(|error| invalid(error.to_string()))?
+        };
+        while !cache.is_empty()
+            && (cache.len() >= 4
+                || cache
+                    .values()
+                    .map(|image| image.as_raw().len())
+                    .sum::<usize>()
+                    + sampled.as_raw().len()
+                    > 16 * 1024 * 1024)
+        {
             cache.pop_first();
         }
-        cache.insert(
-            cache_key.clone(),
-            image
-                .resize_exact(width, height, FilterType::Lanczos3)
-                .to_rgba8(),
-        );
+        cache.insert(cache_key.clone(), sampled);
     }
-    let resized = cache
+    let sampled = cache
         .get(&cache_key)
         .ok_or_else(|| invalid("Image cache invariant failed."))?;
-    let (anchor_x, anchor_y) = pair_i32(
-        &widget["pos"],
-        (surface.width as i32 / 2, surface.height as i32 / 2),
-    );
-    let (x, y) = if widget["anchor"] == "nw" {
-        (anchor_x, anchor_y)
-    } else {
-        (anchor_x - width as i32 / 2, anchor_y - height as i32 / 2)
-    };
-    for (ix, iy, pixel) in resized.enumerate_pixels() {
-        surface.blend(x + ix as i32, y + iy as i32, pixel.0);
+    for (ix, iy, pixel) in sampled.enumerate_pixels() {
+        surface.blend(
+            x + left as i32 + ix as i32,
+            y + top as i32 + iy as i32,
+            pixel.0,
+        );
     }
     Ok(())
+}
+
+fn image_dimensions(bytes: &[u8]) -> Result<(u32, u32), RenderError> {
+    let size = ImageReader::new(Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|error| invalid(error.to_string()))?
+        .into_dimensions()
+        .map_err(|error| invalid(error.to_string()))?;
+    if size.0 == 0
+        || size.1 == 0
+        || size.0 > 4096
+        || size.1 > 4096
+        || u64::from(size.0) * u64::from(size.1) > 4 * 1024 * 1024
+    {
+        return Err(invalid("Image dimensions exceed the renderer limit."));
+    }
+    Ok(size)
+}
+
+fn image_origin(widget: &Value, size: [u32; 2], panel: [u32; 2]) -> (i32, i32) {
+    let pos = widget["pos"].as_array().filter(|values| values.len() >= 2);
+    let axis = |index: usize| {
+        pos.and_then(|values| values[index].as_f64())
+            .unwrap_or(f64::from(panel[index] / 2))
+            .clamp(-16_384.0, 16_384.0)
+    };
+    let (x, y) = (axis(0), axis(1));
+    if widget["anchor"] == "nw" {
+        (x as i32, y as i32)
+    } else {
+        (
+            (x - f64::from(size[0] / 2)) as i32,
+            (y - f64::from(size[1] / 2)) as i32,
+        )
+    }
+}
+
+fn image_size(widget: &Value, natural: (u32, u32)) -> Result<[u32; 2], RenderError> {
+    let value = &widget["size"];
+    let absent = match value {
+        Value::Null | Value::Bool(false) => true,
+        Value::Number(value) => value.as_f64() == Some(0.0),
+        Value::Array(value) => value.is_empty(),
+        Value::String(value) => value.is_empty(),
+        Value::Object(value) => value.is_empty(),
+        Value::Bool(true) => false,
+    };
+    let size = if absent {
+        [natural.0, natural.1]
+    } else {
+        let values = value
+            .as_array()
+            .filter(|values| values.len() == 2)
+            .ok_or_else(|| invalid("Invalid image size."))?;
+        let axis = |value: &Value| {
+            value
+                .as_f64()
+                .filter(|value| value.is_finite() && (1.0..4097.0).contains(value))
+                .map(|value| value as u32)
+                .filter(|value| *value <= 4096)
+                .ok_or_else(|| invalid("Invalid image dimension."))
+        };
+        [axis(&values[0])?, axis(&values[1])?]
+    };
+    if size.iter().any(|axis| *axis == 0 || *axis > 4096)
+        || u64::from(size[0]) * u64::from(size[1]) > 4 * 1024 * 1024
+    {
+        return Err(invalid("Image exceeds its pixel limit."));
+    }
+    Ok(size)
 }
 
 fn rect_i32(value: &Value, default: [i32; 4]) -> [i32; 4] {
@@ -1046,17 +1131,6 @@ fn coordinate(value: &Value, default: i32) -> i32 {
         .as_f64()
         .unwrap_or(f64::from(default))
         .clamp(-16_384.0, 16_384.0) as i32
-}
-fn pair_u32(value: &Value, default: (u32, u32)) -> [u32; 2] {
-    value
-        .as_array()
-        .filter(|values| values.len() >= 2)
-        .map_or([default.0, default.1], |values| {
-            [
-                values[0].as_u64().unwrap_or(u64::from(default.0)) as u32,
-                values[1].as_u64().unwrap_or(u64::from(default.1)) as u32,
-            ]
-        })
 }
 
 fn parse_color(value: &str, alpha: u8) -> [u8; 4] {

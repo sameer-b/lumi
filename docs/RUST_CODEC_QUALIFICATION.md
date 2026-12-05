@@ -162,3 +162,16 @@ fixtures, not arbitrary AVC input or scaled-image equivalence.
   overlay persistence, suspend/resume, and restore after service restart.
 
 The complete media port is not finished until these gates pass.
+
+## Shared RGBA sampler update (2026-12-05)
+
+RGBA, YUV-plane and GIF-chroma sampling moved into lumi-resample without coupling
+the renderer to media decoders. Existing codec fixtures pass after extraction.
+396 new independent Pillow RGBA resize captures exposed an adaptive axis-order
+case not covered by the earlier region fixtures; that ordering is corrected
+without a full-source transpose allocation. Video-plane and GIF filters remain
+unchanged. The correction changes positioned-image conversion semantics, so
+conversion cache revision advanced to rust-native-4 and valid old versions 1–3
+are explicitly excluded from reuse. Renderer image-widget parity has a separate
+3,900-case corpus. Additional source decoders/color profiles and physical
+playback still require qualification.

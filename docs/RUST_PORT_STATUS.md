@@ -505,7 +505,7 @@ dependency graph required selecting a Rust-1.88-compatible UUID release.
   8,160 full pixel/panel-payload variants. Text shaping, hinted rasterization,
   bearings, widget-layer painting, anchors and one-pixel borders are independently
   covered. Wider borders, legacy analog/arc/spark primitives, unusual custom
-  layouts and arbitrary image scaling still need further reference coverage.
+  layouts, additional image decoders and color profiles still need reference coverage.
 - The native GUI still needs production desktop qualification and an exact clipping / mask golden harness,
   or on-panel visual qualification. Its frame-refresh and clock-boundary
   policies are connected to the owner executor and tested through fake panels;
@@ -689,3 +689,26 @@ gates still pass (34 default frames/masks and 8,160 pixel/payload variants).
 Additional checks cover native-cache source bounds/eviction, counter wrap,
 Font movement between threads with independent stable pixel hashes, scratch
 cleanup after a partial paint failure, size changes and retained pixel ownership.
+
+## Shared image sampling and widget parity (2026-12-05)
+
+The qualified pixel samplers now live in a small shared lumi-resample crate,
+used by media and rendering without coupling those larger components. A new
+396-case RGBA resize corpus exposed Pillow 13's adaptive vertical-first filtering
+for strongly asymmetric reductions. The bounded sampler now preserves that
+pass order without copying the entire source. Existing media fixtures still pass.
+
+All 3,900 independent complete image-widget captures match: natural/falsy size
+defaults, fractional sizes/positions, clipped center/northwest placement, mixed
+axis scaling, transparent/partial/opaque underlays, and both compositing modes.
+This fixes the asset path's previous 1×1 default, differing filters, fractional
+origin rounding and legacy alpha-paste truncation. Face assets retain only the
+visible sampled region; caches stay bounded. Both paths check source geometry
+from headers before allocating decoded pixels.
+
+Conversion cache revision is now rust-native-4, so valid older conversions with
+different sampling semantics are rebuilt; regression checks include versions
+1–3. All 331 workspace tests, strict Clippy and Rust 1.88 checks pass. The strict
+34-frame and 8,160-variant gates remain exact. Active dependency notices collect
+successfully (317 files), including the shared sampler's Pillow attribution;
+audit retains zero known vulnerabilities and five unmaintained warnings.
