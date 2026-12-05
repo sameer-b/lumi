@@ -25,3 +25,19 @@ in docs/RUST_PORT_PLAN.md; no Lumi-owned code here uses unsafe or Python.
 These hashes deliberately detect library-version rendering drift. The host used
 HarfBuzz 15.2.0 and FreeType 2.15.0; other library versions need qualification
 rather than regenerating the expected hashes to accept a difference.
+
+## Mixed-language extension
+
+The suite now contains 948 masks. The added 84 captures use unmodified,
+redistributable DejaVu Sans and Noto Sans Devanagari Regular fixtures at three
+sizes. Both font files and their complete notices are committed under fonts/.
+They are test assets, not additions to the application's font picker. These
+cover visible Arabic/Hebrew/Devanagari glyphs, mixed Latin/RTL/Indic strings,
+numbers, punctuation, combining marks and explicit bidi embedding/isolate
+controls. Their font hashes are checked just like the twelve bundled fonts.
+
+The previous single-run candidate failed 39 added cases. Rust Unicode bidi
+resolution and script segmentation now feed explicitly directed HarfBuzz runs;
+all 948 masks match. This is targeted coverage, not exhaustive Unicode layout
+qualification. The candidate has bounded text/glyph/bitmap/mask/cache storage;
+production integration and performance are still pending.

@@ -8,22 +8,28 @@
 )]
 use sha2::{Digest, Sha256};
 #[test]
-fn candidate_text_backend_matches_864_independent_pillow_masks() {
+fn candidate_text_backend_matches_948_independent_pillow_masks() {
     let cases: serde_json::Value =
         serde_json::from_str(include_str!("../fixtures/text-reference/cases.json")).unwrap();
     let mut failures = 0;
     for case in cases.as_array().unwrap() {
-        let bytes = lumi_face_core::font_catalog::bytes(case["font"].as_str().unwrap())
-            .unwrap()
-            .to_vec();
+        let bytes: &[u8] = match case["font"].as_str().unwrap() {
+            "fixture:DejaVuSans" => {
+                include_bytes!("../fixtures/text-reference/fonts/DejaVuSans.ttf")
+            }
+            "fixture:NotoSansDevanagari-Regular" => {
+                include_bytes!("../fixtures/text-reference/fonts/NotoSansDevanagari-Regular.ttf")
+            }
+            id => lumi_face_core::font_catalog::bytes(id).unwrap(),
+        };
         assert_eq!(
-            format!("{:x}", Sha256::digest(&bytes)),
+            format!("{:x}", Sha256::digest(bytes)),
             case["font_sha256"].as_str().unwrap()
         );
         let size = case["size"].as_u64().unwrap() as u32;
         let text = case["text"].as_str().unwrap();
-        let _discovered = discovered_instance(case, &bytes);
-        let mut font = crate::native_text::Font::new(&bytes, case["style"] == "Regular").unwrap();
+        let _discovered = discovered_instance(case, bytes);
+        let mut font = crate::native_text::Font::new(bytes, case["style"] == "Regular").unwrap();
         let mask = font.raster(text, size).unwrap();
         let (width, height) = (mask.width, mask.height);
         let output = &mask.pixels;

@@ -72,33 +72,13 @@ impl Font {
             .map(|(tag, value)| harfbuzz_rs::Variation::new(tag, *value))
             .collect();
         hb_font.set_variations(&variations);
-        let shaped = harfbuzz_rs::shape(
-            &hb_font,
-            harfbuzz_rs::UnicodeBuffer::new().add_str(text),
-            &[],
-        );
-        // The wrapper builds slices from native pointers without guarding null
-        // zero-length buffers. Ask HarfBuzz for its length before accessing them.
-        if shaped.is_empty() {
-            return Ok(Mask {
-                width: 0,
-                height: 0,
-                pixels: Vec::new(),
-            });
-        }
-        if shaped.len() > 8192 {
-            return Err(invalid("Shaped text exceeds the glyph limit."));
-        }
+        let shaped = shape_runs(&hb_font, text)?;
         let mut cursor = 0_i64;
         let (mut left, mut right, mut bottom, mut top) = (0_i64, 0_i64, 0_i64, 0_i64);
         let mut glyphs = Vec::new();
         let mut bitmap_bytes = 0_usize;
-        for (info, pos) in shaped
-            .get_glyph_infos()
-            .iter()
-            .zip(shaped.get_glyph_positions())
-        {
-            face.load_glyph(info.codepoint, LoadFlag::RENDER)
+        for pos in shaped {
+            face.load_glyph(pos.id, LoadFlag::RENDER)
                 .map_err(native_error)?;
             let glyph = face.glyph();
             let bitmap = glyph.bitmap();
@@ -124,7 +104,7 @@ impl Font {
             }
             let x = pixel(cursor + i64::from(pos.x_offset));
             let y = pixel(i64::from(pos.y_offset));
-            cursor += i64::from(pos.x_advance);
+            cursor += i64::from(pos.advance);
             right = right.max(pixel(cursor));
             let x = x + i64::from(glyph.bitmap_left());
             let y = y + i64::from(glyph.bitmap_top());
@@ -198,6 +178,97 @@ fn pixel(value: i64) -> i64 {
 
 fn native_error(error: impl std::fmt::Display) -> RenderError {
     invalid(error.to_string())
+}
+
+struct PositionedGlyph {
+    id: u32,
+    advance: i32,
+    x_offset: i32,
+    y_offset: i32,
+}
+fn shape_runs(
+    font: &harfbuzz_rs::Font<'_>,
+    text: &str,
+) -> Result<Vec<PositionedGlyph>, RenderError> {
+    use unicode_script::{Script, UnicodeScript};
+    let bidi = unicode_bidi::BidiInfo::new(text, None);
+    let mut scripts: Vec<_> = text.char_indices().map(|(i, c)| (i, c.script())).collect();
+    let mut previous = Script::Unknown;
+    for (_, script) in &mut scripts {
+        if matches!(*script, Script::Common | Script::Inherited) {
+            *script = previous;
+        } else {
+            previous = *script;
+        }
+    }
+    let mut next = Script::Unknown;
+    for (_, script) in scripts.iter_mut().rev() {
+        if *script == Script::Unknown {
+            *script = next;
+        } else {
+            next = *script;
+        }
+    }
+    let mut glyphs = Vec::new();
+    for paragraph in &bidi.paragraphs {
+        let (levels, runs) = bidi.visual_runs(paragraph, paragraph.range.clone());
+        for run in runs {
+            let rtl = levels[run.start].is_rtl();
+            let mut pieces: Vec<(std::ops::Range<usize>, Script)> = Vec::new();
+            let first = scripts.partition_point(|(offset, _)| *offset < run.start);
+            for (offset, script) in scripts[first..]
+                .iter()
+                .take_while(|(offset, _)| *offset < run.end)
+            {
+                if let Some((range, previous)) = pieces.last_mut()
+                    && previous == script
+                {
+                    range.end = *offset + text[*offset..].chars().next().unwrap().len_utf8();
+                    continue;
+                }
+                pieces.push((
+                    *offset..*offset + text[*offset..].chars().next().unwrap().len_utf8(),
+                    *script,
+                ));
+            }
+            if rtl {
+                pieces.reverse();
+            }
+            for (range, script) in pieces {
+                let direction = if rtl {
+                    harfbuzz_rs::Direction::Rtl
+                } else {
+                    harfbuzz_rs::Direction::Ltr
+                };
+                let buffer = harfbuzz_rs::UnicodeBuffer::new()
+                    .add_str(&text[range])
+                    .set_direction(direction)
+                    .set_script(harfbuzz_rs::Tag(script.as_iso15924_tag()));
+                let shaped = harfbuzz_rs::shape(font, buffer, &[]);
+                // Empty native buffers must be checked before this wrapper's
+                // accessors construct slices from potentially null pointers.
+                if shaped.is_empty() {
+                    continue;
+                }
+                if glyphs.len() + shaped.len() > 8192 {
+                    return Err(invalid("Shaped text exceeds the glyph limit."));
+                }
+                glyphs.extend(
+                    shaped
+                        .get_glyph_infos()
+                        .iter()
+                        .zip(shaped.get_glyph_positions())
+                        .map(|(info, pos)| PositionedGlyph {
+                            id: info.codepoint,
+                            advance: pos.x_advance,
+                            x_offset: pos.x_offset,
+                            y_offset: pos.y_offset,
+                        }),
+                );
+            }
+        }
+    }
+    Ok(glyphs)
 }
 
 #[cfg(test)]

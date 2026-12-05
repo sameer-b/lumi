@@ -608,3 +608,10 @@ An empty native HarfBuzz buffer is checked before the wrapper's slice accessors;
 this avoids an upstream-wrapper debug abort caught during qualification. Empty
 text, oversized inputs, cache hits/eviction and retained mask ownership are
 covered. Production rendering is not switched by this qualification step.
+
+Mixed-language qualification now covers 948 masks, adding unmodified licensed
+DejaVu/Noto test fonts with actual Arabic, Hebrew and Devanagari glyphs. The
+initial candidate failed 39 mixed-language cases. Rust Unicode bidi and script
+run resolution closes those cases while retaining the existing 864 matches.
+Explicit embedding/isolate controls, numbers, punctuation, combining marks and
+mixed LTR/RTL/Indic text are included. This remains targeted test-only coverage.
