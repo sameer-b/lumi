@@ -1,5 +1,6 @@
 //! Native entry point. This development binary is not installed over Lumi.
 
+mod install_runtime;
 mod measurement;
 mod overlay;
 
@@ -101,6 +102,19 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Install a verified native release in a private versioned environment.
+    Install {
+        #[arg(long)]
+        source: Option<PathBuf>,
+        #[arg(long, conflicts_with = "daemon")]
+        no_daemon: bool,
+        #[arg(long)]
+        daemon: bool,
+        #[arg(long)]
+        rollback: bool,
+    },
+    /// Restore the previous private version, or recover interrupted activation.
+    Rollback,
     Overlay(overlay::Options),
     Benchmark {
         #[arg(long, default_value = "builtin:telemetry")]
@@ -563,6 +577,37 @@ fn run(args: Args) -> Result<std::process::ExitCode> {
                 }
             }
         }
+        Command::Install {
+            source,
+            no_daemon: _,
+            daemon,
+            rollback,
+        } => {
+            let mut installation = native_installation(&args)?;
+            let target = if *rollback {
+                lumi_setup::install::Runtime::preflight(&mut installation.runtime)?;
+                installation.rollback()?
+            } else {
+                let source = source
+                    .clone()
+                    .unwrap_or(std::env::current_exe()?)
+                    .canonicalize()?;
+                installation.install(
+                    &source,
+                    *daemon,
+                    Some(include_str!("../../../lumi.service")),
+                )?
+            };
+            println!(
+                "Installed Lumi at {}. Open Lumi from the app menu or run lumi gui. Use lumi rollback to restore the previous version.",
+                target.display()
+            );
+        }
+        Command::Rollback => {
+            let mut installation = native_installation(&args)?;
+            lumi_setup::install::Runtime::preflight(&mut installation.runtime)?;
+            println!("Restored Lumi from {}", installation.rollback()?.display());
+        }
         Command::Overlay(options) => {
             return overlay::run(
                 options,
@@ -776,6 +821,22 @@ fn run(args: Args) -> Result<std::process::ExitCode> {
         }
     }
     Ok(std::process::ExitCode::SUCCESS)
+}
+
+fn native_installation(
+    args: &Args,
+) -> Result<lumi_setup::install::Installation<install_runtime::Native>> {
+    let data = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from);
+    let paths = lumi_setup::install::Paths::in_home(&home()?, data.as_deref());
+    let runtime = install_runtime::Native {
+        paths: paths.clone(),
+        executable: std::env::current_exe()?,
+        socket: args
+            .socket
+            .clone()
+            .unwrap_or_else(lumi_service::default_control_path),
+    };
+    Ok(lumi_setup::install::Installation { paths, runtime })
 }
 
 fn upload_video(
@@ -1045,6 +1106,10 @@ mod tests {
             ])
             .is_ok()
         );
+        assert!(Args::try_parse_from(["lumi", "install", "--no-daemon"]).is_ok());
+        assert!(Args::try_parse_from(["lumi", "install", "--no-daemon", "--daemon"]).is_err());
+        assert!(Args::try_parse_from(["lumi", "rollback"]).is_ok());
+        assert!(Args::try_parse_from(["lumi", "cleanup", "--keep", "101"]).is_err());
         assert!(Args::try_parse_from(["lumi", "brightness", "101"]).is_err());
         assert!(Args::try_parse_from(["lumi", "image", "file.png", "--rotate", "45"]).is_err());
         for command in [

@@ -2262,6 +2262,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "clap",
+ "libc",
  "lumi-device",
  "lumi-diagnostics",
  "lumi-face-core",
@@ -2273,6 +2274,7 @@ dependencies = [
  "lumi-setup",
  "lumi-ui",
  "serde_json",
+ "sha2 0.10.9",
  "signal-hook",
  "tempfile",
 ]

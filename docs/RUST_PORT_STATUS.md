@@ -7,6 +7,23 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Native private installation now stages and verifies ELF release executables,
+  records checksums, registers the desktop, and journals current/previous/launcher
+  pointers before activation. Candidate preparation leaves the activation lock
+  available; concurrent installations fail before staging. Failed start, health,
+  enablement, and preparation tests restore the prior links/desktop/unit/owner;
+  failed recovery keeps the journal and both versions for explicit retry.
+  The OS integration supports bounded systemd/sudo helpers, package ownership
+  guards, display handoff, native PID/executable/version health, and legacy
+  recovery metadata inspection without evaluating Python in the installer.
+  Native health uses `/proc/PID/exe`, including a stable launcher in argv.
+  CLI `install` defaults to no new service setup; `--daemon` explicitly enables
+  it, while `--no-daemon` and `--rollback` retain familiar spellings. Existing
+  running managed services still restart after successful staging.
+  A 30-MiB optimized binary was staged/verified in isolation with an empty
+  helper PATH and rejected after tampering. This is not a production activation:
+  no systemd unit, USB rule, production launcher, or panel owner was changed.
+
 - Native `cleanup` now previews/removes inactive private versions while preserving
   current/rollback/launcher targets, running code, extra retained versions,
   unrecognized files, and modified native binaries. It recognizes legacy managed
@@ -261,7 +278,7 @@ variable dialogs now retain invalid drafts, validate named references, and rejec
 duplicate names/nonfinite numbers. Existing reusable groups can be inserted with
 one undoable change. Further editor visual/accessibility qualification is open.
 
-Current automated validation: **251 Rust tests pass** and strict workspace
+Current automated validation: **261 Rust tests pass** (plus a separately run optimized-release staging check) and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 
@@ -326,8 +343,8 @@ dependency graph required selecting a Rust-1.88-compatible UUID release.
   has not been proven. The installed Python app still uses FFmpeg/libx264;
   the native media path must pass its remaining gates before replacing it.
 - Existing settings, media, Faces, favorites, tags, and applied state have not
-  been migrated or tested from a clean account. No Rust package or installer is
-  built. Python has not been removed from the tree or runtime.
+  been migrated or tested from a clean account. The native installer core/runtime exist but full OS activation/migration and a
+  Rust package still need qualification. Python has not been removed from the tree or runtime.
 
 ## Immediate next gates
 
