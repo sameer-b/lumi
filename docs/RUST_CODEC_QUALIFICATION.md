@@ -11,8 +11,9 @@ for the installed app's complete media conversion pipeline.
   resize/crop fixtures match Pillow 13 byte-for-byte, including arbitrary alpha
   and single-axis inputs. Circle masks match 69 reference odd/even/panel sizes.
   A huge-zoom test exercises visible-region sampling without allocating the
-  conceptual enlarged image. This path is not yet connected to the media editor;
-  positioned video and full interactive preview remain open.
+  conceptual enlarged image. The image path is now connected to a coalesced
+  native media preview/canvas and leased apply, including stale-source rejection.
+  Positioned video, animated previews, and broader image/color cases remain open.
 
 - Development CLI/desktop clients now use leased native conversion outputs for
   GIF and AVC MP4. Conversion runs outside the owner executor, and a lease spans

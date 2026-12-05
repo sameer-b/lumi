@@ -37,3 +37,12 @@ this capture intentionally has no service. No personal video or private profile
 is included. This proves native window/rendering startup on the tested desktop;
 it does not establish Python rasterizer equivalence, full interactive parity,
 accessibility, all GPU drivers, or physical-panel qualification.
+
+## Positioned-image window
+
+Passing an image as the example's second argument opens its isolated Media page
+and captures `media.png`. The native canvas was exercised with the public RGBA
+fixture: fit/center, fixed live-overlay alignment, and reachable media controls
+rendered successfully. Separate headless pointer/wheel tests verify pan and
+cursor-centered zoom geometry; a fake-owner test verifies prepared PNG upload
+and rejection of a changed preview source. No hardware apply was performed.

@@ -32,6 +32,25 @@ pub fn run(resources: Resources) -> eframe::Result {
 /// Returns window/renderer, capture, or qualification timeout failures.
 #[cfg(feature = "desktop-qualification")]
 pub fn run_qualification(resources: Resources, output: std::path::PathBuf) -> Result<(), String> {
+    qualify(resources, output, None)
+}
+/// Capture an isolated positioned-image preview without starting a panel owner.
+/// # Errors
+/// Returns native-window, image-preview, capture or timeout errors.
+#[cfg(feature = "desktop-qualification")]
+pub fn run_media_qualification(
+    resources: Resources,
+    output: std::path::PathBuf,
+    image: std::path::PathBuf,
+) -> Result<(), String> {
+    qualify(resources, output, Some(image))
+}
+#[cfg(feature = "desktop-qualification")]
+fn qualify(
+    resources: Resources,
+    output: std::path::PathBuf,
+    image: Option<std::path::PathBuf>,
+) -> Result<(), String> {
     if resources.launch.is_some() {
         return Err("Desktop qualification cannot launch a panel owner.".into());
     }
@@ -42,7 +61,15 @@ pub fn run_qualification(resources: Resources, output: std::path::PathBuf) -> Re
         let controller = Controller::start(resources, Arc::new(move || context.request_repaint()))
             .map_err(std::io::Error::other)?;
         let mut desktop = Desktop::new(controller);
-        desktop.page = Some(Page::Faces);
+        if let Some(image) = image {
+            desktop.page = Some(Page::Media);
+            desktop
+                .media
+                .load_image(image, &creation.egui_ctx)
+                .map_err(std::io::Error::other)?;
+        } else {
+            desktop.page = Some(Page::Faces);
+        }
         desktop.capture = Some(capture::Capture::new(output, outcome));
         Ok(Box::new(desktop))
     }))
@@ -98,7 +125,11 @@ impl eframe::App for Desktop {
         if let Some(capture) = &mut self.capture {
             capture.tick(
                 context,
-                self.controller.gallery.is_some() && self.texture.is_some(),
+                if self.page == Some(Page::Media) {
+                    self.media.preview_ready()
+                } else {
+                    self.controller.gallery.is_some() && self.texture.is_some()
+                },
             );
         }
     }
@@ -171,7 +202,15 @@ impl Desktop {
             .default_width(280.0)
             .show(context, |ui| {
                 ui.heading("Preview");
-                if let Some(texture) = &self.texture {
+                if self.page == Some(Page::Media) && !modal {
+                    let enabled = !self.controller.files_busy() && !self.controller.device_busy();
+                    let overlay = if self.controller.overlay["enabled"] == true {
+                        self.texture.as_ref()
+                    } else {
+                        None
+                    };
+                    ui.add_enabled_ui(enabled, |ui| self.media.preview(ui, overlay));
+                } else if let Some(texture) = &self.texture {
                     ui.add(
                         egui::Image::new((texture.id(), egui::vec2(256.0, 256.0)))
                             .corner_radius(128),
@@ -191,21 +230,7 @@ impl Desktop {
         for action in actions {
             self.action(action);
         }
-        if self.editor.is_none() && self.page == Some(Page::Overlay) {
-            if let Some(draft) = self.overlay.draft()
-                && (self.overlay_preview.as_ref() != Some(draft)
-                    || self.controller.preview_refresh_due())
-            {
-                let draft = draft.clone();
-                let result = self.controller.overlay_preview(&draft);
-                if result.is_ok() {
-                    self.overlay_preview = Some(draft);
-                }
-                self.result(result);
-            }
-        } else if self.overlay_preview.take().is_some() && self.editor.is_none() {
-            self.controller.close_editor_preview();
-        }
+        self.schedule_live_preview();
         self.show_dialog(context);
         self.show_community(context);
         self.show_editor(context);
@@ -335,6 +360,7 @@ impl Desktop {
                 ui,
                 &self.controller.media,
                 &self.controller.capacity,
+                &self.controller.overlay,
                 self.controller.device_busy() || self.controller.files_busy(),
             ) {
                 let result = if request.operation.starts_with("desktop.") {
@@ -356,6 +382,36 @@ impl Desktop {
             }
         }
         actions
+    }
+
+    fn schedule_live_preview(&mut self) {
+        if self.editor.is_some() || self.community.is_some() {
+            self.overlay_preview = None;
+        } else {
+            let live = if self.page == Some(Page::Overlay) {
+                self.overlay.draft().cloned()
+            } else if self.page == Some(Page::Media) && self.controller.overlay["enabled"] == true {
+                Some(self.controller.overlay.clone())
+            } else {
+                None
+            };
+            if let Some(config) = live {
+                if self.overlay_preview.as_ref() != Some(&config)
+                    || self.controller.preview_refresh_due()
+                {
+                    if self.overlay_preview.as_ref() != Some(&config) {
+                        self.texture = None;
+                    }
+                    let result = self.controller.overlay_preview(&config);
+                    if result.is_ok() {
+                        self.overlay_preview = Some(config);
+                    }
+                    self.result(result);
+                }
+            } else if self.overlay_preview.take().is_some() {
+                self.controller.close_editor_preview();
+            }
+        }
     }
 
     fn device_controls(&mut self, ui: &mut egui::Ui) {

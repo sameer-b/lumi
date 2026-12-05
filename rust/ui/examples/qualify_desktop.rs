@@ -23,7 +23,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         socket: root.join("runtime/control.sock"),
         launch: None,
     };
-    lumi_ui::desktop::run_qualification(resources, root.join("gallery.png"))?;
-    println!("Captured {}", root.join("gallery.png").display());
+    if let Some(image) = std::env::args_os().nth(2) {
+        lumi_ui::desktop::run_media_qualification(resources, root.join("media.png"), image.into())?;
+    } else {
+        lumi_ui::desktop::run_qualification(resources, root.join("gallery.png"))?;
+    }
+    println!("Captured native window in {}", root.display());
     Ok(())
 }

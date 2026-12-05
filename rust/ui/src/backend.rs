@@ -66,6 +66,47 @@ impl<T: Transport> Backend<T> {
         DesktopStore::new(self.resources.config_dir.join("gui.json"))
     }
 
+    fn apply_positioned_image(
+        &mut self,
+        params: &Value,
+        progress: &mut dyn FnMut(&str, &[Value]),
+    ) -> Result<Value> {
+        only(params, &["path", "geometry", "rotate", "expected_source"])?;
+        let source = Path::new(string(params, "path")?).canonicalize()?;
+        let geometry = lumi_media::position::Geometry::from_value(&params["geometry"])?;
+        let rotation = params
+            .get("rotate")
+            .map_or(Some(0), Value::as_u64)
+            .filter(|rotation| matches!(rotation, 0 | 90 | 180 | 270))
+            .ok_or("Invalid mounting rotation.")?;
+        progress(
+            "progress",
+            &[json!("Rendering positioned image…"), json!(-1.0)],
+        );
+        let output = lumi_media::prepare::positioned_image(
+            &lumi_media::cache::ConversionCache::new(
+                self.resources.cache_dir.join("conversions/v1"),
+            ),
+            &source,
+            &geometry,
+            480,
+            u16::try_from(rotation)?,
+            match params.get("expected_source") {
+                None | Some(Value::Null) => None,
+                Some(value) => Some(
+                    value
+                        .as_str()
+                        .ok_or("Invalid preview source fingerprint.")?,
+                ),
+            },
+        )?;
+        Ok(self.owner.request(
+            "upload",
+            json!({"path":output.path(),"mode":"image","rotate":0,"play":true}),
+            progress,
+        )?)
+    }
+
     fn upload_video(
         &mut self,
         params: &Value,
@@ -290,6 +331,7 @@ impl<T: Transport> Backend<T> {
                 options.desktop = true;
                 Ok(lumi_diagnostics::collect(&options).as_value())
             }
+            "desktop.apply_positioned_image" => self.apply_positioned_image(params, progress),
             "desktop.upload_video" => self.upload_video(params, progress),
             "desktop.overlay" => {
                 only(params, &[])?;
@@ -457,6 +499,62 @@ mod tests {
         params: Value,
     ) -> std::result::Result<Value, String> {
         backend.request(operation, params, &mut |_, _| {})
+    }
+
+    #[test]
+    fn positioned_image_is_prepared_before_upload_and_changed_preview_sources_are_rejected() {
+        use sha2::{Digest, Sha256};
+        struct ImageOwner {
+            calls: Arc<Mutex<Vec<Value>>>,
+        }
+        impl Transport for ImageOwner {
+            fn request(
+                &mut self,
+                operation: &str,
+                params: Value,
+                _: &mut dyn FnMut(&str, &[Value]),
+            ) -> std::result::Result<Value, String> {
+                assert_eq!(operation, "upload");
+                assert_eq!(params["mode"], "image");
+                assert_eq!(params["rotate"], 0);
+                assert_eq!(params["play"], true);
+                let bytes = std::fs::read(params["path"].as_str().unwrap()).unwrap();
+                assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n");
+                assert_eq!(u32::from_be_bytes(bytes[16..20].try_into().unwrap()), 480);
+                assert_eq!(u32::from_be_bytes(bytes[20..24].try_into().unwrap()), 480);
+                self.calls.lock().unwrap().push(params);
+                Ok(json!({"destination":"/mnt/SDCARD/img/test.jpg","status":{"state":"ready"}}))
+            }
+        }
+        let root = tempfile::tempdir().unwrap();
+        let (existing, _) = backend(root.path(), false);
+        let calls = Arc::new(Mutex::new(Vec::new()));
+        let mut backend = Backend::with_owner(
+            existing.resources,
+            ImageOwner {
+                calls: Arc::clone(&calls),
+            },
+        );
+        let path = root.path().join("source.png");
+        let bytes = include_bytes!("../../media/fixtures/rgba.png");
+        std::fs::write(&path, bytes).unwrap();
+        let params = json!({"path":path,"geometry":{"src_w":2,"src_h":3,"scale":160,"offset":[0,0]},"rotate":90,"expected_source":format!("{:x}",Sha256::digest(bytes))});
+        backend
+            .request(
+                "desktop.apply_positioned_image",
+                params.clone(),
+                &mut |_, _| {},
+            )
+            .unwrap();
+        assert_eq!(calls.lock().unwrap().len(), 1);
+        std::fs::write(&path, b"changed after preview").unwrap();
+        assert!(
+            backend
+                .request("desktop.apply_positioned_image", params, &mut |_, _| {})
+                .unwrap_err()
+                .contains("changed since preview")
+        );
+        assert_eq!(calls.lock().unwrap().len(), 1);
     }
 
     #[test]

@@ -50,6 +50,29 @@ pub fn video(
     )
 }
 
+/// Prepare a cropped/panned image while keeping the output leased through upload.
+/// # Errors
+/// Rejects invalid geometry, changing sources and incomplete image conversion.
+pub fn positioned_image(
+    cache: &ConversionCache,
+    source: &Path,
+    geometry: &crate::position::Geometry,
+    panel: u32,
+    rotation: u16,
+    expected: Option<&str>,
+) -> io::Result<Lease> {
+    geometry.placement(panel)?;
+    if !matches!(rotation, 0 | 90 | 180 | 270) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Invalid mounting rotation.",
+        ));
+    }
+    cache.prepared_checked(source,&json!({"kind":"position-image","geometry":geometry.as_value(),"panel":panel,"rotation":rotation,"circle_mask":true,"codec_revision":1}),".png",expected,|source,output|{
+        crate::position::encode_image(source,output,geometry,panel,true,rotation)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

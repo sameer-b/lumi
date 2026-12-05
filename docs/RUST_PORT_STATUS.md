@@ -7,6 +7,17 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Media image framing is connected end to end: a typed/coalesced worker retains
+  one decoded source; the canvas supports pan, cursor-centered zoom, fit/center,
+  and mounting rotation on apply. Live overlays remain fixed in panel space.
+  Preview fingerprints bind apply to the loaded source; changed files are
+  rejected before upload, even when an old converted output is cached. The
+  leased client preparation runs outside the service executor. Scrollable media
+  controls remain reachable in small windows. Headless pointer tests exercise
+  real drag/wheel events and verify the exported geometry; a real native window
+  capture also rendered the positioned image and live-overlay preview without
+  starting or touching the panel. Video framing/animation remains open.
+
 - Positioned-image primitives now match 48 captured full-RGBA reference cases,
   41 independent bicubic resize/crop cases, and 69 circle-mask hashes. Geometry
   retains stable integer truncation, paste/alpha behavior, circle clipping, and
@@ -315,7 +326,7 @@ variable dialogs now retain invalid drafts, validate named references, and rejec
 duplicate names/nonfinite numbers. Existing reusable groups can be inserted with
 one undoable change. Further editor visual/accessibility qualification is open.
 
-Current automated validation: **268 Rust tests pass** (plus a separately run optimized-release staging check) and strict workspace
+Current automated validation: **271 Rust tests pass** (plus a separately run optimized-release staging check) and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 

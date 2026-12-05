@@ -19,3 +19,5 @@ pub mod desktop;
 
 pub mod preview;
 pub mod setup_view;
+
+mod media_preview;

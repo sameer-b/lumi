@@ -72,6 +72,23 @@ impl ConversionCache {
     where
         F: FnOnce(&mut File, &mut File) -> io::Result<()>,
     {
+        self.prepared_checked(source, recipe, suffix, None, build)
+    }
+
+    /// Prepare against the exact source loaded by an interactive preview.
+    /// # Errors
+    /// Rejects changed preview sources before conversion or cached output reuse.
+    pub fn prepared_checked<F>(
+        &self,
+        source: &Path,
+        recipe: &Value,
+        suffix: &str,
+        expected: Option<&str>,
+        build: F,
+    ) -> io::Result<Lease>
+    where
+        F: FnOnce(&mut File, &mut File) -> io::Result<()>,
+    {
         if !matches!(suffix, ".mp4" | ".png") {
             return Err(invalid("Unsupported conversion output type."));
         }
@@ -80,6 +97,17 @@ impl ConversionCache {
         self.prune(None)?;
         let mut input = regular(source)?;
         let fingerprint = digest(&mut input)?;
+        if let Some(expected) = expected {
+            if expected.len() != 64 || !expected.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+                return Err(invalid("Invalid preview source fingerprint."));
+            }
+            if !expected.eq_ignore_ascii_case(&fingerprint) {
+                return Err(invalid(
+                    "Media source changed since preview; reload it before applying.",
+                ));
+            }
+        }
+
         // Separate codec recipes from the Python/libx264 cache. Native encoder
         // output must never be mistaken for an already-qualified legacy output.
         let key = format!(

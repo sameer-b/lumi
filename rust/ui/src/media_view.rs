@@ -1,4 +1,6 @@
 //! Media controls return explicit requests; drawing never performs file/device I/O.
+mod framing;
+
 use serde_json::{Value, json};
 
 #[derive(Default, PartialEq)]
@@ -18,6 +20,7 @@ pub struct Media {
     no_transcode: bool,
     no_play: bool,
     confirm_delete: Option<(String, bool)>,
+    framing: framing::Framing,
 }
 #[derive(Debug, PartialEq)]
 pub struct Request {
@@ -25,16 +28,45 @@ pub struct Request {
     pub params: Value,
 }
 impl Media {
+    pub(crate) fn load_image(
+        &mut self,
+        path: std::path::PathBuf,
+        context: &egui::Context,
+    ) -> Result<(), String> {
+        self.source = path.to_str().ok_or("Image path must be UTF-8.")?.into();
+        self.upload_kind = UploadKind::Image;
+        self.framing.load(path, context)
+    }
+    #[cfg(feature = "desktop-qualification")]
+    pub(crate) fn preview_ready(&self) -> bool {
+        self.framing.parameters(0).is_some()
+    }
+
+    /// Draw a media preview; decoding/sampling runs in its bounded worker.
+    pub fn preview(&mut self, ui: &mut egui::Ui, overlay: Option<&egui::TextureHandle>) {
+        let rect = self.framing.show(ui);
+        if let Some(texture) = overlay {
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            // Preview radius is bounded to 145 logical pixels.
+            let radius = (rect.width() / 2.0).round() as u8;
+            egui::Image::new((texture.id(), rect.size()))
+                .corner_radius(radius)
+                .paint_at(ui, rect);
+        }
+    }
+
     /// Draw stored playback and image upload controls without doing I/O.
     pub fn show(
         &mut self,
         ui: &mut egui::Ui,
         library: &Value,
         capacity: &Value,
+        overlay: &Value,
         busy: bool,
     ) -> Option<Request> {
         let mut request = None;
         ui.heading("Media");
+        egui::ScrollArea::vertical().id_salt("media-controls").show(ui,|ui| {
         ui.add_enabled_ui(!busy, |ui| {
             ui.horizontal(|ui| {
                 let changed = ui.selectable_value(&mut self.image, false, "Videos").changed()
@@ -74,6 +106,11 @@ impl Media {
                 });
             }
             ui.separator();
+            let mut overlay_enabled=overlay["enabled"]==true;
+            if ui.checkbox(&mut overlay_enabled,"Show live overlay").changed() {
+                let mut config=overlay.clone();config["enabled"]=json!(overlay_enabled);
+                request=Some(Request{operation:"apply_overlay",params:json!({"config":config,"expected":overlay})});
+            }
             ui.heading("Upload media");
             ui.horizontal(|ui| {
                 ui.selectable_value(&mut self.upload_kind, UploadKind::Image, "Image");
@@ -81,7 +118,7 @@ impl Media {
             });
             ui.label("File path");
             ui.text_edit_singleline(&mut self.source);
-            ui.label("Panel filename (optional)");
+            ui.label("Direct upload filename (optional)");
             ui.text_edit_singleline(&mut self.name);
             egui::ComboBox::from_id_salt("media-rotation").selected_text(format!("{}° clockwise", self.rotation)).show_ui(ui, |ui| {
                 for angle in [0, 90, 180, 270] { ui.selectable_value(&mut self.rotation, angle, format!("{angle}°")); }
@@ -92,6 +129,13 @@ impl Media {
             }
             let valid_path = std::path::Path::new(self.source.trim()).is_absolute();
             if !self.source.trim().is_empty() && !valid_path { ui.label("Enter the full absolute file path."); }
+            if self.upload_kind==UploadKind::Image {
+                if ui.add_enabled(valid_path,egui::Button::new("Load image preview")).clicked() && let Err(error)=self.load_image(std::path::PathBuf::from(self.source.trim()),ui.ctx()){ui.colored_label(egui::Color32::LIGHT_RED,error);}
+                let positioned=self.framing.parameters(self.rotation);
+                if ui.add_enabled(positioned.is_some(),egui::Button::new("Apply positioned image")).clicked()&&let Some(params)=positioned {
+                    request=Some(Request{operation:"desktop.apply_positioned_image",params});
+                }
+            }
             if ui.add_enabled(valid_path, egui::Button::new(if self.upload_kind == UploadKind::Video { "Upload video" } else { "Upload and play image" })).clicked() {
                 request = Some(Request { operation: if self.upload_kind == UploadKind::Video { "desktop.upload_video" } else { "upload" }, params: if self.upload_kind == UploadKind::Video {
                     json!({"path":self.source.trim(),"name":if self.name.trim().is_empty() { None } else { Some(self.name.trim()) },"rotate":self.rotation,"play":!self.no_play,"no_transcode":self.no_transcode})
@@ -102,6 +146,7 @@ impl Media {
             ui.spinner();
             ui.label("Working…");
         }
+        });
         request
     }
     fn mode(&self) -> &'static str {

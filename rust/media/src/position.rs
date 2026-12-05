@@ -221,6 +221,25 @@ pub fn encode_image<R: Read + Seek, W: Write>(
         .map_err(io::Error::other)
 }
 
+/// One decoded source retained by a media preview worker across pan/zoom edits.
+pub struct ImageSource(RgbaImage);
+impl ImageSource {
+    /// # Errors
+    /// Returns bounded native image decoder errors.
+    pub fn read(source: impl Read + Seek) -> io::Result<Self> {
+        Ok(Self(crate::images::decode(source)?.into_rgba8()))
+    }
+    #[must_use]
+    pub fn dimensions(&self) -> [u32; 2] {
+        [self.0.width(), self.0.height()]
+    }
+    /// # Errors
+    /// Returns invalid placement/rotation or resource-bound errors.
+    pub fn render(&self, geometry: &Geometry, panel: u32, rotation: u16) -> io::Result<Vec<u8>> {
+        Ok(compose(&self.0, geometry, panel, true, rotation)?.into_raw())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
