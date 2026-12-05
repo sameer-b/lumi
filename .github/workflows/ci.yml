@@ -41,6 +41,11 @@ jobs:
         run: cargo +stable fmt --all --check
       - name: Test native workspace without panel access
         run: cargo +"$RUST_TOOLCHAIN" test --workspace --all-features --locked
+      - name: Exact Face pixel and panel-payload qualification
+        if: matrix.toolchain == 'stable'
+        run: |
+          cargo +stable run --release --locked -p lumi-renderer --example compare_reference -- src/lumi/face_data rust/renderer/fixtures/reference "$RUNNER_TEMP/lumi-reference"
+          cargo +stable run --release --locked -p lumi-renderer --example compare_font_variants -- src/lumi/face_data "$RUNNER_TEMP/lumi-font-variants.json"
       - name: Static analysis
         if: matrix.toolchain == 'stable'
         run: cargo +stable clippy --workspace --all-targets --all-features --locked -- -D warnings

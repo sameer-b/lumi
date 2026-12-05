@@ -64,3 +64,9 @@ when they differ; no native handles cross the callback boundary and no new
 Lumi-owned unsafe code is introduced. A dedicated PERFORMANCE mask capture
 protects this case. All 8,160 pixel/payload cases and 34 original captures pass
 in the isolated candidate after this correction.
+
+The native font backend has now been integrated. Both strict commands above
+pass from the actual port branch. The former Rust-only catalog baseline was
+replaced with the already captured stable normal-frame RGBA hashes. Wider
+borders, legacy primitives and other custom configurations remain additional
+qualification work; this corpus does not represent every possible Face.

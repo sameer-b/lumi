@@ -317,9 +317,9 @@ only qualified application and the panel's only production owner.
   Legacy built-in/user JSON layouts, sensor readouts, gradients/vertical bars,
   analog clocks, arcs, history graphs, and bounded local images are connected.
   Sensor geometry/styling and brand gradients match captured reference fixtures.
-  An embedded-font SHA-256 fixture now protects all 17 packaged Faces against
-  pixel regressions relative to the pre-legacy Rust implementation. This is a
-  Rust regression gate, not a claim of Python rasterizer parity.
+  The embedded-font SHA-256 fixture now protects all 17 packaged Faces against
+  the independent stable renderer captures. Exact 34-frame and 8,160-variant
+  pixel/panel-payload gates also pass after native font integration.
 - `lumi-protocol`: serial command packet, 249-byte bulk packet, BGRA, RGB565,
   brightness, and overlay alpha-mask encoders.
 - `lumi-media`: bounded native H.264/MP4 encoding prototype, independent
@@ -501,12 +501,11 @@ dependency graph required selecting a Rust-1.88-compatible UUID release.
 
 ## Known parity gaps
 
-- A one-off comparison rendered all 17 packaged Faces in both implementations.
-  Mean absolute RGBA channel error was 1.077/255 across the catalog. Most of the
-  visible drift is font rasterization and rounded edges; per-Face error ranged
-  from 0.294 to 2.627. The render test checks that every Face produces a frame,
-  but does not assert exact pixel equality. Exact preview / overlay parity is
-  still an exit gate.
+- Packaged-Face renderer parity now passes 34 default RGBA/mask captures and
+  8,160 full pixel/panel-payload variants. Text shaping, hinted rasterization,
+  bearings, widget-layer painting, anchors and one-pixel borders are independently
+  covered. Wider borders, legacy analog/arc/spark primitives, unusual custom
+  layouts and arbitrary image scaling still need further reference coverage.
 - The native GUI still needs production desktop qualification and an exact clipping / mask golden harness,
   or on-panel visual qualification. Its frame-refresh and clock-boundary
   policies are connected to the owner executor and tested through fake panels;
@@ -545,9 +544,8 @@ dependency graph required selecting a Rust-1.88-compatible UUID release.
 
 ## Immediate next gates
 
-1. Turn the 17-Face Python/Rust image comparison into a reproducible fixture
-   tool. Check geometry, text metrics, per-channel pixels, masks, and protocol
-   payloads; fix visual deltas before declaring renderer parity.
+1. Keep the exact default and 8,160-variant renderer gates green while expanding
+   custom-layout, wider-border and legacy primitive qualification.
 2. Qualify legacy widget rasterization and unusual custom-layout inputs, finish
    channel alias fixtures, and complete reconnect/idle-image restoration.
 3. Complete native source-video conversion, GIF edge-case qualification,
@@ -637,3 +635,28 @@ RGBA and BGRA-plus-mask payloads, and exits unsuccessfully on any mismatch.
 It passed in the isolated integration; the main production renderer is still
 fontdue and has not been represented as passing that new gate. All 323 workspace
 tests, strict Clippy and Rust 1.88 checks pass for the qualification changes.
+
+## Native text renderer integrated (2026-12-05)
+
+The qualified FreeType/HarfBuzz backend is now the default renderer in the port
+branch; fontdue and its older ttf-parser dependency were removed. All 34 stable
+Face RGBA/mask captures and 8,160 font/unit/clock/metric pixel/payload variants
+pass from the actual branch, not only the isolated prototype. The 17 catalog
+hashes were taken directly from independent stable reference captures. CI is
+configured to enforce both strict gates when repository Actions becomes available.
+
+A further 650 independent 64×64 widget captures cover every anchor, clipped
+negative/edge placements, transparent/partial/opaque underlays and text backing,
+one-pixel borders, and replacement of font bytes under the same asset name.
+They pass forward and backward through repeated cache eviction. Completed text
+tiles are bounded to 128 entries/16 MiB and keyed by complete widget content,
+resolved text, actual font-byte identity/style and panel dimensions. Mask caches
+remain bounded separately. Font native handles remain local to a decode.
+
+All 324 workspace tests, strict all-target/all-feature Clippy and Rust 1.88 checks
+pass. The active desktop dependency graph's notice collector succeeds (316
+dependency notice files). Cargo audit reports zero known vulnerabilities and
+five unmaintained warnings after removing the old parser. Arch runtime dependencies
+now explicitly include FreeType and HarfBuzz; these permitted third-party
+libraries do not add Python or Lumi-owned unsafe code. The installed Python
+application and physical panel have not been replaced by this change.

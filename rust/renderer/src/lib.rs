@@ -1,4 +1,4 @@
-//! Pure Rust renderer for the current portable Face widget set.
+//! Rust renderer using the stable application's system font engines.
 //!
 //! Surfaces use straight RGBA and source-over composition, matching Lumi's
 //! transparent widget layers before conversion to the panel overlay mask.
@@ -13,13 +13,12 @@
     clippy::cast_sign_loss
 )]
 
-use fontdue::{Font, FontSettings};
+use native_text::Font;
 
 pub mod clock_schedule;
 pub mod layouts;
 pub mod legacy;
 pub mod live;
-#[cfg(test)]
 mod native_text;
 pub mod refresh;
 mod rounded;
@@ -139,7 +138,7 @@ pub fn system_default_font() -> Result<Vec<u8>, RenderError> {
                 continue;
             }
             let Ok(bytes) = fs::read(path) else { continue };
-            if Font::from_bytes(bytes.as_slice(), FontSettings::default()).is_ok() {
+            if Font::new(bytes.as_slice(), false).is_ok() {
                 return Ok(bytes);
             }
         }
@@ -152,6 +151,7 @@ pub fn system_default_font() -> Result<Vec<u8>, RenderError> {
 /// Reusable renderer with small bounded font and resized-image caches.
 #[derive(Default)]
 pub struct FaceRenderer {
+    text_cache: TextCache,
     fonts: BTreeMap<String, Font>,
     images: BTreeMap<String, image::RgbaImage>,
 }
@@ -177,7 +177,14 @@ impl FaceRenderer {
         let mut surface = Surface::new(width, height)?;
         for widget in &face.widgets {
             let result = match widget["type"].as_str().unwrap_or_default() {
-                "text" => render_text(&mut surface, widget, metrics, assets, &mut self.fonts),
+                "text" => render_text(
+                    &mut surface,
+                    widget,
+                    metrics,
+                    assets,
+                    &mut self.fonts,
+                    &mut self.text_cache,
+                ),
                 "plate" => {
                     render_plate(&mut surface, widget);
                     Ok(())
@@ -353,13 +360,99 @@ fn composite_pixel(destination: &mut [u8], source: [u8; 4]) {
     destination[3] = (((value >> 8) + value) >> 8) as u8;
 }
 
+#[derive(Default)]
+struct TextCache {
+    tiles: BTreeMap<String, TextTile>,
+    bytes: usize,
+}
+struct TextTile {
+    left: usize,
+    top: usize,
+    width: usize,
+    height: usize,
+    pixels: Vec<u8>,
+}
 fn render_text(
     surface: &mut Surface,
     widget: &Value,
     metrics: &RenderMetrics,
     assets: &RenderAssets,
     cache: &mut BTreeMap<String, Font>,
+    text_cache: &mut TextCache,
 ) -> Result<(), RenderError> {
+    let text = text_for(widget, metrics);
+    if text.chars().count() > 4096 {
+        return Err(invalid("Overlay text exceeds 4096 characters."));
+    }
+    let (font_key, _) = font_bytes(widget, assets)?;
+    let identity = serde_json::to_vec(&serde_json::json!([
+        widget,
+        text,
+        font_key,
+        surface.width,
+        surface.height
+    ]))
+    .map_err(|error| invalid(error.to_string()))?;
+    let key = format!("{:x}", Sha256::digest(identity));
+    if !text_cache.tiles.contains_key(&key) {
+        let mut layer = Surface::new(surface.width, surface.height)?;
+        let [left, top, right, bottom] =
+            render_text_layer(&mut layer, widget, metrics, assets, cache)?;
+        let left = left.clamp(0, surface.width as i32) as usize;
+        let top = top.clamp(0, surface.height as i32) as usize;
+        let right = right.clamp(left as i32, surface.width as i32) as usize;
+        let bottom = bottom.clamp(top as i32, surface.height as i32) as usize;
+        let (width, height) = (right - left, bottom - top);
+        let mut pixels = Vec::with_capacity(width * height * 4);
+        for row in top..bottom {
+            let start = (row * surface.width as usize + left) * 4;
+            pixels.extend_from_slice(&layer.pixels[start..start + width * 4]);
+        }
+        let cost = pixels.len();
+        while !text_cache.tiles.is_empty()
+            && (text_cache.tiles.len() >= 128 || text_cache.bytes + cost > 16 * 1024 * 1024)
+        {
+            if let Some((_, tile)) = text_cache.tiles.pop_first() {
+                text_cache.bytes -= tile.pixels.len();
+            }
+        }
+        text_cache.bytes += cost;
+        text_cache.tiles.insert(
+            key.clone(),
+            TextTile {
+                left,
+                top,
+                width,
+                height,
+                pixels,
+            },
+        );
+    }
+    let tile = text_cache
+        .tiles
+        .get(&key)
+        .ok_or_else(|| invalid("Text tile cache invariant failed."))?;
+    for row in 0..tile.height {
+        for col in 0..tile.width {
+            let source = (row * tile.width + col) * 4;
+            let destination = ((tile.top + row) * surface.width as usize + tile.left + col) * 4;
+            composite_pixel(
+                &mut surface.pixels[destination..destination + 4],
+                tile.pixels[source..source + 4]
+                    .try_into()
+                    .map_err(|_| invalid("Text tile invariant failed."))?,
+            );
+        }
+    }
+    Ok(())
+}
+fn render_text_layer(
+    surface: &mut Surface,
+    widget: &Value,
+    metrics: &RenderMetrics,
+    assets: &RenderAssets,
+    cache: &mut BTreeMap<String, Font>,
+) -> Result<[i32; 4], RenderError> {
     let text = text_for(widget, metrics);
     if text.chars().count() > 4096 {
         return Err(invalid("Overlay text exceeds 4096 characters."));
@@ -370,29 +463,20 @@ fn render_text(
         .clamp(8.0, 480.0) as f32;
     let (key, font_bytes) = font_bytes(widget, assets)?;
     if !cache.contains_key(&key) {
-        let font = Font::from_bytes(font_bytes, FontSettings::default())
-            .map_err(|_| invalid("Font decoder could not open the selected font."))?;
+        let font = Font::new(font_bytes, widget["font_asset"]["style"] == "Regular")?;
         if cache.len() >= 8 {
             cache.pop_first();
         }
         cache.insert(key.clone(), font);
     }
     let font = cache
-        .get(&key)
+        .get_mut(&key)
         .ok_or_else(|| invalid("Font cache invariant failed."))?;
     let text_color = parse_color(widget["color"].as_str().unwrap_or("#F0F4FA"), 255);
     if widget["clock_format"] == "12h" {
-        let width_limit = text_metrics(font, "23:59", size).width;
-        let mut text_width = text_metrics(font, &text, size).width;
-        if text_width > width_limit {
-            size = (size * width_limit / text_width).max(8.0);
-            while text_width > width_limit && size > 8.0 {
-                size -= 1.0;
-                text_width = text_metrics(font, &text, size).width;
-            }
-        }
+        size = fit_clock(font, &text, size)?;
     }
-    let metrics = text_metrics(font, &text, size);
+    let metrics = text_metrics(font, &text, size)?;
     let (anchor_x, anchor_y) = pair_i32(
         &widget["pos"],
         (surface.width as i32 / 2, surface.height as i32 / 2),
@@ -403,6 +487,7 @@ fn render_text(
     let plate = widget["plate"]
         .as_object()
         .or_else(|| (widget["plate"].as_bool() == Some(true)).then_some(&default_plate));
+    let mut bounds = [surface.width as i32, surface.height as i32, 0, 0];
     if let Some(plate) = plate {
         let padding = plate
             .get("pad")
@@ -441,99 +526,104 @@ fn render_text(
             )
         });
         let extra = if border.is_some() { border_width } else { 0 };
-        surface.fill_round_rect(
-            [
-                ink_x - padding - extra,
-                ink_y - padding - extra,
-                metrics.width.ceil() as i32 + (padding + extra) * 2 + 1,
-                metrics.height.ceil() as i32 + (padding + extra) * 2 + 1,
-            ],
-            radius,
-            background,
-            border,
-        );
+        let rectangle = [
+            (ink_x - (padding + extra) as f32).round_ties_even() as i32,
+            (ink_y - (padding + extra) as f32).round_ties_even() as i32,
+            (ink_x + metrics.width + (padding + extra) as f32).round_ties_even() as i32
+                - (ink_x - (padding + extra) as f32).round_ties_even() as i32
+                + 1,
+            (ink_y + metrics.height + (padding + extra) as f32).round_ties_even() as i32
+                - (ink_y - (padding + extra) as f32).round_ties_even() as i32
+                + 1,
+        ];
+        bounds = [
+            bounds[0].min(rectangle[0]),
+            bounds[1].min(rectangle[1]),
+            bounds[2].max(rectangle[0].saturating_add(rectangle[2])),
+            bounds[3].max(rectangle[1].saturating_add(rectangle[3])),
+        ];
+        surface.fill_round_rect(rectangle, radius, background, border);
     }
-    draw_text(surface, font, &text, size, ink_x, ink_y, text_color);
-    Ok(())
+    let text_bounds = draw_text(surface, font, &text, size, ink_x, ink_y, text_color)?;
+    Ok([
+        bounds[0].min(text_bounds[0]),
+        bounds[1].min(text_bounds[1]),
+        bounds[2].max(text_bounds[2]),
+        bounds[3].max(text_bounds[3]),
+    ])
+}
+
+fn fit_clock(font: &mut Font, text: &str, mut size: f32) -> Result<f32, RenderError> {
+    let reference = font.raster("23:59", size as u32)?;
+    let mut left = reference.width;
+    let mut right = 0;
+    for (i, alpha) in reference.pixels.iter().enumerate() {
+        if *alpha > 0 {
+            left = left.min(i % reference.width);
+            right = right.max(i % reference.width + 1);
+        }
+    }
+    let width_limit = if right > left {
+        (right - left) as f32
+    } else {
+        reference.width as f32
+    };
+    let text_width = text_metrics(font, text, size)?.width;
+    if text_width > width_limit {
+        size = (size * width_limit / text_width).floor().max(8.0);
+        loop {
+            if text_metrics(font, text, size)?.width <= width_limit || size <= 8.0 {
+                break;
+            }
+            size -= 1.0;
+        }
+    }
+    Ok(size)
 }
 
 struct TextMetrics {
     width: f32,
     height: f32,
-    min_x: f32,
-    min_top: f32,
 }
-fn text_metrics(font: &Font, text: &str, size: f32) -> TextMetrics {
-    let mut cursor = 0.0_f32;
-    let mut min_x = 0.0_f32;
-    let mut min_top = 0.0_f32;
-    let mut max_x = 0.0_f32;
-    let mut max_bottom = 0.0_f32;
-    let mut previous: Option<char> = None;
-    for character in text.chars() {
-        let glyph = font.lookup_glyph_index(character);
-        if let Some(previous) = previous {
-            cursor += font
-                .horizontal_kern(previous, character, size)
-                .unwrap_or(0.0);
-        }
-        let metrics = font.metrics_indexed(glyph, size);
-        let x = cursor + metrics.xmin as f32;
-        let top = -(metrics.ymin as f32) - metrics.height as f32;
-        min_x = min_x.min(x);
-        min_top = min_top.min(top);
-        max_x = max_x.max(x + metrics.width as f32);
-        max_bottom = max_bottom.max(top + metrics.height as f32);
-        cursor += metrics.advance_width;
-        previous = Some(character);
-    }
-    TextMetrics {
-        width: (max_x - min_x).max(cursor - min_x),
-        height: (max_bottom - min_top).max(1.0),
-        min_x,
-        min_top,
-    }
+fn text_metrics(font: &mut Font, text: &str, size: f32) -> Result<TextMetrics, RenderError> {
+    let mask = font.raster(text, size as u32)?;
+    Ok(TextMetrics {
+        width: mask.width as f32,
+        height: mask.height as f32,
+    })
 }
-
 fn draw_text(
     surface: &mut Surface,
-    font: &Font,
+    font: &mut Font,
     text: &str,
     size: f32,
-    ink_x: i32,
-    ink_y: i32,
+    ink_x: f32,
+    ink_y: f32,
     color: [u8; 4],
-) {
-    let bounds = text_metrics(font, text, size);
-    let baseline = ink_y as f32 - bounds.min_top;
-    let mut cursor = ink_x as f32 - bounds.min_x;
-    let mut previous: Option<char> = None;
-    for character in text.chars() {
-        let glyph = font.lookup_glyph_index(character);
-        if let Some(previous) = previous {
-            cursor += font
-                .horizontal_kern(previous, character, size)
-                .unwrap_or(0.0);
-        }
-        let (metrics, bitmap) = font.rasterize_indexed(glyph, size);
-        let x = (cursor + metrics.xmin as f32).floor() as i32;
-        let top = (baseline - metrics.ymin as f32 - metrics.height as f32).floor() as i32;
-        for row in 0..metrics.height {
-            for column in 0..metrics.width {
-                let alpha = bitmap[row * metrics.width + column];
-                if alpha > 0 {
-                    let mut pixel = color;
-                    pixel[3] = (u16::from(pixel[3]) * u16::from(alpha) / 255) as u8;
-                    surface.blend(x + column as i32, top + row as i32, pixel);
-                }
+) -> Result<[i32; 4], RenderError> {
+    let mask = font.raster(text, size as u32)?;
+    let ink_x = (ink_x - mask.offset[0] as f32) as i32 + mask.offset[0];
+    let ink_y = (ink_y - mask.offset[1] as f32) as i32 + mask.offset[1];
+    for row in 0..mask.height {
+        for column in 0..mask.width {
+            let alpha = mask.pixels[row * mask.width + column];
+            let (x, y) = (ink_x + column as i32, ink_y + row as i32);
+            if x < 0 || y < 0 || x >= surface.width as i32 || y >= surface.height as i32 {
+                continue;
             }
+            let offset = (y as usize * surface.width as usize + x as usize) * 4;
+            native_text::paint_pixel(&mut surface.pixels[offset..offset + 4], color, alpha);
         }
-        cursor += metrics.advance_width;
-        previous = Some(character);
     }
+    Ok([
+        ink_x,
+        ink_y,
+        ink_x.saturating_add(mask.width as i32),
+        ink_y.saturating_add(mask.height as i32),
+    ])
 }
 
-fn anchor_origin(x: i32, y: i32, width: f32, height: f32, anchor: &str) -> (i32, i32) {
+fn anchor_origin(x: i32, y: i32, width: f32, height: f32, anchor: &str) -> (f32, f32) {
     let (dx, dy) = match anchor {
         "n" => (width / 2.0, 0.0),
         "s" => (width / 2.0, height),
@@ -545,7 +635,7 @@ fn anchor_origin(x: i32, y: i32, width: f32, height: f32, anchor: &str) -> (i32,
         "se" => (width, height),
         _ => (width / 2.0, height / 2.0),
     };
-    ((x as f32 - dx) as i32, (y as f32 - dy) as i32)
+    (x as f32 - dx, y as f32 - dy)
 }
 
 fn font_bytes<'a>(
@@ -956,6 +1046,55 @@ mod tests {
     }
 
     #[test]
+    fn text_widgets_match_650_stable_clipping_backing_and_cache_invalidation_captures() {
+        let cases: Vec<Value> =
+            serde_json::from_str(include_str!("../fixtures/text-widget-cases.json")).unwrap();
+        assert_eq!(cases.len(), 650);
+        let mut renderer = FaceRenderer::default();
+        for case in cases.iter().chain(cases.iter().rev()) {
+            let assets = RenderAssets {
+                assets: case.get("assets").and_then(Value::as_object).map_or_else(
+                    BTreeMap::new,
+                    |assets| {
+                        assets
+                            .iter()
+                            .map(|(id, font)| {
+                                (
+                                    id.clone(),
+                                    lumi_face_core::font_catalog::bytes(font.as_str().unwrap())
+                                        .unwrap()
+                                        .to_vec(),
+                                )
+                            })
+                            .collect()
+                    },
+                ),
+                default_font: lumi_face_core::font_catalog::bytes("inter")
+                    .unwrap()
+                    .to_vec(),
+            };
+            let face = CompiledFace {
+                id: "capture".into(),
+                label: "Capture".into(),
+                strict: true,
+                interval_seconds: 1.0,
+                widgets: case["widgets"].as_array().unwrap().clone(),
+            };
+            let pixels = renderer
+                .render(&face, &RenderMetrics::default(), &assets, 64, 64)
+                .unwrap();
+            assert_eq!(
+                format!("{:x}", Sha256::digest(pixels)),
+                case["sha256"].as_str().unwrap(),
+                "{case}"
+            );
+            assert!(
+                renderer.text_cache.tiles.len() <= 128
+                    && renderer.text_cache.bytes <= 16 * 1024 * 1024
+            );
+        }
+    }
+    #[test]
     fn plate_inclusive_extents_and_clipping_match_independent_reference() {
         let cases: Vec<Value> =
             serde_json::from_str(include_str!("../fixtures/plate-extents.json")).unwrap();
@@ -1234,7 +1373,7 @@ mod tests {
             assert_eq!(
                 format!("{:x}", Sha256::digest(&pixels)),
                 baseline[format!("builtin:{}", document.id()).as_str()],
-                "{} changed from the qualified Rust baseline",
+                "{} differs from the captured stable reference",
                 document.id()
             );
             assert!(

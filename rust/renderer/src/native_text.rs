@@ -1,4 +1,4 @@
-//! Candidate text backend, qualified under tests before production integration.
+//! Bounded text shaping and rasterization through safe system font wrappers.
 use crate::{RenderError, invalid};
 use freetype::{Library, bitmap::PixelMode, face::LoadFlag};
 use std::{collections::BTreeMap, sync::Arc};

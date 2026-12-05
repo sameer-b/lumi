@@ -7,8 +7,11 @@ rust-version.workspace = true
 description = "Rust pixel renderer for Lumi portable Face documents"
 
 [dependencies]
+freetype-rs = "=0.38.0"
+harfbuzz_rs = { version = "=3.0.1", default-features = false }
+unicode-bidi = "=0.3.18"
+unicode-script = "=0.5.9"
 libc = "0.2"
-fontdue = "0.9"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 lumi-face-core = { path = "../face-core" }
 lumi-protocol = { path = "../protocol" }
@@ -22,7 +25,3 @@ workspace = true
 
 [dev-dependencies]
 tempfile = "3"
-freetype-rs = "=0.38.0"
-harfbuzz_rs = { version = "=3.0.1", default-features = false }
-unicode-bidi = "=0.3.18"
-unicode-script = "=0.5.9"
