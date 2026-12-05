@@ -7,6 +7,15 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Rounded fills now match 2,096 captured Pillow masks, including joined
+  corners, thin shapes and clamped radii. Thirty plate captures also qualify
+  inclusive bounds and clipping. Scanline iteration preserves all reference
+  reports while avoiding repeated corner predicates. Large legacy geometry
+  retains a bounded fallback. Mean Face channel error is now 1.06010/255;
+  outlines, text and full mask parity remain open. Five alternating release
+  benchmark runs show effectively unchanged time and overlapping peak memory
+  in the synthetic catalog workload; see `ROUNDED-REFERENCE.md` for limits.
+
 - Source-over compositing now retains straight RGBA colors and matches 4,582
   independent Pillow pixel-pair captures, including transparent/opaque boundary
   cases. This fixes irreversible eight-bit premultiplication loss. Across all

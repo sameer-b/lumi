@@ -20,6 +20,7 @@ pub mod layouts;
 pub mod legacy;
 pub mod live;
 pub mod refresh;
+mod rounded;
 pub mod samples;
 use image::{GenericImageView, ImageReader, Limits, imageops::FilterType};
 use lumi_face_core::compile::CompiledFace;
@@ -272,29 +273,35 @@ impl Surface {
         if width <= 0 || height <= 0 {
             return;
         }
-        let radius = radius.clamp(0, width.min(height) / 2);
         let border_width = border.map_or(0, |(_, thickness)| thickness.max(0));
-        for py in y.max(0)..(y + height).min(self.height as i32) {
-            for px in x.max(0)..(x + width).min(self.width as i32) {
-                if !inside_rounded(px - x, py - y, width, height, radius) {
-                    continue;
-                }
-                let paint = if let Some((border_color, _)) = border {
-                    if border_width > 0
-                        && !inside_rounded(
-                            px - x - border_width,
-                            py - y - border_width,
-                            width - border_width * 2,
-                            height - border_width * 2,
-                            (radius - border_width).max(0),
-                        )
+        let outer = rounded::RoundedRect::new(width, height, radius);
+        let inner = rounded::RoundedRect::new(
+            width - border_width * 2,
+            height - border_width * 2,
+            (radius - border_width).max(0),
+        );
+        for py in y.max(0)..y.saturating_add(height).min(self.height as i32) {
+            let Some((left, right)) = outer.span(py - y) else {
+                continue;
+            };
+            let inner_span = inner.span(py - y - border_width).map(|(left, right)| {
+                (
+                    x.saturating_add(border_width).saturating_add(left),
+                    x.saturating_add(border_width).saturating_add(right),
+                )
+            });
+            for px in
+                x.saturating_add(left).max(0)..=x.saturating_add(right).min(self.width as i32 - 1)
+            {
+                let paint = match border {
+                    Some((border_color, _))
+                        if border_width > 0
+                            && !inner_span
+                                .is_some_and(|(left, right)| px >= left && px <= right) =>
                     {
                         border_color
-                    } else {
-                        color
                     }
-                } else {
-                    color
+                    _ => color,
                 };
                 self.blend(px, py, paint);
             }
@@ -328,28 +335,6 @@ fn composite_pixel(destination: &mut [u8], source: [u8; 4]) {
     }
     let value = output_alpha + 128;
     destination[3] = (((value >> 8) + value) >> 8) as u8;
-}
-
-fn inside_rounded(x: i32, y: i32, width: i32, height: i32, radius: i32) -> bool {
-    if width <= 0 || height <= 0 || x < 0 || y < 0 || x >= width || y >= height {
-        return false;
-    }
-    if radius == 0 || (x >= radius && x < width - radius) || (y >= radius && y < height - radius) {
-        return true;
-    }
-    let cx = if x < radius {
-        radius
-    } else {
-        width - radius - 1
-    };
-    let cy = if y < radius {
-        radius
-    } else {
-        height - radius - 1
-    };
-    let dx = x - cx;
-    let dy = y - cy;
-    dx * dx + dy * dy <= radius * radius
 }
 
 fn render_text(
@@ -444,8 +429,8 @@ fn render_text(
             [
                 ink_x - padding - extra,
                 ink_y - padding - extra,
-                metrics.width.ceil() as i32 + (padding + extra) * 2,
-                metrics.height.ceil() as i32 + (padding + extra) * 2,
+                metrics.width.ceil() as i32 + (padding + extra) * 2 + 1,
+                metrics.height.ceil() as i32 + (padding + extra) * 2 + 1,
             ],
             radius,
             background,
@@ -717,7 +702,13 @@ fn render_plate(surface: &mut Surface, widget: &Value) {
             .unwrap_or(195)
             .min(255) as u8,
     );
-    surface.fill_round_rect(rect, radius, color, None);
+    let [x, y, width, height] = rect;
+    surface.fill_round_rect(
+        [x, y, width.saturating_add(1), height.saturating_add(1)],
+        radius,
+        color,
+        None,
+    );
 }
 
 fn render_bar(surface: &mut Surface, widget: &Value, metrics: &RenderMetrics) {
@@ -749,7 +740,7 @@ fn render_bar(surface: &mut Surface, widget: &Value, metrics: &RenderMetrics) {
         .unwrap_or_else(|| i64::from((width.min(height) / 2).max(2))) as i32;
     if let Some(background) = widget.get("bg").and_then(Value::as_str) {
         surface.fill_round_rect(
-            [x, y, width, height],
+            [x, y, width.saturating_add(1), height.saturating_add(1)],
             radius,
             parse_color(background, 255),
             None,
@@ -768,25 +759,30 @@ fn render_bar(surface: &mut Surface, widget: &Value, metrics: &RenderMetrics) {
             .unwrap_or("#D55BFF"),
         255,
     );
+    let outer = rounded::RoundedRect::new(width, height, radius);
     let top = if vertical {
         y + height - fill_height
     } else {
         y
     };
     let right = if vertical { x + width } else { x + fill_width };
-    for py in top.max(0)..(y + height).min(surface.height as i32) {
-        for px in x.max(0)..right.min(surface.width as i32) {
-            if inside_rounded(px - x, py - y, width, height, radius) {
-                let color = if widget["fg"] == "gradient" {
-                    legacy::gradient_pixel(
-                        if vertical { py - y } else { px - x },
-                        if vertical { height } else { width },
-                    )
-                } else {
-                    foreground
-                };
-                surface.blend(px, py, color);
-            }
+    for py in top.max(0)..y.saturating_add(height).min(surface.height as i32) {
+        let Some((left, edge)) = outer.span(py - y) else {
+            continue;
+        };
+        let end = right
+            .min(surface.width as i32)
+            .min(x.saturating_add(edge).saturating_add(1));
+        for px in x.saturating_add(left).max(0)..end {
+            let color = if widget["fg"] == "gradient" {
+                legacy::gradient_pixel(
+                    if vertical { py - y } else { px - x },
+                    if vertical { height } else { width },
+                )
+            } else {
+                foreground
+            };
+            surface.blend(px, py, color);
         }
     }
 }
@@ -940,6 +936,24 @@ mod tests {
         RenderAssets {
             assets: BTreeMap::new(),
             default_font: bytes.to_vec(),
+        }
+    }
+
+    #[test]
+    fn plate_inclusive_extents_and_clipping_match_independent_reference() {
+        let cases: Vec<Value> =
+            serde_json::from_str(include_str!("../fixtures/plate-extents.json")).unwrap();
+        for case in cases {
+            let mut surface = Surface::new(32, 32).unwrap();
+            render_plate(
+                &mut surface,
+                &serde_json::json!({"rect":case["rect"],"radius":case["radius"],"color":"#0C0E16","alpha":195}),
+            );
+            assert_eq!(
+                format!("{:x}", Sha256::digest(surface.into_straight_rgba())),
+                case["sha256"].as_str().unwrap(),
+                "{case}"
+            );
         }
     }
 
