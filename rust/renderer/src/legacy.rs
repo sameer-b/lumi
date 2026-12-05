@@ -178,46 +178,51 @@ fn rate(widget: &Value, metrics: &RenderMetrics) -> f64 {
         .clamp(0.0, 1.0)
 }
 fn line(surface: &mut Surface, a: (f64, f64), b: (f64, f64), width: f64, color: [u8; 4]) {
-    let width = width.clamp(1.0, 480.0);
-    let radius = width / 2.0;
-    let left = ((a.0.min(b.0) - radius).floor() as i32).max(0);
-    let right = ((a.0.max(b.0) + radius).ceil() as i32).min(surface.width as i32 - 1);
-    let top = ((a.1.min(b.1) - radius).floor() as i32).max(0);
-    let bottom = ((a.1.max(b.1) + radius).ceil() as i32).min(surface.height as i32 - 1);
-    let dx = b.0 - a.0;
-    let dy = b.1 - a.1;
-    let length = dx * dx + dy * dy;
-    for y in top..=bottom {
-        for x in left..=right {
-            let t = if length == 0.0 {
-                0.0
-            } else {
-                ((f64::from(x) - a.0) * dx + (f64::from(y) - a.1) * dy) / length
-            }
-            .clamp(0.0, 1.0);
-            let ex = f64::from(x) - (a.0 + t * dx);
-            let ey = f64::from(y) - (a.1 + t * dy);
-            if ex * ex + ey * ey <= radius * radius {
-                surface.blend(x, y, color);
-            }
-        }
-    }
+    super::drawing::lines(surface, &[a, b], width.clamp(1.0, 480.0) as i32, color);
 }
 fn ellipse(surface: &mut Surface, center: (f64, f64), radius: f64, color: [u8; 4]) {
-    let radius = radius.clamp(0.0, 10_000.0);
-    for y in ((center.1 - radius) as i32).max(0)
-        ..=((center.1 + radius) as i32).min(surface.height as i32 - 1)
+    super::drawing::ellipse(
+        surface,
+        [
+            center.0 - radius,
+            center.1 - radius,
+            center.0 + radius,
+            center.1 + radius,
+        ],
+        None,
+        color,
+    );
+}
+// Primitives overwrite a transparent widget layer; only the finished widget
+// uses source-over. Blending every individual tick or stroke changes overlaps.
+fn layer(
+    surface: &mut Surface,
+    widget: &Value,
+    metrics: &RenderMetrics,
+    paint: fn(&mut Surface, &Value, &RenderMetrics),
+) {
+    let Ok(mut tile) = Surface::new(surface.width, surface.height) else {
+        return;
+    };
+    paint(&mut tile, widget, metrics);
+    for (destination, source) in surface
+        .pixels
+        .as_chunks_mut::<4>()
+        .0
+        .iter_mut()
+        .zip(tile.pixels.as_chunks::<4>().0)
     {
-        for x in ((center.0 - radius) as i32).max(0)
-            ..=((center.0 + radius) as i32).min(surface.width as i32 - 1)
-        {
-            if (f64::from(x) - center.0).powi(2) + (f64::from(y) - center.1).powi(2)
-                <= radius * radius
-            {
-                surface.blend(x, y, color);
-            }
-        }
+        super::composite_pixel(destination, *source);
     }
+}
+pub(super) fn analog(surface: &mut Surface, widget: &Value, metrics: &RenderMetrics) {
+    layer(surface, widget, metrics, analog_layer);
+}
+pub(super) fn arc(surface: &mut Surface, widget: &Value, metrics: &RenderMetrics) {
+    layer(surface, widget, metrics, arc_layer);
+}
+pub(super) fn spark(surface: &mut Surface, widget: &Value, metrics: &RenderMetrics) {
+    layer(surface, widget, metrics, spark_layer);
 }
 fn point(center: (f64, f64), radius: f64, angle: f64) -> (f64, f64) {
     let angle = angle.to_radians();
@@ -227,14 +232,21 @@ fn point(center: (f64, f64), radius: f64, angle: f64) -> (f64, f64) {
     )
 }
 
-pub(super) fn analog(surface: &mut Surface, widget: &Value, metrics: &RenderMetrics) {
+fn analog_layer(surface: &mut Surface, widget: &Value, metrics: &RenderMetrics) {
     let (x, y) = pair_i32(
         &widget["center"],
         (surface.width as i32 / 2, surface.height as i32 / 2),
     );
     let center = (f64::from(x), f64::from(y));
-    let radius = number(widget, "radius", f64::from(surface.width) / 2.0 - 20.0).max(0.0);
-    if !widget["face"].is_null() && widget["face"] != false {
+    let radius = f64::from(number(widget, "radius", f64::from(surface.width / 2) - 20.0) as i32);
+    if match &widget["face"] {
+        Value::Null => false,
+        Value::Bool(value) => *value,
+        Value::Number(value) => value.as_f64().is_some_and(|v| v != 0.0),
+        Value::String(value) => !value.is_empty(),
+        Value::Array(value) => !value.is_empty(),
+        Value::Object(value) => !value.is_empty(),
+    } {
         let face = &widget["face"];
         let fill = if face.is_object() {
             color(
@@ -259,7 +271,7 @@ pub(super) fn analog(surface: &mut Surface, widget: &Value, metrics: &RenderMetr
             color(widget, "tick", "#8A8A96", 220),
         );
     }
-    let width = number(widget, "hand_width", 4.0).max(1.0);
+    let width = f64::from(number(widget, "hand_width", 4.0) as i32);
     for (key, length, width, ink) in [
         (
             "clock.hour",
@@ -300,49 +312,44 @@ pub(super) fn analog(surface: &mut Surface, widget: &Value, metrics: &RenderMetr
     ellipse(surface, center, 3.0, color(widget, "hand", "#F0F4FA", 255));
 }
 
-pub(super) fn arc(surface: &mut Surface, widget: &Value, metrics: &RenderMetrics) {
+fn arc_layer(surface: &mut Surface, widget: &Value, metrics: &RenderMetrics) {
     let (x, y) = pair_i32(
         &widget["center"],
         (surface.width as i32 / 2, surface.height as i32 / 2),
     );
     let center = (f64::from(x), f64::from(y));
-    let radius = number(widget, "radius", f64::from(surface.width) / 3.0).max(0.0);
-    let width = number(widget, "width", 8.0).clamp(1.0, 480.0);
-    let mut stroke = |start: f64, span: f64, gradient_fill: bool, ink: [u8; 4]| {
+    let radius = f64::from(number(widget, "radius", f64::from(surface.width / 3)) as i32);
+    let width = number(widget, "width", 8.0).clamp(1.0, 480.0) as i32;
+    let mut stroke = |start: f64, span: f64, ink: [u8; 4]| {
         if span <= 0.0 {
             return;
         }
-        let count = (span as usize).clamp(8, 3600);
-        for index in 0..count {
-            line(
-                surface,
-                point(center, radius, start + span * index as f64 / count as f64),
-                point(
-                    center,
-                    radius,
-                    start + span * (index + 1) as f64 / count as f64,
-                ),
-                width,
-                if gradient_fill {
-                    gradient(index as f64 / (count - 1) as f64)
-                } else {
-                    ink
-                },
+        let count = (span as usize).clamp(8, 2047);
+        let points: Vec<_> = (0..=count)
+            .map(|i| point(center, radius, start + span * i as f64 / count as f64))
+            .collect();
+        super::drawing::curved_lines(surface, &points, width, ink);
+    };
+    if let Some(bg) = widget["bg"].as_str() {
+        stroke(0.0, 360.0, parse_color(bg, 255));
+    }
+    let start = number(widget, "start", -90.0);
+    let span = number(widget, "sweep", 360.0) * rate(widget, metrics);
+    if widget["fg"].is_null() || widget["fg"] == "gradient" {
+        let count = (span.abs() as usize).clamp(8, 2047);
+        for i in 0..count {
+            stroke(
+                start + span * i as f64 / count as f64,
+                span / count as f64,
+                gradient_pixel(i as i32, count as i32),
             );
         }
-    };
-    if let Some(background) = widget["bg"].as_str() {
-        stroke(0.0, 360.0, false, parse_color(background, 255));
+    } else {
+        stroke(start, span, color(widget, "fg", "#D55BFF", 255));
     }
-    stroke(
-        number(widget, "start", -90.0),
-        number(widget, "sweep", 360.0) * rate(widget, metrics),
-        widget["fg"].is_null() || widget["fg"] == "gradient",
-        color(widget, "fg", "#D55BFF", 255),
-    );
 }
 
-pub(super) fn spark(surface: &mut Surface, widget: &Value, metrics: &RenderMetrics) {
+fn spark_layer(surface: &mut Surface, widget: &Value, metrics: &RenderMetrics) {
     let Some(sample) = sample(widget, metrics) else {
         return;
     };
@@ -377,28 +384,14 @@ pub(super) fn spark(surface: &mut Surface, widget: &Value, metrics: &RenderMetri
         })
         .collect();
     if let Some(fill) = widget["fill"].as_str() {
-        // Fill each bounded column down to the baseline, then draw the line.
-        let ink = parse_color(fill, 90);
-        for (index, pair) in points.windows(2).enumerate() {
-            let left = (pair[0].0.ceil() as i32).max(0);
-            let right = ((pair[1].0.floor() as i32) - i32::from(index + 2 < points.len()))
-                .min(surface.width as i32 - 1);
-            for px in left..=right {
-                let fraction =
-                    (f64::from(px) - pair[0].0) / (pair[1].0 - pair[0].0).max(f64::EPSILON);
-                let py = pair[0].1 + (pair[1].1 - pair[0].1) * fraction;
-                for py in (py as i32).max(0)..=(y + h).min(surface.height as i32 - 1) {
-                    surface.blend(px, py, ink);
-                }
-            }
-        }
+        let mut polygon: Vec<_> = points.iter().map(|(x, y)| (*x as i32, *y as i32)).collect();
+        polygon.extend([(x + w, y + h), (x, y + h)]);
+        super::drawing::polygon(surface, &polygon, parse_color(fill, 90));
     }
     let ink = color(widget, "fg", "#D55BFF", 255);
-    let width = number(widget, "width", 2.0).clamp(1.0, 480.0);
-    for pair in points.windows(2) {
-        line(surface, pair[0], pair[1], width, ink);
-    }
-    ellipse(surface, *points.last().unwrap(), width, ink);
+    let width = number(widget, "width", 2.0).clamp(0.0, 480.0) as i32;
+    super::drawing::curved_lines(surface, &points, width, ink);
+    ellipse(surface, *points.last().unwrap(), f64::from(width), ink);
 }
 
 #[cfg(test)]
@@ -412,6 +405,61 @@ mod tests {
             [(y * surface.width as usize + x) * 4..(y * surface.width as usize + x) * 4 + 4]
     }
 
+    #[test]
+    fn complete_widgets_match_768_independent_reference_layers() {
+        let cases: Vec<Value> =
+            serde_json::from_str(include_str!("../fixtures/legacy-widget-cases.json")).unwrap();
+        for (index, case) in cases.iter().enumerate() {
+            let mut metrics = RenderMetrics::default();
+            for (i, key) in ["clock.hour", "clock.minute", "clock.second"]
+                .iter()
+                .enumerate()
+            {
+                metrics.samples.insert(
+                    (*key).into(),
+                    Sample {
+                        rate: case["rates"][i].as_f64().unwrap(),
+                        ..Sample::default()
+                    },
+                );
+            }
+            metrics.samples.insert(
+                "test".into(),
+                Sample {
+                    history: case["history"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|v| v.as_f64().unwrap())
+                        .collect(),
+                    ..Sample::default()
+                },
+            );
+            let face = CompiledFace {
+                id: "capture".into(),
+                label: "Capture".into(),
+                strict: true,
+                interval_seconds: 1.0,
+                widgets: vec![
+                    json!({"type":"plate","rect":[0,0,64,64],"radius":0,"color":"#1E2832","alpha":case["background_alpha"]}),
+                    case["widget"].clone(),
+                ],
+            };
+            let assets = RenderAssets {
+                assets: BTreeMap::new(),
+                default_font: Vec::new(),
+            };
+            let pixels = FaceRenderer::default()
+                .render(&face, &metrics, &assets, 64, 64)
+                .unwrap();
+            assert_eq!(
+                format!("{:x}", Sha256::digest(pixels)),
+                case["sha256"].as_str().unwrap(),
+                "case {index}: {}",
+                case["widget"]
+            );
+        }
+    }
     #[test]
     fn brand_gradient_pixels_match_captured_reference_ramps() {
         let cases: Vec<Value> =
@@ -483,7 +531,9 @@ mod tests {
             &json!({"data":"test","rect":[8,8,32,16],"fg":"#00FF00","fill":"#0000FF"}),
             &metrics,
         );
-        assert_eq!(pixel(&surface, 24, 8), [0, 255, 0, 255]);
+        // The reference's width-two butt join leaves the exact peak to the fill.
+        assert_eq!(pixel(&surface, 24, 8), [0, 0, 255, 90]);
+        assert_eq!(pixel(&surface, 24, 9), [0, 255, 0, 255]);
         assert_eq!(pixel(&surface, 24, 20)[3], 90);
     }
 

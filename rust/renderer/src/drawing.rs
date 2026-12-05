@@ -1,4 +1,4 @@
-//! Reference-compatible integer drawing, independently qualified before integration.
+//! Reference-compatible integer drawing with independent primitive/widget captures.
 //! Upstream attribution is retained in ../NOTICE-Pillow.
 // Exact equality and half sums deliberately follow the reference's raster rules.
 #![allow(clippy::float_cmp, clippy::manual_midpoint)]
@@ -152,7 +152,7 @@ fn polygon_edges(surface: &mut Surface, edges: &[Edge], color: [u8; 4]) {
         }
     }
 }
-fn polygon(surface: &mut Surface, points: &[(i32, i32)], color: [u8; 4]) {
+pub(super) fn polygon(surface: &mut Surface, points: &[(i32, i32)], color: [u8; 4]) {
     if points.len() < 2 || points.len() > 2048 {
         return;
     }
@@ -211,8 +211,12 @@ fn wide(surface: &mut Surface, a: (i32, i32), b: (i32, i32), width: i32, color: 
     ];
     polygon_edges(surface, &edges, color);
 }
-fn lines(surface: &mut Surface, points: &[(f64, f64)], width: i32, color: [u8; 4]) {
-    if points.is_empty() || points.len() > 2048 || width == 0 {
+pub(super) fn lines(surface: &mut Surface, points: &[(f64, f64)], width: i32, color: [u8; 4]) {
+    if points.is_empty()
+        || points.len() > 2048
+        || width == 0
+        || points.iter().any(|(x, y)| !x.is_finite() || !y.is_finite())
+    {
         return;
     }
     let coords: Vec<_> = points
@@ -271,7 +275,12 @@ fn quarter(a: i32, b: i32) -> Vec<(i32, i32)> {
     result
 }
 fn ellipse_segments(diameter_x: i32, diameter_y: i32, width: i32) -> Vec<(i32, i32, i32)> {
-    if diameter_x < 0 || diameter_y < 0 || diameter_x > 8192 || diameter_y > 8192 || width < 1 {
+    if diameter_x < 0
+        || diameter_y < 0
+        || diameter_x > 32768
+        || diameter_y > 32768
+        || !(1..=65536).contains(&width)
+    {
         return Vec::new();
     }
     let outer = quarter(diameter_x, diameter_y);
@@ -327,7 +336,7 @@ fn ellipse_segments(diameter_x: i32, diameter_y: i32, width: i32) -> Vec<(i32, i
     }
     result
 }
-fn ellipse(surface: &mut Surface, bounds: [f64; 4], width: Option<i32>, color: [u8; 4]) {
+pub(super) fn ellipse(surface: &mut Surface, bounds: [f64; 4], width: Option<i32>, color: [u8; 4]) {
     if bounds.iter().any(|v| !v.is_finite() || v.abs() > 65536.0) {
         return;
     }
@@ -427,7 +436,12 @@ fn pie(surface: &mut Surface, bounds: [f64; 4], start: f64, end: f64, color: [u8
         }
     }
 }
-fn curved_lines(surface: &mut Surface, points: &[(f64, f64)], width: i32, color: [u8; 4]) {
+pub(super) fn curved_lines(
+    surface: &mut Surface,
+    points: &[(f64, f64)],
+    width: i32,
+    color: [u8; 4],
+) {
     lines(surface, points, width, color);
     if width <= 4 || width > 480 || points.len() > 2048 {
         return;
@@ -494,6 +508,24 @@ mod tests {
             .iter()
             .map(|pixel| pixel[3])
             .collect()
+    }
+    #[test]
+    fn invalid_geometry_is_bounded_and_leaves_the_destination_unchanged() {
+        let mut surface = Surface::new(16, 16).unwrap();
+        for bounds in [
+            [0.0, 0.0, f64::INFINITY, 4.0],
+            [f64::NAN, 0.0, 1.0, 1.0],
+            [0.0, 0.0, 1e12, 1e12],
+            [8.0, 8.0, 2.0, 2.0],
+        ] {
+            ellipse(&mut surface, bounds, None, [255; 4]);
+        }
+        curved_lines(&mut surface, &[(f64::NAN, 0.0), (4.0, 4.0)], 12, [255; 4]);
+        assert_eq!(ellipse_segments(i32::MAX, i32::MAX, 2), []);
+        assert_eq!(ellipse_segments(2, 2, i32::MAX), []);
+        assert!(surface.pixels.iter().all(|v| *v == 0));
+        // A large but supported legacy circle requires only bounded scanlines.
+        assert!(ellipse_segments(20000, 20000, 40000).len() <= 40004);
     }
     #[test]
     fn curved_joins_match_1024_independent_pillow_masks() {

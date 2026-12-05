@@ -504,7 +504,8 @@ dependency graph required selecting a Rust-1.88-compatible UUID release.
 - Packaged-Face renderer parity now passes 34 default RGBA/mask captures and
   8,160 full pixel/panel-payload variants. Text shaping, hinted rasterization,
   bearings, widget-layer painting, anchors and one-pixel borders are independently
-  covered. Wider borders, legacy analog/arc/spark primitives, unusual custom
+  covered. Analog/arc/spark now additionally pass 768 complete independent layouts
+  using primitives qualified against 4,352 masks. Wider borders, unusual custom
   layouts, additional image decoders and color profiles still need reference coverage.
 - The native GUI still needs production desktop qualification and an exact clipping / mask golden harness,
   or on-panel visual qualification. Its frame-refresh and clock-boundary
@@ -546,7 +547,7 @@ dependency graph required selecting a Rust-1.88-compatible UUID release.
 
 1. Keep the exact default and 8,160-variant renderer gates green while expanding
    custom-layout, wider-border and legacy primitive qualification.
-2. Qualify legacy widget rasterization and unusual custom-layout inputs, finish
+2. Expand unusual custom-layout and wider-border qualification, finish
    channel alias fixtures, and complete reconnect/idle-image restoration.
 3. Complete native source-video conversion, GIF edge-case qualification,
    positioning, and client conversion-cache integration; retain live overlays
@@ -725,3 +726,18 @@ identifier list; runtime dynamic-library/tool warnings are retained. This closes
 the clean-build gate, not official repository acceptance, host activation or
 physical playback. The installed stable application is unchanged. See
 `RUST_PACKAGE_QUALIFICATION.md` for hashes, versions and scope.
+
+## Native legacy drawing integrated (2026-12-05)
+
+Native analog clocks, arc gauges and sparklines now use reference-compatible
+integer lines, polygons, ellipses and curved joins. Four fixed-seed independent
+mask corpora cover 4,352 primitive shapes, and 768 complete RGBA widget layouts
+cover geometry, gradients, clipping, history and layer composition. The native
+path previously blended individual primitives and approximated thick lines and
+spark fills; it now overwrites within each widget and composites its completed
+layer once. All expected hashes originate in the stable reference application.
+
+Non-finite/excessive geometry and ellipse-width overflow are explicitly bounded.
+The existing production owner and user settings are untouched. This milestone
+does not resolve the frozen physical panel, qualify every custom layout or
+complete the full Rust port. See `rust/renderer/fixtures/DRAWING-REFERENCE.md`.
