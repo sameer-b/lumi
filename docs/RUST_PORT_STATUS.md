@@ -7,6 +7,15 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Real native desktop qualification now captures only the isolated application's
+  framebuffer and closes automatically. Wayland renders successfully on the
+  tested GNOME/NVIDIA desktop. A forced X11 `GLXBadFBConfig` was found and corrected
+  with a one-time fresh-process software-rendering fallback for graphics errors.
+  The Wayland, explicit software-X11, and automatic-X11 captures are byte-identical.
+  No capture or panel startup is enabled by the normal qualification example.
+  See `RUST_DESKTOP_QUALIFICATION.md` for the sample and limits. This is not
+  full interactive/visual parity or physical panel qualification.
+
 - `lumi-build-tools`: a native release notice collector consumes locked Cargo
   metadata plus the actual target/feature dependency tree, excluding unused
   optional/dev dependencies. It preserves software and embedded GUI-font notices,
@@ -288,7 +297,7 @@ variable dialogs now retain invalid drafts, validate named references, and rejec
 duplicate names/nonfinite numbers. Existing reusable groups can be inserted with
 one undoable change. Further editor visual/accessibility qualification is open.
 
-Current automated validation: **261 Rust tests pass** (plus a separately run optimized-release staging check) and strict workspace
+Current automated validation: **264 Rust tests pass** (plus a separately run optimized-release staging check) and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 

@@ -6,6 +6,8 @@ use crate::{
     gallery::Filter,
     view::{self, Action},
 };
+#[cfg(feature = "desktop-qualification")]
+mod capture;
 use egui::{Color32, TextureHandle};
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -24,6 +26,34 @@ pub fn run(resources: Resources) -> eframe::Result {
     }))
 }
 
+/// Capture the real native window with isolated resources and close automatically.
+/// This entry point cannot start an owner and is excluded from normal builds.
+/// # Errors
+/// Returns window/renderer, capture, or qualification timeout failures.
+#[cfg(feature = "desktop-qualification")]
+pub fn run_qualification(resources: Resources, output: std::path::PathBuf) -> Result<(), String> {
+    if resources.launch.is_some() {
+        return Err("Desktop qualification cannot launch a panel owner.".into());
+    }
+    let result = Arc::new(std::sync::Mutex::new(None));
+    let outcome = Arc::clone(&result);
+    crate::host::launch(Box::new(move |creation| {
+        let context = creation.egui_ctx.clone();
+        let controller = Controller::start(resources, Arc::new(move || context.request_repaint()))
+            .map_err(std::io::Error::other)?;
+        let mut desktop = Desktop::new(controller);
+        desktop.page = Some(Page::Faces);
+        desktop.capture = Some(capture::Capture::new(output, outcome));
+        Ok(Box::new(desktop))
+    }))
+    .map_err(|error| error.to_string())?;
+    result
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .take()
+        .unwrap_or_else(|| Err("Window closed before a screenshot was captured.".into()))
+}
+
 struct Desktop {
     controller: Controller,
     texture: Option<TextureHandle>,
@@ -39,6 +69,8 @@ struct Desktop {
     page: Option<Page>,
     setup: crate::setup_view::Setup,
     setup_attempted: bool,
+    #[cfg(feature = "desktop-qualification")]
+    capture: Option<capture::Capture>,
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Page {
@@ -62,6 +94,13 @@ struct Dialog {
 impl eframe::App for Desktop {
     fn update(&mut self, context: &egui::Context, _: &mut eframe::Frame) {
         self.draw(context);
+        #[cfg(feature = "desktop-qualification")]
+        if let Some(capture) = &mut self.capture {
+            capture.tick(
+                context,
+                self.controller.gallery.is_some() && self.texture.is_some(),
+            );
+        }
     }
 }
 
@@ -82,6 +121,8 @@ impl Desktop {
             page: None,
             setup: crate::setup_view::Setup::default(),
             setup_attempted: false,
+            #[cfg(feature = "desktop-qualification")]
+            capture: None,
         }
     }
 
