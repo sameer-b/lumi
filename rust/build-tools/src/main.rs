@@ -251,7 +251,9 @@ fn notices(metadata: &Value, package: &str, tree: &str) -> io::Result<BTreeMap<S
             files.insert(path);
         }
         let supplementary = supplemental(&package, directory)?;
-        if files.is_empty() && supplementary.is_empty() && package["source"].is_null() {
+        // Workspace crates can contain additional compatibility notices. Those
+        // supplement, rather than replace, Lumi's own workspace license.
+        if package["source"].is_null() {
             files.insert(workspace.join("LICENSE"));
         }
         if files.is_empty() && supplementary.is_empty() {
@@ -378,6 +380,20 @@ mod tests {
         assert!(!text.contains(&root.path().display().to_string()));
         let manifest: Value = serde_json::from_slice(&output["manifest.json"]).unwrap();
         assert_eq!(manifest["packages"].as_array().unwrap().len(), 2);
+    }
+    #[test]
+    fn workspace_compatibility_notice_cannot_hide_the_application_license() {
+        let root = tempfile::tempdir().unwrap();
+        let metadata = fixture(root.path());
+        fs::write(
+            root.path().join("app/NOTICE-upstream"),
+            b"upstream drawing permission",
+        )
+        .unwrap();
+        let output = notices(&metadata, "lumi-app", "lumi-app v0.1.0 (/workspace)\n").unwrap();
+        let text = String::from_utf8_lossy(&output["lumi-app-0.1.0.txt"]);
+        assert!(text.contains("upstream drawing permission"));
+        assert!(text.contains("workspace license"));
     }
     #[test]
     fn unknown_sources_missing_notices_and_unsafe_license_paths_fail_closed() {
