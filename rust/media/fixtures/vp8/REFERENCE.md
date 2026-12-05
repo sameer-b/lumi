@@ -43,3 +43,37 @@ reuse of outputs generated before the timing correction.
 IVF VP8 now previews and converts through the native client and H.264 encoder.
 VP8 WebM/Matroska/MP4, odd VP8 dimensions, broader codecs/containers, exact
 scaling/color parity and physical panel playback remain separate gates.
+
+## WebM and Matroska extension
+
+`webm-cases.json` covers thirteen additional inputs and 52 independent decoded,
+24-fps, positioned and preview I420 captures. Five ordinary WebM files and the
+hidden-alt-ref sample are lossless remuxes of the IVF sources. Five further
+WebM variants omit DefaultDuration (its element ID was replaced by a skippable
+unknown ID without changing packet bytes). One input includes a generated
+440-Hz Opus track that is discarded, and one uses the Matroska document type.
+All 52 comparisons are byte-exact, bringing IVF/container coverage to 72.
+
+The bounded Matroska parser dispatches explicitly by codec and retains
+container visibility separately from coded VP8 display flags. Container-hidden
+keyframes are still decoded so later frames retain correct references. AVC's
+existing invisible-block rejection remains. VP8 limits apply while indexing,
+before the decoder is started. Prefix truncation has an independent container
+check, and all prior AVC tests remain unchanged.
+
+For missing packet durations the native frame-rate fallback probes at most
+forty intervals / five seconds, comparing standard-rate phase variances and a
+stable timestamp GCD. This reproduces the reference's fallback without scanning
+an unbounded sequence. The 24-fps no-default fixture needs a 42-ms effective
+frame duration; the sparse VFR fixture selects 6 fps / 167 ms, which is not the
+last PTS interval. Input packet durations remain zero in raw Matroska inspection;
+the decoder applies the effective filter duration for conversion and previews.
+The primary reference algorithms are in
+[FFmpeg stream probing](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/demux.c)
+and [CFR output](https://github.com/FFmpeg/FFmpeg/blob/master/fftools/ffmpeg_filter.c).
+No FFmpeg library or process is used by the native runtime.
+
+IVF, VP8 WebM and VP8 Matroska are now connected to native preview/conversion.
+VP8 in other containers, odd/changing or display-scaled VP8 dimensions,
+nonstandard color/scaling cases, lacing and physical-panel playback remain
+qualification work. These captures do not qualify every legal Matroska feature.

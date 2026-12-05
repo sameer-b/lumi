@@ -1,12 +1,13 @@
-//! Native AVC/Matroska indexing. Payloads remain in the pinned source descriptor.
+//! Native AVC/VP8 Matroska indexing. Payloads remain in the pinned source descriptor.
 mod ebml;
 #[cfg(test)]
 mod tests;
-use crate::mp4_source::{MAX_SAMPLE_BYTES, Movie, Sample};
+use crate::mp4_source::{MAX_SAMPLE_BYTES, Movie, Sample, VideoCodec};
 use ebml::{Element, Input, invalid};
 use std::io::{self, BufReader, Read, Seek};
 const CLUSTER: u32 = 0x1f43_b675;
 struct Track {
+    codec: VideoCodec,
     number: u64,
     width: u16,
     height: u16,
@@ -26,7 +27,7 @@ fn top_level(id: u32) -> bool {
             | 0x1254_c367
     )
 }
-/// Inspect AVC in a Matroska stream with bounded metadata/sample indices.
+/// Inspect AVC/VP8 Matroska or VP8 `WebM` with bounded metadata/sample indices.
 /// # Errors
 /// Rejects malformed boundaries, encryption/transforms, unsupported codecs,
 /// lacing, timestamp scales and excessive metadata. Unsupported inputs are
@@ -34,7 +35,7 @@ fn top_level(id: u32) -> bool {
 pub fn inspect(source: &mut (impl Read + Seek)) -> io::Result<Movie> {
     let mut input = Input::new(BufReader::new(source))?;
     let length = input.length;
-    read_header(&mut input)?;
+    let webm = read_header(&mut input)?;
     let segment = loop {
         let element = input
             .next(length)?
@@ -99,8 +100,13 @@ pub fn inspect(source: &mut (impl Read + Seek)) -> io::Result<Movie> {
     let factor = scale_ns / divisor;
     let timescale = u32::try_from(1_000_000_000 / divisor).map_err(io::Error::other)?;
     let track = track.ok_or_else(|| invalid("No Matroska video track."))?;
-    let (length_size, sequence_parameters, picture_parameters) =
-        crate::mp4_source::avc_config(&track.private)?;
+    if webm && track.codec != VideoCodec::Vp8 {
+        return Err(invalid("Only VP8 WebM is qualified."));
+    }
+    let (length_size, sequence_parameters, picture_parameters) = match track.codec {
+        VideoCodec::Avc => crate::mp4_source::avc_config(&track.private)?,
+        VideoCodec::Vp8 => (0, Vec::new(), Vec::new()),
+    };
     let mut samples = Vec::new();
     for cluster in clusters {
         read_cluster(&mut input, cluster, &track, factor, divisor, &mut samples)?;
@@ -112,7 +118,7 @@ pub fn inspect(source: &mut (impl Read + Seek)) -> io::Result<Movie> {
         (length_size, sequence_parameters, picture_parameters),
     )
 }
-fn read_header<R: Read + Seek>(input: &mut Input<R>) -> io::Result<()> {
+fn read_header<R: Read + Seek>(input: &mut Input<R>) -> io::Result<bool> {
     let length = input.length;
     let header = input
         .next(length)?
@@ -123,8 +129,9 @@ fn read_header<R: Read + Seek>(input: &mut Input<R>) -> io::Result<()> {
         .iter()
         .find(|e| e.id == 0x4282)
         .ok_or_else(|| invalid("Missing Matroska document type."))?;
-    if input.string(*kind)? != "matroska" {
-        return Err(invalid("This source is not an AVC Matroska document."));
+    let kind = input.string(*kind)?;
+    if !matches!(kind.as_str(), "matroska" | "webm") {
+        return Err(invalid("Unsupported EBML document type."));
     }
     for field in fields {
         let maximum = match field.id {
@@ -142,7 +149,7 @@ fn read_header<R: Read + Seek>(input: &mut Input<R>) -> io::Result<()> {
         }
     }
     input.seek(header.end)?;
-    Ok(())
+    Ok(kind == "webm")
 }
 
 fn finish(
@@ -164,19 +171,24 @@ fn finish(
             .ok_or_else(|| invalid("Matroska timestamp overflow."))?;
         sample.dts = u64::try_from(index).map_err(io::Error::other)?;
     }
-    let mut order: Vec<_> = samples.iter().map(|sample| sample.pts).collect();
-    order.sort_unstable();
-    let inferred = order
-        .windows(2)
-        .rev()
-        .find_map(|v| u32::try_from(v[1] - v[0]).ok().filter(|v| *v > 0))
-        .unwrap_or((timescale / 24).max(1));
-    for sample in &mut samples {
-        if sample.duration == 0 {
-            sample.duration = inferred;
+    // VP8 has no intrinsic frame rate. Missing durations must stay zero,
+    // as in the reference demuxer; inferring a hold changes CFR selection.
+    if track.codec == VideoCodec::Avc && samples.iter().any(|sample| sample.duration == 0) {
+        let mut order: Vec<_> = samples.iter().map(|sample| sample.pts).collect();
+        order.sort_unstable();
+        let inferred = order
+            .windows(2)
+            .rev()
+            .find_map(|v| u32::try_from(v[1] - v[0]).ok().filter(|v| *v > 0))
+            .unwrap_or((timescale / 24).max(1));
+        for sample in &mut samples {
+            if sample.duration == 0 {
+                sample.duration = inferred;
+            }
         }
     }
     Ok(Movie {
+        codec: track.codec,
         width: track.width,
         height: track.height,
         timescale,
@@ -283,19 +295,31 @@ fn read_track<R: Read + Seek>(input: &mut Input<R>, tracks: Element) -> io::Resu
                 _ => {}
             }
         }
-        if codec != "V_MPEG4/ISO/AVC" || number == 0 || size.0 == 0 || size.1 == 0 {
-            return Err(invalid("Unsupported Matroska video codec or geometry."));
+        if number == 0 || size.0 == 0 || size.1 == 0 {
+            return Err(invalid("Unsupported Matroska track identity or geometry."));
         }
+        let (codec, private) = match codec.as_str() {
+            "V_MPEG4/ISO/AVC" => (
+                VideoCodec::Avc,
+                private.ok_or_else(|| invalid("Matroska AVC private parameters are missing."))?,
+            ),
+            "V_VP8" if private.as_ref().is_none_or(Vec::is_empty) => (VideoCodec::Vp8, Vec::new()),
+            _ => {
+                return Err(invalid(
+                    "Unsupported Matroska video codec or private parameters.",
+                ));
+            }
+        };
         selected = Some(Track {
+            codec,
             number,
             width: size.0,
             height: size.1,
             default_ns,
-            private: private
-                .ok_or_else(|| invalid("Matroska AVC private parameters are missing."))?,
+            private,
         });
     }
-    selected.ok_or_else(|| invalid("No enabled AVC video track."))
+    selected.ok_or_else(|| invalid("No enabled supported video track."))
 }
 fn read_cluster<R: Read + Seek>(
     input: &mut Input<R>,
@@ -386,23 +410,29 @@ fn block<R: Read + Seek>(
     if input.position()? > element.end {
         return Err(invalid("Truncated Matroska block header."));
     }
-    if header[2] & 8 != 0 {
+    if header[2] & 8 != 0 && track.codec == VideoCodec::Avc {
         return Err(invalid("Invisible AVC blocks need qualification."));
     }
     if header[2] & 6 != 0 {
-        return Err(invalid("AVC block lacing needs qualification."));
+        return Err(invalid("Video block lacing needs qualification."));
     }
     let pts = (i128::from(cluster) + i128::from(i16::from_be_bytes([header[0], header[1]])))
         * i128::from(factor);
     let offset = input.position()?;
     let size = u32::try_from(element.end - offset).map_err(io::Error::other)?;
-    if size == 0 || size > MAX_SAMPLE_BYTES || samples.len() >= 1_000_000 {
+    let maximum = if track.codec == VideoCodec::Vp8 {
+        crate::vp8::MAX_PACKETS
+    } else {
+        1_000_000
+    };
+    if size == 0 || size > MAX_SAMPLE_BYTES || samples.len() >= maximum {
         return Err(invalid("Matroska video packet exceeds its bound."));
     }
     let duration = duration.map_or(track.default_ns / divisor, |value| {
         value.saturating_mul(factor)
     });
     samples.push(Sample {
+        visible: header[2] & 8 == 0,
         offset,
         size,
         pts: i64::try_from(pts).map_err(io::Error::other)?,

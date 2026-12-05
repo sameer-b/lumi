@@ -1,14 +1,14 @@
 //! Bounded IVF indexing and incremental native VP8 decoding.
 use crate::{
     decode::Frame,
-    mp4_source::{MAX_SAMPLE_BYTES, Movie, Sample},
+    mp4_source::{MAX_SAMPLE_BYTES, Movie, Sample, VideoCodec},
 };
 use rusty_h264_common::YuvFrame;
 use std::{
     io::{self, Read, Seek, SeekFrom},
     time::{Duration, Instant},
 };
-const MAX_PACKETS: usize = 200_000;
+pub(crate) const MAX_PACKETS: usize = 200_000;
 fn invalid(message: impl std::fmt::Display) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message.to_string())
 }
@@ -131,6 +131,7 @@ fn inspect<R: Read + Seek>(source: &mut R) -> io::Result<(Movie, Vec<bool>)> {
             visible.push(samples.len());
         }
         samples.push(Sample {
+            visible: info.show_frame,
             offset,
             size,
             dts: u64::try_from(pts).map_err(invalid)?,
@@ -156,6 +157,7 @@ fn inspect<R: Read + Seek>(source: &mut R) -> io::Result<(Movie, Vec<bool>)> {
     }
     Ok((
         Movie {
+            codec: VideoCodec::Vp8,
             width,
             height,
             timescale: rate,
@@ -182,6 +184,76 @@ pub(crate) struct Frames<R> {
 impl<R: Read + Seek> Frames<R> {
     pub(crate) fn open(mut source: R) -> io::Result<Self> {
         let (movie, shown) = inspect(&mut source)?;
+        let mut decoder = vp8_decoder::Decoder::new();
+        decoder.set_max_pixels(4096 * 2160);
+        Ok(Self {
+            source,
+            movie,
+            shown,
+            decoder,
+            index: 0,
+            deadline: Instant::now() + Duration::from_secs(600),
+            done: false,
+        })
+    }
+    pub(crate) fn from_movie(mut source: R, mut movie: Movie) -> io::Result<Self> {
+        if movie.codec != VideoCodec::Vp8
+            || movie.timescale == 0
+            || movie.samples.is_empty()
+            || movie.samples.len() > MAX_PACKETS
+            || movie.width == 0
+            || movie.height == 0
+            || movie.width > 4096
+            || movie.height > 2160
+            || !movie.width.is_multiple_of(2)
+            || !movie.height.is_multiple_of(2)
+        {
+            return Err(invalid("Unsupported VP8 source geometry or packet count."));
+        }
+        let mut shown = Vec::new();
+        let mut previous = None;
+        for (index, sample) in movie.samples.iter_mut().enumerate() {
+            if !(3..=MAX_SAMPLE_BYTES).contains(&sample.size) {
+                return Err(invalid("VP8 packet size exceeds its bound."));
+            }
+            source.seek(SeekFrom::Start(sample.offset))?;
+            let mut prefix = [0; 10];
+            let count = usize::try_from(sample.size.min(10)).map_err(invalid)?;
+            source.read_exact(&mut prefix[..count])?;
+            let info = vp8_decoder::frame_info(&prefix[..count]).map_err(invalid)?;
+            shape(info, movie.width, movie.height)?;
+            if index == 0 && !info.keyframe {
+                return Err(invalid("VP8 input must begin with a keyframe."));
+            }
+            let header_size = if info.keyframe { 10 } else { 3 };
+            if info.first_partition_size == 0
+                || info
+                    .first_partition_size
+                    .checked_add(header_size)
+                    .is_none_or(|n| n > sample.size)
+            {
+                return Err(invalid("VP8 entropy partition is invalid."));
+            }
+            sample.visible &= info.show_frame;
+            if sample.visible {
+                if previous.is_some_and(|pts| pts >= sample.pts) {
+                    return Err(invalid("VP8 presentation times must increase."));
+                }
+                previous = Some(sample.pts);
+            }
+            shown.push(info.show_frame);
+        }
+        if previous.is_none() {
+            return Err(invalid("VP8 source has no display frames."));
+        }
+        if movie.samples.iter().any(|sample| sample.duration == 0) {
+            let duration = crate::rate_guess::duration(&movie.samples, movie.timescale);
+            for sample in &mut movie.samples {
+                if sample.duration == 0 {
+                    sample.duration = duration;
+                }
+            }
+        }
         let mut decoder = vp8_decoder::Decoder::new();
         decoder.set_max_pixels(4096 * 2160);
         Ok(Self {
@@ -248,7 +320,9 @@ impl<R: Read + Seek> Frames<R> {
             if expected != pixels.is_some() {
                 return Err(invalid("VP8 display flag disagrees with decoder."));
             }
-            if let Some(pixels) = pixels {
+            if let Some(pixels) = pixels
+                && sample.visible
+            {
                 return Ok(Some(Frame {
                     pixels,
                     pts: sample.pts,
@@ -297,6 +371,102 @@ impl<R: Read + Seek> Iterator for Frames<R> {
 mod tests {
     use super::*;
     use std::io::Cursor;
+    #[test]
+    fn webm_truncated_prefixes_fail_and_container_hidden_frames_still_update_references() {
+        let bytes = include_bytes!("../fixtures/vp8/vp8-5fps.webm");
+        for length in 0..bytes.len() {
+            assert!(
+                crate::decode::Frames::open(Cursor::new(&bytes[..length])).is_err(),
+                "WebM prefix {length}"
+            );
+        }
+        let mut movie = crate::matroska::inspect(&mut Cursor::new(bytes)).unwrap();
+        movie.samples[0].visible = false;
+        let frames = Frames::from_movie(Cursor::new(bytes), movie).unwrap();
+        let mut actual = Vec::new();
+        for frame in frames {
+            let frame = frame.unwrap();
+            actual.extend(frame.pixels.y);
+            actual.extend(frame.pixels.u);
+            actual.extend(frame.pixels.v);
+        }
+        let reference = include_bytes!("../fixtures/vp8/vp8-5fps-decoded.i420");
+        assert_eq!(actual, &reference[48 * 32 * 3 / 2..]);
+    }
+    #[test]
+    fn webm_vp8_decode_cfr_position_and_preview_match_independent_reference() {
+        let root = root();
+        let cases: Vec<serde_json::Value> =
+            serde_json::from_slice(&std::fs::read(root.join("webm-cases.json")).unwrap()).unwrap();
+        for case in cases {
+            let name = case["name"].as_str().unwrap();
+            let width = u16::try_from(case["width"].as_u64().unwrap()).unwrap();
+            let height = u16::try_from(case["height"].as_u64().unwrap()).unwrap();
+            let extension = case["extension"].as_str().unwrap_or("webm");
+            let input = std::fs::read(root.join(format!("{name}.{extension}"))).unwrap();
+            for kind in ["decoded", "cfr", "position", "preview"] {
+                let mut actual = Vec::new();
+                let mut collect = |pixels: YuvFrame| {
+                    actual.extend(pixels.y);
+                    actual.extend(pixels.u);
+                    actual.extend(pixels.v);
+                };
+                match kind {
+                    "decoded" => {
+                        for frame in crate::decode::Frames::open(Cursor::new(&input)).unwrap() {
+                            collect(frame.unwrap().pixels);
+                        }
+                    }
+                    "cfr" => {
+                        for frame in
+                            crate::transcode::Prepared::open(Cursor::new(&input), width, height, 0)
+                                .unwrap()
+                        {
+                            collect(frame.unwrap());
+                        }
+                    }
+                    "position" => {
+                        for frame in crate::position_video::Positioned::open(
+                            Cursor::new(&input),
+                            crate::position::Geometry {
+                                source: [u32::from(width), u32::from(height)],
+                                scale: 1.0,
+                                offset: [0.0, 0.0],
+                            },
+                            64,
+                            0,
+                        )
+                        .unwrap()
+                        {
+                            collect(frame.unwrap());
+                        }
+                    }
+                    "preview" => {
+                        for frame in crate::cfr::Resampled::new(
+                            crate::decode::Frames::open(Cursor::new(&input)).unwrap(),
+                            10,
+                            Ok,
+                        ) {
+                            collect((*frame.unwrap()).clone());
+                        }
+                    }
+                    _ => unreachable!(),
+                }
+                let expected =
+                    std::fs::read(root.join(format!("{name}-webm-{kind}.i420"))).unwrap();
+                assert_eq!(
+                    actual.len(),
+                    expected.len(),
+                    "{name} WebM {kind}: frame count"
+                );
+                assert!(
+                    actual == expected,
+                    "{name} WebM {kind}: first plane difference {:?}",
+                    actual.iter().zip(&expected).position(|(a, b)| a != b)
+                );
+            }
+        }
+    }
     #[test]
     fn hidden_altref_packets_update_references_without_emitting_display_frames() {
         let source = include_bytes!("../fixtures/vp8/vp8-altref.ivf");

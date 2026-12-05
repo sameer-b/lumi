@@ -14,6 +14,7 @@ pub mod mp4_source;
 pub mod position;
 pub mod position_video;
 pub mod prepare;
+mod rate_guess;
 mod resample;
 pub mod transcode;
 pub mod video;

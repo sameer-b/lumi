@@ -35,7 +35,19 @@ impl<R: Read + Seek> Frames<R> {
         let driver = if &signature == b"DKIF" {
             Driver::Vp8(Box::new(crate::vp8::Frames::open(source)?))
         } else {
-            Driver::Avc(Box::new(AvcFrames::open(source)?))
+            let movie = if signature == [0x1a, 0x45, 0xdf, 0xa3] {
+                crate::matroska::inspect(&mut source)?
+            } else {
+                mp4_source::inspect(&mut source)?
+            };
+            match movie.codec {
+                mp4_source::VideoCodec::Avc => {
+                    Driver::Avc(Box::new(AvcFrames::from_movie(source, movie)?))
+                }
+                mp4_source::VideoCodec::Vp8 => {
+                    Driver::Vp8(Box::new(crate::vp8::Frames::from_movie(source, movie)?))
+                }
+            }
         };
         Ok(Self { driver })
     }
@@ -75,15 +87,7 @@ impl<R: Read + Seek> AvcFrames<R> {
     ///
     /// # Errors
     /// Returns container, AVC parameter, memory-bound, or unsupported-input errors.
-    pub fn open(mut source: R) -> io::Result<Self> {
-        let mut signature = [0; 4];
-        source.read_exact(&mut signature)?;
-        source.seek(SeekFrom::Start(0))?;
-        let mut movie = if signature == [0x1a, 0x45, 0xdf, 0xa3] {
-            crate::matroska::inspect(&mut source)?
-        } else {
-            mp4_source::inspect(&mut source)?
-        };
+    fn from_movie(source: R, mut movie: Movie) -> io::Result<Self> {
         let mut decoder = Decoder::new();
         let mut dimensions = None;
         for nal in movie

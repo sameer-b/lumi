@@ -7,6 +7,15 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- VP8 WebM/Matroska now uses the same bounded decoder as IVF. Fifty-two new
+  decoded/CFR/positioned/preview captures are exact, including hidden reference
+  frames, omitted durations, discarded audio and both document types. Combined
+  VP8 coverage is 72 independent comparisons. A bounded rate probe reproduces
+  the reference's missing-duration fallback; container-hidden frames still
+  update references. Existing AVC and GIF fixtures remain unchanged. Other
+  containers, odd VP8 sizes, lacing, color/scaling and physical playback gates
+  remain open.
+
 - Native VP8 IVF input now previews and converts through the shared client
   pipeline. Twenty independent decode/CFR/positioned/preview comparisons are
   byte-exact, plus a hidden-alt-ref case with exact pixels/timestamps. The

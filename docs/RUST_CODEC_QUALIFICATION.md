@@ -5,6 +5,14 @@ for the installed app's complete media conversion pipeline.
 
 ## Current implementation
 
+- VP8 also accepts bounded WebM and Matroska tracks, with explicit codec and
+  visibility metadata. Thirteen cases / 52 comparisons cover ordinary and VFR
+  timing, hidden alt-ref packets, omitted durations, discarded audio and the
+  Matroska document type. Missing-duration inference is limited to a short
+  probe; unnecessary full timestamp sorting is avoided when AVC durations are
+  already known. All new captures and existing AVC/GIF references pass. Broader
+  container features and exact arbitrary color/scaling remain unqualified.
+
 - VP8 IVF input now uses a pinned native decoder with bounded indexing and
   incremental packet reads. Twenty decoded/CFR/positioned/preview captures
   match independent FFmpeg planes exactly. A separate 63-packet sample has

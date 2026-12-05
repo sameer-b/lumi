@@ -10,6 +10,8 @@ pub const MAX_SAMPLE_BYTES: u32 = 16 * 1024 * 1024;
 
 #[derive(Clone, Debug)]
 pub struct Sample {
+    /// A container may suppress presentation while retaining decoder references.
+    pub visible: bool,
     pub offset: u64,
     pub size: u32,
     pub dts: u64,
@@ -17,8 +19,14 @@ pub struct Sample {
     pub duration: u32,
     pub sync: bool,
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VideoCodec {
+    Avc,
+    Vp8,
+}
 #[derive(Clone, Debug)]
 pub struct Movie {
+    pub codec: VideoCodec,
     pub width: u16,
     pub height: u16,
     pub timescale: u32,
@@ -182,6 +190,7 @@ fn parse_track(
             .and_then(|pts| pts.checked_sub(shift))
             .ok_or_else(|| invalid("Video timestamps overflow."))?;
         samples.push(Sample {
+            visible: true,
             offset: positions[index],
             size: sizes[index],
             dts,
@@ -195,6 +204,7 @@ fn parse_track(
     }
     let rotation_cw = rotation(required(atoms, b"tkhd")?.data)?;
     Ok(Movie {
+        codec: VideoCodec::Avc,
         width,
         height,
         timescale,
