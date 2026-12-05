@@ -1,7 +1,35 @@
 //! Bounded bicubic RGBA region sampling with integer coefficient rounding.
 //! Only visible output columns and a bounded set of horizontal rows are kept.
-use image::{Rgba, RgbaImage};
+use image::{RgbImage, Rgba, RgbaImage};
 use std::{collections::BTreeMap, io};
+#[derive(Clone, Copy)]
+enum Pixels<'a> {
+    Rgba(&'a RgbaImage),
+    Rgb(&'a RgbImage),
+}
+impl Pixels<'_> {
+    fn width(self) -> u32 {
+        match self {
+            Self::Rgba(image) => image.width(),
+            Self::Rgb(image) => image.width(),
+        }
+    }
+    fn height(self) -> u32 {
+        match self {
+            Self::Rgba(image) => image.height(),
+            Self::Rgb(image) => image.height(),
+        }
+    }
+    fn at(self, x: u32, y: u32) -> [u8; 4] {
+        match self {
+            Self::Rgba(image) => image.get_pixel(x, y).0,
+            Self::Rgb(image) => {
+                let [red, green, blue] = image.get_pixel(x, y).0;
+                [red, green, blue, 255]
+            }
+        }
+    }
+}
 const PRECISION: i64 = 1 << 22;
 const HALF: i64 = 1 << 21;
 struct Weights {
@@ -58,7 +86,7 @@ fn channel(sum: i64) -> u8 {
 fn premultiply(value: u8, alpha: u8) -> u8 {
     u8::try_from((u32::from(value) * u32::from(alpha) + 127) / 255).unwrap_or(0)
 }
-fn row(source: &RgbaImage, y: u32, columns: &[Weights], transpose: bool) -> Vec<[u8; 4]> {
+fn row(source: Pixels<'_>, y: u32, columns: &[Weights], transpose: bool) -> Vec<[u8; 4]> {
     columns
         .iter()
         .map(|weights| {
@@ -66,9 +94,9 @@ fn row(source: &RgbaImage, y: u32, columns: &[Weights], transpose: bool) -> Vec<
             for (index, weight) in weights.values.iter().enumerate() {
                 let x = weights.start + u32::try_from(index).unwrap_or(0);
                 let pixel = if transpose {
-                    source.get_pixel(y, x).0
+                    source.at(y, x)
                 } else {
-                    source.get_pixel(x, y).0
+                    source.at(x, y)
                 };
                 for c in 0..4 {
                     let value = if c == 3 {
@@ -89,6 +117,9 @@ fn row(source: &RgbaImage, y: u32, columns: &[Weights], transpose: bool) -> Vec<
 /// # Errors
 /// Rejects empty geometry, regions outside the output and visible axes over 1920 pixels.
 pub fn rgba_region(source: &RgbaImage, size: [u32; 2], region: [u32; 4]) -> io::Result<RgbaImage> {
+    sample_region(Pixels::Rgba(source), size, region)
+}
+fn sample_region(source: Pixels<'_>, size: [u32; 2], region: [u32; 4]) -> io::Result<RgbaImage> {
     let vertical_reduction = i64::from(source.height()) - i64::from(size[1]);
     let horizontal_reduction = i64::from(source.width()) - i64::from(size[0]);
     let transpose = vertical_reduction > 0 && vertical_reduction > horizontal_reduction * 2;
@@ -100,7 +131,7 @@ pub fn rgba_region(source: &RgbaImage, size: [u32; 2], region: [u32; 4]) -> io::
     }
 }
 fn rgba_passes(
-    source: &RgbaImage,
+    source: Pixels<'_>,
     size: [u32; 2],
     region: [u32; 4],
     transpose: bool,
@@ -108,7 +139,7 @@ fn rgba_passes(
     let (source_width, source_height) = if transpose {
         (source.height(), source.width())
     } else {
-        source.dimensions()
+        (source.width(), source.height())
     };
     let [width, height] = size;
     let [left, top, columns, rows] = region;
@@ -128,9 +159,13 @@ fn rgba_passes(
     }
     if size == [source_width, source_height] {
         return if transpose {
-            Ok(image::imageops::crop_imm(source, top, left, rows, columns).to_image())
+            Ok(RgbaImage::from_fn(rows, columns, |x, y| {
+                Rgba(source.at(top + x, left + y))
+            }))
         } else {
-            Ok(image::imageops::crop_imm(source, left, top, columns, rows).to_image())
+            Ok(RgbaImage::from_fn(columns, rows, |x, y| {
+                Rgba(source.at(left + x, top + y))
+            }))
         };
     }
     let weights: Vec<_> = (left..left + columns)
@@ -181,6 +216,57 @@ fn rgba_passes(
                 output.put_pixel(y, x, Rgba(pixel));
             } else {
                 output.put_pixel(x, y, Rgba(pixel));
+            }
+        }
+    }
+    Ok(output)
+}
+
+/// Resize RGB pixels with the same qualified integer bicubic coefficients.
+/// Input storage is borrowed directly: no full-source RGBA copy is allocated.
+///
+/// # Errors
+/// Rejects empty/excessive sources or output axes outside 1..=65535 or output areas above four million pixels.
+pub fn rgb_image(source: RgbImage, size: [u32; 2]) -> io::Result<RgbImage> {
+    if source.width() == 0
+        || source.height() == 0
+        || source.width() > 65535
+        || source.height() > 65535
+        || u64::from(source.width()) * u64::from(source.height()) > 128 * 1024 * 1024
+        || size.iter().any(|v| !(1..=65535).contains(v))
+        || u64::from(size[0]) * u64::from(size[1]) > 4 * 1024 * 1024
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "RGB resize exceeds its geometry limit.",
+        ));
+    }
+    if size == [source.width(), source.height()] {
+        return Ok(source);
+    }
+    if size[0] <= 1920 && size[1] <= 1920 {
+        let result = sample_region(Pixels::Rgb(&source), size, [0, 0, size[0], size[1]])?;
+        return Ok(image::DynamicImage::ImageRgba8(result).into_rgb8());
+    }
+    let mut output = RgbImage::new(size[0], size[1]);
+    for top in (0..size[1]).step_by(1920) {
+        for left in (0..size[0]).step_by(1920) {
+            let tile = sample_region(
+                Pixels::Rgb(&source),
+                size,
+                [
+                    left,
+                    top,
+                    (size[0] - left).min(1920),
+                    (size[1] - top).min(1920),
+                ],
+            )?;
+            for (x, y, pixel) in tile.enumerate_pixels() {
+                output.put_pixel(
+                    left + x,
+                    top + y,
+                    image::Rgb([pixel[0], pixel[1], pixel[2]]),
+                );
             }
         }
     }
@@ -402,6 +488,15 @@ pub fn gray_region(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn rgb_resize_rejects_empty_and_excessive_geometry_before_sampling() {
+        let source = image::RgbImage::new(2, 2);
+        for size in [[0, 1], [1, 0], [65536, 1], [4096, 4096]] {
+            assert!(super::rgb_image(source.clone(), size).is_err());
+        }
+        assert!(super::rgb_image(image::RgbImage::new(0, 1), [1, 1]).is_err());
+    }
+
     use super::*;
     use serde_json::Value;
     #[test]

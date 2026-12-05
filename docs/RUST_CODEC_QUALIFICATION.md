@@ -175,3 +175,13 @@ conversion cache revision advanced to rust-native-4 and valid old versions 1–3
 are explicitly excluded from reuse. Renderer image-widget parity has a separate
 3,900-case corpus. Additional source decoders/color profiles and physical
 playback still require qualification.
+
+## Full-panel RGB sampler update (2026-12-05)
+
+Full-panel bitmaps now share the qualified integer sampler using a direct RGB
+source accessor. 384 independent complete BGRA captures pass exactly, including
+odd/tiny/wide/tall sources, four rotations, both panel orientation corrections,
+480×1920 output and >1920-pixel tile seams. Expected data comes from stable
+`Device.show_image` with a fake LCD. The source is not copied to RGBA. This
+closes the captured full-bitmap scaling gap while retaining the separate stored
+thumbnail/JPEG, arbitrary decoder/color-profile and physical playback gates.

@@ -762,3 +762,14 @@ pattern matches, including ordered preferences, duplicate identities, malformed
 features and clamped out-of-range rates. No production sensor code changed.
 Capture used mocked NVIDIA output; tests invoke no telemetry helper or panel.
 See `rust/sensors/fixtures/REFERENCE.md` for scope and capture provenance.
+
+## Full-panel RGB resize qualification (2026-12-05)
+
+The full-bitmap path now uses the shared integer bicubic sampler. Another 384
+complete independently captured BGRA outputs qualify alpha-drop order, source
+rotation, enlargement/reduction/mixed-axis resize, panel orientation, channel
+order and sampling tile seams. The RGB accessor borrows source pixels directly,
+avoiding a full-source RGBA copy; source/output geometry and intermediate rows
+remain bounded. Existing RGBA and codec references are retained. Stored-image
+thumbnail/JPEG parity, other decoders/profiles and hardware playback remain open.
+See `rust/media/fixtures/SCALED-BITMAP-REFERENCE.md` for the corpus.
