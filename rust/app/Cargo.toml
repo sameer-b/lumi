@@ -22,6 +22,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 signal-hook = "0.3"
 lumi-device = { path = "../device" }
 lumi-face-core = { path = "../face-core" }
+lumi-setup = { path = "../setup" }
 lumi-settings = { path = "../settings" }
 lumi-sensors = { path = "../sensors" }
 lumi-service = { path = "../service" }

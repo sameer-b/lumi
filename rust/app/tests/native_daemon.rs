@@ -204,3 +204,65 @@ fn clients_start_one_native_owner_but_inspection_does_not_start_it() {
     assert!(String::from_utf8_lossy(&stop.stdout).contains("Service stopped."));
     assert!(!socket.exists());
 }
+
+#[test]
+fn native_personal_backup_and_restore_work_without_python_or_a_service() {
+    let root = tempfile::tempdir().unwrap();
+    let original = root.path().join("original");
+    let media = original.join(".local/share/lumi/media/current.mp4");
+    std::fs::create_dir_all(media.parent().unwrap()).unwrap();
+    std::fs::write(&media, b"private fixture video").unwrap();
+    let config = original.join(".config/lumi");
+    std::fs::create_dir_all(&config).unwrap();
+    std::fs::write(
+        config.join("state.json"),
+        serde_json::to_vec(
+            &json!({"kind":"video","path":media,"device_name":"/mnt/SDCARD/video/current.mp4"}),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let archive = root.path().join("private.tar.gz");
+    let socket = root.path().join("runtime/control.sock");
+    let invoke = |home: &std::path::Path,
+                  command: &str,
+                  option: &str,
+                  value: &std::path::Path,
+                  check: bool| {
+        let mut process = Command::new(env!("CARGO_BIN_EXE_lumi-rust"));
+        process
+            .env("HOME", home)
+            .env("PATH", "/does-not-exist/lumi-test-tools")
+            .arg("--socket")
+            .arg(&socket)
+            .arg(command)
+            .arg(option)
+            .arg(value);
+        if check {
+            process.arg("--check");
+        }
+        let output = process.output().unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    };
+    invoke(&original, "setup-backup", "--output", &archive, false);
+    let restored = root.path().join("restored");
+    invoke(&restored, "setup-restore", "--source", &archive, true);
+    assert!(!restored.exists());
+    invoke(&restored, "setup-restore", "--source", &archive, false);
+    let state: Value =
+        serde_json::from_slice(&std::fs::read(restored.join(".config/lumi/state.json")).unwrap())
+            .unwrap();
+    assert_eq!(
+        state["path"],
+        json!(restored.join(".local/share/lumi/media/current.mp4"))
+    );
+    assert_eq!(
+        std::fs::read(restored.join(".local/share/lumi/media/current.mp4")).unwrap(),
+        b"private fixture video"
+    );
+    assert!(!socket.exists());
+}

@@ -76,6 +76,22 @@ enum Command {
         #[arg(long)]
         no_play: bool,
     },
+    /// Create a private settings, Face assets, and selected-video backup.
+    SetupBackup {
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        media: Option<PathBuf>,
+    },
+    /// Verify or restore a personal setup archive or extracted legacy bundle.
+    SetupRestore {
+        #[arg(long, default_value = ".")]
+        source: PathBuf,
+        #[arg(long)]
+        replace: bool,
+        #[arg(long)]
+        check: bool,
+    },
     Overlay(overlay::Options),
     Benchmark {
         #[arg(long, default_value = "builtin:telemetry")]
@@ -461,6 +477,54 @@ fn run(args: Args) -> Result<std::process::ExitCode> {
             }
         }
         Command::Face { action } => face(&args, action)?,
+        Command::SetupBackup { output, media } => {
+            let home = home()?;
+            let output = output.clone().unwrap_or_else(|| {
+                home.join("Documents").join(format!(
+                    "lumi-personal-setup-{}.tar.gz",
+                    chrono::Local::now().format("%Y%m%d-%H%M%S")
+                ))
+            });
+            let result = lumi_setup::backup(&output, &home, media.as_deref())?;
+            println!(
+                "Created private backup: {} ({} files, {} bytes).",
+                text(&result, "archive"),
+                result["files"],
+                result["payload_bytes"]
+            );
+            println!("SHA256: {}", text(&result, "sha256"));
+            println!(
+                "Copy the archive and checksum to external storage before reinstalling the OS."
+            );
+        }
+        Command::SetupRestore {
+            source,
+            replace,
+            check,
+        } => {
+            let result = lumi_setup::restore(
+                source,
+                &home()?,
+                *replace,
+                *check,
+                &args
+                    .socket
+                    .clone()
+                    .unwrap_or_else(lumi_service::default_control_path),
+            )?;
+            println!(
+                "{} {} files ({} bytes).",
+                if *check { "Verified" } else { "Restored" },
+                result["files"],
+                result["bytes"]
+            );
+            if let Some(backup) = result["backup"].as_str() {
+                println!("Previous files: {backup}");
+            }
+            if !check {
+                println!("Start Lumi: systemctl --user enable --now lumi.service");
+            }
+        }
         Command::Overlay(options) => {
             return overlay::run(
                 options,

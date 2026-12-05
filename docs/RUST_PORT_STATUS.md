@@ -7,6 +7,18 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- `lumi-setup`: native personal setup backup/restore with the stable schema-1
+  manifest, private `.tar.gz` plus SHA-256 sidecar, settings/Face assets/selected
+  local video, and relocation to the new account. Restore accepts both archives
+  and old extracted bundles, verifies every path/size/hash before config writes,
+  rejects links/special files and active owner sockets, and preserves conflicting
+  settings before replacement. It shares the activation lock with startup and
+  rejects settings changed while waiting for that lock. `--check` writes nothing.
+  A process test round-trips the native CLI with no helper programs in PATH.
+  Archive hashing streams through a bounded buffer; payload/file/directory counts
+  and decompressed entries are bounded. Newly created archives contain no Python
+  restoration script. This does not yet qualify the full installer/migration.
+
 - CLI parity now includes overlay listing/configuration/backgrounds, local
   metric inspection, synthetic renderer benchmarks, and finite read-only soak
   recording. The recorder exclusively creates private, bounded JSONL evidence,
@@ -239,7 +251,7 @@ variable dialogs now retain invalid drafts, validate named references, and rejec
 duplicate names/nonfinite numbers. Existing reusable groups can be inserted with
 one undoable change. Further editor visual/accessibility qualification is open.
 
-Current automated validation: **221 Rust tests pass** and strict workspace
+Current automated validation: **245 Rust tests pass** and strict workspace
 Clippy passes. These tests cover the new Rust modules; they do not yet replace
 the existing Python test suite or exercise the physical panel.
 
