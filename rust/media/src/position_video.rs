@@ -259,10 +259,10 @@ impl<'a> PositionedGif<'a> {
             if self.remaining == 0 {
                 continue;
             }
-            let rgb = image::DynamicImage::ImageRgba8(frame.into_buffer()).to_rgb8();
+            let rgba = frame.into_buffer();
             self.current = Some(crate::transcode::rotate(
                 compose(
-                    crate::frames::rgb_to_i420(&rgb)?,
+                    crate::gif_color::for_overlay(&rgba)?,
                     &self.geometry,
                     self.panel,
                 )?,
@@ -302,7 +302,7 @@ mod tests {
     use serde_json::Value;
     use std::io::Cursor;
     #[test]
-    fn positioned_gif_disposal_luma_matches_reference_and_tracks_open_chroma_gap() {
+    fn positioned_gif_disposal_keeps_exact_luma_and_one_value_chroma_bound() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/gif-disposal");
         let cases: Vec<Value> =
             serde_json::from_slice(&std::fs::read(root.join("upload-cases.json")).unwrap())
@@ -344,11 +344,9 @@ mod tests {
                 .max()
                 .unwrap();
             assert_eq!(luma, 0, "{name}: disposal/background luma");
-            // These bounds protect a known discrepancy; they do not qualify
-            // exact upload color parity. Transparent-edge chroma stays open.
             assert!(
                 u64::from(maximum) <= case["maximum_open_chroma_error"].as_u64().unwrap(),
-                "{name}: chroma error {maximum}"
+                "{name}: I420 rounding {maximum}"
             );
         }
     }

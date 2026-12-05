@@ -1,0 +1,94 @@
+//! GIF RGB/chroma filtering and alpha composition before positioned upload.
+use image::RgbaImage;
+use rusty_h264_common::YuvFrame;
+use std::{collections::BTreeMap, io};
+
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Byte channels are explicitly clamped; dimensions are bounded below.
+pub(crate) fn for_overlay(image: &RgbaImage) -> io::Result<YuvFrame> {
+    let (width, height) = image.dimensions();
+    if width == 0
+        || height == 0
+        || !width.is_multiple_of(2)
+        || !height.is_multiple_of(2)
+        || u64::from(width) * u64::from(height) > 4096 * 2160
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "GIF source requires even bounded dimensions.",
+        ));
+    }
+    let mut frame = YuvFrame::black(width as usize, height as usize);
+    for (index, pixel) in image.pixels().enumerate() {
+        let [red, green, blue, alpha] = pixel.0.map(u32::from);
+        let luma = ((16829 * red + 33039 * green + 6416 * blue + 32768) >> 16) + 16;
+        frame.y[index] = ((luma * alpha + 16 * (255 - alpha) + 127) / 255).min(255) as u8;
+    }
+    let mut rows: BTreeMap<u32, Vec<[f64; 2]>> = BTreeMap::new();
+    for y in 0..height / 2 {
+        let weights = crate::resample::gif_chroma_weights(height, y);
+        let first = weights.first().map_or(0, |(row, _)| *row);
+        rows.retain(|row, _| *row >= first);
+        for &(row, _) in &weights {
+            rows.entry(row).or_insert_with(|| chroma_row(image, row));
+        }
+        for x in 0..width / 2 {
+            let mut alpha = 0;
+            for dy in 0..2 {
+                for dx in 0..2 {
+                    alpha += u32::from(image.get_pixel(x * 2 + dx, y * 2 + dy).0[3]);
+                }
+            }
+            alpha /= 4;
+            let mut chroma = [0.0; 2];
+            for &(row, weight) in &weights {
+                let pixel = rows[&row][x as usize];
+                for c in 0..2 {
+                    chroma[c] += pixel[c] * weight;
+                }
+            }
+            let output = chroma.map(|value| {
+                let value = value.round().clamp(0.0, 255.0) as u32;
+                ((value * alpha + 128 * (255 - alpha) + 127) / 255) as u8
+            });
+            let index = (y * (width / 2) + x) as usize;
+            frame.u[index] = output[0];
+            frame.v[index] = output[1];
+        }
+    }
+    Ok(frame)
+}
+
+fn chroma_row(image: &RgbaImage, y: u32) -> Vec<[f64; 2]> {
+    (0..image.width() / 2)
+        .map(|x| {
+            let mut rgb = [0.0; 3];
+            for dx in 0..2 {
+                let pixel = image.get_pixel(x * 2 + dx, y).0;
+                for c in 0..3 {
+                    rgb[c] += f64::from(if pixel[3] == 0 { 255 } else { pixel[c] });
+                }
+            }
+            let [r, g, b] = rgb;
+            [
+                (-9714.0 * r - 19071.0 * g + 28784.0 * b) / 131_072.0 + 128.0,
+                (28784.0 * r - 24103.0 * g - 4681.0 * b) / 131_072.0 + 128.0,
+            ]
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn transparent_palette_colors_cannot_leak_into_black_canvas_and_sources_remain_bounded() {
+        for rgb in [[255, 0, 0], [0, 255, 0], [255; 3]] {
+            let image = RgbaImage::from_pixel(16, 12, image::Rgba([rgb[0], rgb[1], rgb[2], 0]));
+            let frame = for_overlay(&image).unwrap();
+            assert!(frame.y.iter().all(|value| *value == 16));
+            assert!(frame.u.iter().chain(&frame.v).all(|value| *value == 128));
+        }
+        assert!(for_overlay(&RgbaImage::new(0, 2)).is_err());
+        assert!(for_overlay(&RgbaImage::new(3, 2)).is_err());
+    }
+}

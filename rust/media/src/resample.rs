@@ -196,6 +196,23 @@ fn video_weights(source: u32, target: u32, index: u32, chroma_left: bool) -> Wei
     }
 }
 
+/// Normalized source-row weights for GIF RGB chroma downsampling.
+#[allow(clippy::cast_precision_loss)] // Normalized 22-bit coefficients are exactly representable.
+pub(crate) fn gif_chroma_weights(height: u32, index: u32) -> Vec<(u32, f64)> {
+    let weights = video_weights(height, height / 2, index, false);
+    weights
+        .values
+        .into_iter()
+        .enumerate()
+        .map(|(offset, value)| {
+            (
+                weights.start + u32::try_from(offset).unwrap_or(0),
+                value as f64 / PRECISION as f64,
+            )
+        })
+        .collect()
+}
+
 /// Bicubic sampling of one YUV plane, with the same bounded visible-row cache.
 pub(crate) fn gray_region(
     source: &image::GrayImage,

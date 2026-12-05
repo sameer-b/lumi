@@ -7,6 +7,13 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Positioned GIF upload now filters chroma vertically with the reference
+  bicubic kernel and composites using mean alpha, retaining only supporting
+  source rows. This reduces the thirty disposal/transparency captures' maximum
+  chroma discrepancy from 8/14/30 values to one, while preserving exact luma
+  and frame selection. Residual scaler rounding, scaled transparent input and
+  odd source sizes still prevent declaring exact upload parity.
+
 - A shared bounded streaming GIF compositor now serves previews and both
   upload paths, with explicit Qt/FFmpeg initial-background policies. Thirty
   FFmpeg positioned captures have exact frame selection and luma, fixing an

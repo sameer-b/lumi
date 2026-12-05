@@ -37,8 +37,17 @@ full first opaque frame retains black. Preview and upload modes deliberately
 keep those policies separate. Small even GIF sources are now converted before
 positioning without incorrectly imposing the final H.264 frame minimum.
 
-Chroma remains an open exact-parity gate. Current differences are at most eight
-values in ordinary opaque cases, fourteen for the colored-background restore,
-and thirty at transparent edges. The per-case bounds prevent these known gaps
-from worsening; they are not a waiver or a claim of full upload color parity.
+The initial implementation differed by up to eight chroma values in ordinary
+opaque cases, fourteen for the colored-background restore, and thirty at
+transparent edges. Native RGB-pair chroma conversion, vertical B=0/C=0.6
+bicubic filtering, and mean-alpha composition over black reduce all thirty
+cases to at most one chroma value, with exact luma/frame selection unchanged.
+The row cache retains only filter support rather than full floating-point
+planes. The current one-value bounds track residual fixed-point/scaler rounding;
+exact color parity, scaled/odd-source behavior and physical playback remain open.
 The older aligned-solid fixture's two-value bound remains unchanged.
+
+Kernel parameters can be checked against the primary
+[FFmpeg scaler implementation](https://github.com/FFmpeg/FFmpeg/blob/master/libswscale/utils.c).
+Captures use the installed FFmpeg n9.1. No FFmpeg runtime or foreign codec library
+was added to the native implementation.

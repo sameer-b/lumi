@@ -4,6 +4,7 @@
 pub mod cache;
 pub mod decode;
 pub mod frames;
+mod gif_color;
 mod gif_decode;
 mod gif_preview;
 pub mod images;
