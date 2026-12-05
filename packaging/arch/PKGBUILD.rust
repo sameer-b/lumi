@@ -9,11 +9,12 @@ arch=('x86_64')
 url='https://github.com/sameer-b/lumi'
 license=('GPL-3.0-or-later AND OFL-1.1 AND Ubuntu-font-1.0')
 depends=('libgcc' 'glibc' 'libx11' 'libxcursor' 'libxi' 'libxrandr'
-         'libxkbcommon-x11' 'wayland' 'libglvnd' 'systemd')
+         'libxkbcommon-x11' 'wayland' 'libglvnd' 'systemd' 'dbus' 'xdg-desktop-portal')
 makedepends=('cargo' 'pkgconf')
 checkdepends=('desktop-file-utils' 'ttf-dejavu')
 optdepends=('lm_sensors: additional hardware temperature metrics'
-            'nvidia-utils: NVIDIA telemetry through nvidia-smi')
+            'nvidia-utils: NVIDIA telemetry through nvidia-smi'
+            'xdg-desktop-portal-gtk: file picker backend when the desktop has none')
 provides=('lumi')
 conflicts=('lumi')
 options=('!lto' '!debug')

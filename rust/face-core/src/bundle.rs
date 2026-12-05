@@ -61,7 +61,7 @@ pub fn read_bundle_bytes(bytes: Vec<u8>) -> Result<FaceBundle, FaceError> {
     let mut unpacked_total = 0_u64;
     for index in 0..archive.len() {
         let file = archive.by_index(index).map_err(zip_error)?;
-        let name = file.name().to_owned();
+        let name = file.name().map_err(zip_error)?.into_owned();
         if !names.insert(name.clone()) {
             return Err(invalid("Duplicate or excessive bundle members."));
         }

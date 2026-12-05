@@ -11,6 +11,10 @@ venv, Qt/PySide, NumPy, Pillow, or FFmpeg. NVIDIA and lm-sensors commands remain
 optional telemetry providers. Hardware access uses the same packaged 70-lumi
 rules and user service policy as the stable pacman package.
 
+Native file selection uses the desktop portal and system D-Bus library. Install
+the portal backend for your desktop (for example, xdg-desktop-portal-gtk when
+none is provided). Manual path entry remains available without a working portal.
+
 The native host retries graphics initialization once with software rendering if
 the normal graphics context fails. Wayland and X11 fallback have real-window
 qualification on the development system; other desktop/driver combinations

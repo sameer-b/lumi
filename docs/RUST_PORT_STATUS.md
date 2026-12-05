@@ -7,6 +7,20 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Dependency review upgraded ZIP to 9.0.5 with only Rust DEFLATE support and
+  the portal chooser to rfd 0.17.2 (0.18 requires Rust 1.92, above our 1.88
+  minimum). ZIP filenames now propagate decoding errors explicitly. The
+  2026-12-05 cargo-audit run reports zero known vulnerabilities. Six
+  unmaintained warnings remain: chrono, paste, ttf-parser, zbus_names, zvariant
+  and zvariant_derive. The latter three remain reachable through desktop
+  accessibility even though the chooser no longer uses that stack; disabling
+  accessibility to hide warnings is not an acceptable fix. These warnings are
+  maintenance risks, not evidence that current functionality is vulnerable.
+  The upgraded chooser passed four real private-bus portal requests, including
+  Unicode paths, without opening a production dialog or panel connection.
+  Its backend loads the system D-Bus library; the native Arch recipe explicitly
+  declares D-Bus, the portal and backend guidance.
+
 - Face import/export and image/video selection now use a native portal picker
   in a background worker, retaining manual path entry. One chooser can be active
   at a time; cancellation, stale/closed dialogs and edited media fields do not
