@@ -48,13 +48,21 @@ fn cubic(value: f64) -> f64 {
 }
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Centers/bounds are finite and clamped to validated u32 image geometry.
 fn weights(source: u32, target: u32, index: u32) -> Weights {
-    if source == target {
+    weights_extent(source, target, index, f64::from(source))
+}
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::float_cmp
+)] // Validated geometry; exact full-box equality selects the identity filter.
+fn weights_extent(source: u32, target: u32, index: u32, extent: f64) -> Weights {
+    if source == target && extent == f64::from(source) {
         return Weights {
             start: index,
             values: vec![PRECISION],
         };
     }
-    let ratio = f64::from(source) / f64::from(target);
+    let ratio = extent / f64::from(target);
     let filter = ratio.max(1.0);
     let center = (f64::from(index) + 0.5) * ratio;
     let start = ((center - 2.0 * filter + 0.5).trunc() as i64).clamp(0, i64::from(source)) as u32;
@@ -125,9 +133,15 @@ fn sample_region(source: Pixels<'_>, size: [u32; 2], region: [u32; 4]) -> io::Re
     let transpose = vertical_reduction > 0 && vertical_reduction > horizontal_reduction * 2;
     if transpose {
         let [left, top, columns, rows] = region;
-        rgba_passes(source, [size[1], size[0]], [top, left, rows, columns], true)
+        rgba_passes(
+            source,
+            [size[1], size[0]],
+            [top, left, rows, columns],
+            true,
+            None,
+        )
     } else {
-        rgba_passes(source, size, region, false)
+        rgba_passes(source, size, region, false, None)
     }
 }
 fn rgba_passes(
@@ -135,6 +149,7 @@ fn rgba_passes(
     size: [u32; 2],
     region: [u32; 4],
     transpose: bool,
+    extent: Option<[f64; 2]>,
 ) -> io::Result<RgbaImage> {
     let (source_width, source_height) = if transpose {
         (source.height(), source.width())
@@ -157,7 +172,7 @@ fn rgba_passes(
             "Invalid bounded resize region.",
         ));
     }
-    if size == [source_width, source_height] {
+    if size == [source_width, source_height] && extent.is_none() {
         return if transpose {
             Ok(RgbaImage::from_fn(rows, columns, |x, y| {
                 Rgba(source.at(top + x, left + y))
@@ -168,8 +183,9 @@ fn rgba_passes(
             }))
         };
     }
+    let extent = extent.unwrap_or([f64::from(source_width), f64::from(source_height)]);
     let weights: Vec<_> = (left..left + columns)
-        .map(|x| weights(source_width, width, x))
+        .map(|x| weights_extent(source_width, width, x, extent[0]))
         .collect();
     let capacity = (4 * 1024 * 1024 / (usize::try_from(columns.max(1)).unwrap_or(1) * 4)).max(1);
     let mut cache: BTreeMap<u32, Vec<[u8; 4]>> = BTreeMap::new();
@@ -179,7 +195,7 @@ fn rgba_passes(
         RgbaImage::new(columns, rows)
     };
     for y in 0..rows {
-        let vertical = self::weights(source_height, height, top + y);
+        let vertical = weights_extent(source_height, height, top + y, extent[1]);
         cache.retain(|row, _| *row >= vertical.start);
         let mut sums = vec![[HALF; 4]; usize::try_from(columns).unwrap_or(0)];
         for (index, weight) in vertical.values.iter().enumerate() {
@@ -271,6 +287,89 @@ pub fn rgb_image(source: RgbImage, size: [u32; 2]) -> io::Result<RgbImage> {
         }
     }
     Ok(output)
+}
+
+/// Preserve Pillow's RGB thumbnail reduction gap before final bicubic sampling.
+///
+/// # Errors
+/// Rejects invalid RGB geometry and output above the thumbnail's 480-pixel bound.
+#[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)] // Factors and finite float box endpoints are bounded by source geometry.
+pub fn rgb_thumbnail(source: RgbImage, size: [u32; 2]) -> io::Result<RgbImage> {
+    if source.width() == 0
+        || source.height() == 0
+        || source.width() > 65535
+        || source.height() > 65535
+        || u64::from(source.width()) * u64::from(source.height()) > 128 * 1024 * 1024
+        || size.iter().any(|v| !(1..=480).contains(v))
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Thumbnail exceeds its geometry limit.",
+        ));
+    }
+    let factors = [
+        (source.width() / size[0] / 2).max(1),
+        (source.height() / size[1] / 2).max(1),
+    ];
+    if factors == [1, 1] {
+        return rgb_image(source, size);
+    }
+    let extent = [
+        f64::from((f64::from(source.width()) / f64::from(factors[0])) as f32),
+        f64::from((f64::from(source.height()) / f64::from(factors[1])) as f32),
+    ];
+    let reduced = reduce_rgb(&source, factors);
+    let transpose = i64::from(reduced.height()) - i64::from(size[1]) > 0
+        && i64::from(reduced.height()) - i64::from(size[1])
+            > 2 * (i64::from(reduced.width()) - i64::from(size[0]));
+    let result = if transpose {
+        rgba_passes(
+            Pixels::Rgb(&reduced),
+            [size[1], size[0]],
+            [0, 0, size[1], size[0]],
+            true,
+            Some([extent[1], extent[0]]),
+        )?
+    } else {
+        rgba_passes(
+            Pixels::Rgb(&reduced),
+            size,
+            [0, 0, size[0], size[1]],
+            false,
+            Some(extent),
+        )?
+    };
+    Ok(image::DynamicImage::ImageRgba8(result).into_rgb8())
+}
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss
+)] // Reference reciprocal is positive float32; resulting channels fit u8.
+fn reduce_rgb(source: &RgbImage, factors: [u32; 2]) -> RgbImage {
+    let [fx, fy] = factors;
+    RgbImage::from_fn(
+        source.width().div_ceil(fx),
+        source.height().div_ceil(fy),
+        |x, y| {
+            let (left, top) = (x * fx, y * fy);
+            let (right, bottom) = (
+                (left + fx).min(source.width()),
+                (top + fy).min(source.height()),
+            );
+            let area = (right - left) * (bottom - top);
+            let mut sums = [u64::from(area / 2); 3];
+            for row in top..bottom {
+                for col in left..right {
+                    for (sum, value) in sums.iter_mut().zip(source.get_pixel(col, row).0) {
+                        *sum += u64::from(value);
+                    }
+                }
+            }
+            let multiplier = (16_777_216.0_f32 / area as f32) as u64;
+            image::Rgb(sums.map(|sum| ((sum * multiplier) >> 24) as u8))
+        },
+    )
 }
 
 /// Resize a complete RGBA image with the qualified premultiplied bicubic sampler.
@@ -488,6 +587,33 @@ pub fn gray_region(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn rgb_reductions_match_768_independent_integer_and_remainder_captures() {
+        use sha2::{Digest, Sha256};
+        let cases: Vec<serde_json::Value> =
+            serde_json::from_str(include_str!("../fixtures/rgb-reductions.json")).unwrap();
+        for case in cases {
+            let [width, height] =
+                std::array::from_fn(|i| u32::try_from(case["size"][i].as_u64().unwrap()).unwrap());
+            let factors = std::array::from_fn(|i| {
+                u32::try_from(case["factors"][i].as_u64().unwrap()).unwrap()
+            });
+            let source = image::RgbImage::from_fn(width, height, |x, y| {
+                image::Rgb([
+                    u8::try_from((x * 29 + y * 7) % 256).unwrap(),
+                    u8::try_from((x * 3 + y * 31) % 256).unwrap(),
+                    u8::try_from((x * 17 + y * 11) % 256).unwrap(),
+                ])
+            });
+            let reduced = super::reduce_rgb(&source, factors);
+            assert_eq!(
+                format!("{:x}", Sha256::digest(reduced.as_raw())),
+                case["sha256"].as_str().unwrap(),
+                "{case}"
+            );
+        }
+    }
+
     #[test]
     fn rgb_resize_rejects_empty_and_excessive_geometry_before_sampling() {
         let source = image::RgbImage::new(2, 2);

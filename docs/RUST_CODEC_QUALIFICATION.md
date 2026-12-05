@@ -185,3 +185,12 @@ odd/tiny/wide/tall sources, four rotations, both panel orientation corrections,
 `Device.show_image` with a fake LCD. The source is not copied to RGBA. This
 closes the captured full-bitmap scaling gap while retaining the separate stored
 thumbnail/JPEG, arbitrary decoder/color-profile and physical playback gates.
+
+## Stored-image thumbnail update (2026-12-05)
+
+64 independent pre-JPEG RGB captures now match exactly after rotation,
+conversion, integer reduction and final bicubic sampling. Another 768 reduction
+captures cover factor/remainder rounding. This closes the targeted thumbnail
+pixel gap while preserving the distinct JPEG-encoding, decoder/profile and
+physical display gates. Evidence and scope are recorded in
+`rust/media/fixtures/STORED-THUMBNAIL-REFERENCE.md`.

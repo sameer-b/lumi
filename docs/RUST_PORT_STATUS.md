@@ -773,3 +773,14 @@ avoiding a full-source RGBA copy; source/output geometry and intermediate rows
 remain bounded. Existing RGBA and codec references are retained. Stored-image
 thumbnail/JPEG parity, other decoders/profiles and hardware playback remain open.
 See `rust/media/fixtures/SCALED-BITMAP-REFERENCE.md` for the corpus.
+
+## Stored-image thumbnail input qualified (2026-12-05)
+
+Another 64 complete independent RGB captures now qualify stored-image thumbnail
+pixels and dimensions, including integer reduction, fractional reduced boxes,
+large/odd/tall/wide inputs, alpha-drop order and four rotations. The shared
+sampler adds 768 independent integer-block reduction captures. The native path
+now uses reduction-gap-two plus integer bicubic sampling; no full-source RGBA
+copy is required. JPEG bitstream/appearance, arbitrary decoder/profile and
+physical playback qualification remain distinct gates. See
+`rust/media/fixtures/STORED-THUMBNAIL-REFERENCE.md`.

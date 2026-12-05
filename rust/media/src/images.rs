@@ -1,6 +1,6 @@
 //! Image preparation for stored JPEGs and full-panel bitmap transfers.
 
-use image::{DynamicImage, ImageReader, Limits, RgbImage, imageops::FilterType};
+use image::{DynamicImage, ImageReader, Limits, RgbImage};
 use std::io::{self, BufReader, Read, Seek, Write};
 
 const MAX_DECODE_BYTES: u64 = 512 * 1024 * 1024;
@@ -39,12 +39,7 @@ pub fn prepare_stored<R: Read + Seek>(source: R, clockwise: u16) -> io::Result<R
     if (width, height) == image.dimensions() {
         Ok(image)
     } else {
-        Ok(image::imageops::resize(
-            &image,
-            width,
-            height,
-            FilterType::CatmullRom,
-        ))
+        lumi_resample::rgb_thumbnail(image, [width, height])
     }
 }
 
@@ -189,6 +184,55 @@ mod tests {
         }
     }
 
+    #[test]
+    fn stored_thumbnails_match_64_independent_rgb_captures() {
+        use sha2::{Digest, Sha256};
+        let sources: Vec<serde_json::Value> =
+            serde_json::from_str(include_str!("../fixtures/stored-thumbnails.json")).unwrap();
+        let mut count = 0;
+        for source in sources {
+            let width = u32::try_from(source["size"][0].as_u64().unwrap()).unwrap();
+            let height = u32::try_from(source["size"][1].as_u64().unwrap()).unwrap();
+            let image = image::RgbaImage::from_fn(width, height, |x, y| {
+                image::Rgba([
+                    u8::try_from((x * 29 + y * 7) % 256).unwrap(),
+                    u8::try_from((x * 3 + y * 31) % 256).unwrap(),
+                    u8::try_from((x * 17 + y * 11) % 256).unwrap(),
+                    u8::try_from((x * 13 + y * 19) % 256).unwrap(),
+                ])
+            });
+            assert_eq!(
+                format!("{:x}", Sha256::digest(image.as_raw())),
+                source["source_sha256"].as_str().unwrap()
+            );
+            let mut png = Cursor::new(Vec::new());
+            DynamicImage::ImageRgba8(image)
+                .write_to(&mut png, image::ImageFormat::Png)
+                .unwrap();
+            for case in source["cases"].as_array().unwrap() {
+                let image = prepare_stored(
+                    Cursor::new(png.get_ref()),
+                    u16::try_from(case["rotation"].as_u64().unwrap()).unwrap(),
+                )
+                .unwrap();
+                assert_eq!(
+                    [image.width(), image.height()],
+                    [
+                        u32::try_from(case["size"][0].as_u64().unwrap()).unwrap(),
+                        u32::try_from(case["size"][1].as_u64().unwrap()).unwrap()
+                    ]
+                );
+                let bytes = image.into_raw();
+                assert_eq!(
+                    format!("{:x}", Sha256::digest(bytes)),
+                    case["sha256"].as_str().unwrap(),
+                    "source {width}x{height}, {case}"
+                );
+                count += 1;
+            }
+        }
+        assert_eq!(count, 64);
+    }
     #[test]
     fn scaled_bitmaps_match_384_independent_complete_bgra_captures() {
         use sha2::{Digest, Sha256};

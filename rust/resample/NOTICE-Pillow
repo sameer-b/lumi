@@ -2,8 +2,8 @@ Compatibility notice
 
 The shared Rust RGBA sampler preserves the reference Pillow/PIL bicubic
 coefficient rounding, premultiplied alpha and adaptive filter pass order.
-Relevant upstream reference: Pillow 13.0.0 src/libImaging/Resample.c and the
-RGBA conversion implementation.
+Relevant upstream reference: Pillow 13.0.0 src/libImaging/Resample.c, Reduce.c,
+and the RGB/RGBA conversion and thumbnail implementation.
 https://github.com/python-pillow/Pillow/tree/13.0.0
 
 These routines execute as Rust code and do not link or invoke Pillow/Python.
