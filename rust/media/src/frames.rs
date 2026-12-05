@@ -41,27 +41,7 @@ pub fn encode_gif<R: BufRead + Seek, W: Write + Seek>(
     height: u16,
     rotate: u16,
 ) -> io::Result<W> {
-    dimensions(width, height)?;
-    if !matches!(rotate, 0 | 90 | 180 | 270) {
-        return Err(invalid("Invalid rotation."));
-    }
-    let decoder = crate::gif_decode::Frames::open(
-        Box::new(source) as Box<dyn std::io::Read + '_>,
-        crate::gif_decode::Mode::Upload,
-    )?;
-    let frames = GifFrames {
-        source: decoder,
-        current: None,
-        remaining: 0,
-        end_ticks: 0,
-        tick: 0,
-        read: 0,
-        width,
-        height,
-        rotate,
-        done: false,
-        deadline: Instant::now() + Duration::from_secs(600),
-    };
+    let frames = GifFrames::open(source, width, height, rotate)?;
     let (output_width, output_height) = if matches!(rotate, 90 | 270) {
         (height, width)
     } else {
@@ -107,7 +87,36 @@ impl Iterator for GifFrames<'_> {
     }
 }
 
-impl GifFrames<'_> {
+impl<'a> GifFrames<'a> {
+    fn open<R: BufRead + Seek + 'a>(
+        source: R,
+        width: u16,
+        height: u16,
+        rotate: u16,
+    ) -> io::Result<Self> {
+        dimensions(width, height)?;
+        if !matches!(rotate, 0 | 90 | 180 | 270) {
+            return Err(invalid("Invalid rotation."));
+        }
+        let decoder = crate::gif_decode::Frames::open(
+            Box::new(source) as Box<dyn std::io::Read + '_>,
+            crate::gif_decode::Mode::Upload,
+        )?;
+        Ok(Self {
+            source: decoder,
+            current: None,
+            remaining: 0,
+            end_ticks: 0,
+            tick: 0,
+            read: 0,
+            width,
+            height,
+            rotate,
+            done: false,
+            deadline: Instant::now() + Duration::from_secs(600),
+        })
+    }
+
     fn frame(&mut self) -> io::Result<Option<YuvFrame>> {
         while self.remaining == 0 {
             if self.read >= 1_000_000 || Instant::now() >= self.deadline {
@@ -158,7 +167,7 @@ impl GifFrames<'_> {
                 270 => image::imageops::rotate270(&scaled),
                 _ => scaled,
             };
-            self.current = Some(rgb_to_i420(&scaled)?);
+            self.current = Some(crate::gif_color::opaque_frame(scaled)?);
         }
         self.tick += 1000;
         self.remaining -= 1;
@@ -239,6 +248,45 @@ mod tests {
     use std::io::Cursor;
 
     #[test]
+    fn plain_gif_upload_retains_reference_transparent_rgb_timing_and_color() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/gif-disposal");
+        let cases: Vec<serde_json::Value> =
+            serde_json::from_slice(&std::fs::read(root.join("plain-upload-cases.json")).unwrap())
+                .unwrap();
+        for case in cases {
+            let name = case["name"].as_str().unwrap();
+            let source = std::fs::read(root.join(format!("{name}.gif"))).unwrap();
+            let reference = std::fs::read(root.join(format!("{name}.i420"))).unwrap();
+            let frames = GifFrames::open(Cursor::new(source), 16, 16, 0).unwrap();
+            let mut actual = Vec::new();
+            for frame in frames {
+                let frame = frame.unwrap();
+                actual.extend(frame.y);
+                actual.extend(frame.u);
+                actual.extend(frame.v);
+            }
+            assert_eq!(actual.len(), reference.len(), "{name}: timing");
+            let luma = actual
+                .as_chunks::<384>()
+                .0
+                .iter()
+                .zip(reference.as_chunks::<384>().0.iter())
+                .flat_map(|(a, b)| a[..256].iter().zip(&b[..256]))
+                .map(|(a, b)| a.abs_diff(*b))
+                .max()
+                .unwrap();
+            let color = actual
+                .iter()
+                .zip(&reference)
+                .map(|(a, b)| a.abs_diff(*b))
+                .max()
+                .unwrap();
+            assert_eq!(luma, 0, "{name}: luma");
+            assert!(color <= 1, "{name}: chroma {color}");
+        }
+    }
+
+    #[test]
     fn small_even_sources_are_valid_before_positioning_but_encoder_outputs_stay_bounded() {
         for (width, height) in [(2, 2), (4, 12), (4096, 2)] {
             let frame =
@@ -271,26 +319,13 @@ mod tests {
 
     #[test]
     fn variable_delays_match_captured_reference_frame_selection() {
-        let decoder = crate::gif_decode::Frames::open(
-            Box::new(Cursor::new(include_bytes!(
-                "../fixtures/variable-delay.gif"
-            ))) as Box<dyn std::io::Read>,
-            crate::gif_decode::Mode::Upload,
+        let frames = GifFrames::open(
+            Cursor::new(include_bytes!("../fixtures/variable-delay.gif")),
+            16,
+            16,
+            0,
         )
         .unwrap();
-        let frames = GifFrames {
-            source: decoder,
-            current: None,
-            remaining: 0,
-            end_ticks: 0,
-            tick: 0,
-            read: 0,
-            width: 16,
-            height: 16,
-            rotate: 0,
-            done: false,
-            deadline: Instant::now() + Duration::from_secs(10),
-        };
         let expected: Vec<u8> =
             serde_json::from_str(include_str!("../fixtures/variable-delay-luma.json")).unwrap();
         let actual: Vec<_> = frames.map(|frame| frame.unwrap().y[0]).collect();

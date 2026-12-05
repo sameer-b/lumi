@@ -3,6 +3,26 @@ use crate::frames::Source420;
 use image::RgbaImage;
 use std::{collections::BTreeMap, io};
 
+/// Plain uploads discard alpha while retaining the decoder's transparent RGB,
+/// then use the same qualified chroma filter with an opaque source.
+pub(crate) fn opaque_frame(image: image::RgbImage) -> io::Result<rusty_h264_common::YuvFrame> {
+    if !image.width().is_multiple_of(2) || !image.height().is_multiple_of(2) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Encoder frames must be even.",
+        ));
+    }
+    let rgba = image::DynamicImage::ImageRgb8(image).into_rgba8();
+    let planes = for_overlay(&rgba)?;
+    Ok(rusty_h264_common::YuvFrame {
+        width: usize::try_from(planes.width).map_err(io::Error::other)?,
+        height: usize::try_from(planes.height).map_err(io::Error::other)?,
+        y: planes.y,
+        u: planes.u,
+        v: planes.v,
+    })
+}
+
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Byte channels are explicitly clamped; dimensions are bounded below.
 pub(crate) fn for_overlay(image: &RgbaImage) -> io::Result<Source420> {
     let (width, height) = image.dimensions();

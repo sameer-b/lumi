@@ -75,7 +75,11 @@ impl<R: Read> Frames<R> {
         let (width, height) = self.canvas.dimensions();
         let table = frame.palette.as_deref().unwrap_or(&self.palette);
         let background = if frame.transparent.is_some() {
-            Rgba([0, 0, 0, 0])
+            if self.mode == Mode::Preview {
+                Rgba([0, 0, 0, 0])
+            } else {
+                Rgba([255, 255, 255, 0])
+            }
         } else {
             let color = self
                 .background

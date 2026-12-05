@@ -7,6 +7,13 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Plain GIF conversion now preserves the reference decoder's transparent RGB
+  before dropping alpha, distinct from positioned black-canvas composition.
+  Eight plain-upload captures have exact frame selection/luma and a one-value
+  chroma bound, while Qt preview captures remain unchanged. Both GIF paths use
+  the bounded chroma filter. The native conversion-cache revision advanced to
+  avoid reusing intact older outputs; a seeded old-cache migration test passes.
+
 - Odd/tiny GIF sources now use explicit decoded source planes with ceil-sized
   chroma, independently of even encoder frames. Twenty-two new 1x1 through
   31x29 captures bring positioned GIF coverage to 52 cases with exact frame

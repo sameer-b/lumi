@@ -66,3 +66,20 @@ filtering for odd-width RGB and shortened support for very small axes. This
 avoids padding/distorting odd content to fit the encoder. An end-to-end 3x3 GIF
 encodes and decodes as three valid 32x32 frames after rotation. These targeted
 unscaled fixtures do not establish exact arbitrary-scale parity.
+
+## Plain GIF upload captures
+
+Eight `plain-*.gif` sources use the Keep and Previous disposal sequences,
+opaque/transparent palettes and ordinary/colored backgrounds from the original
+captures, with the logical-screen height extended to 16. `plain-*.i420` records
+the stable plain-upload graph (`scale=16:16,setsar=1:1`, one pass, 24-fps output,
+YUV420P before encoding), with four output frames each. Plain conversion
+retains FFmpeg's white RGB for transparent pixels when dropping alpha; positioned
+conversion instead blends over black. The native decoder now preserves those
+mode-specific semantics. All eight cases have exact frame selection/luma and
+at most one chroma-value difference. Qt preview captures remain unchanged.
+
+The conversion cache revision is now rust-native-2 so intact but older native
+outputs cannot mask these color fixes. A migration regression seeds a valid
+old-version output and proves the current converter rebuilds it rather than
+reusing it. Existing per-source fingerprint and output-integrity checks remain.
