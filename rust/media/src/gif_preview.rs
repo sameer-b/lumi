@@ -1,6 +1,6 @@
 //! Bounded GIF preview frames, Qt-compatible delays, and Netscape loop metadata.
 use crate::position::{ImageSource, VideoLoop};
-use image::{AnimationDecoder, ImageDecoder};
+use image::{Rgba, RgbaImage};
 use std::{
     io::{self, BufReader, Read, Seek, SeekFrom},
     sync::Arc,
@@ -16,19 +16,25 @@ pub(crate) fn read(
 ) -> io::Result<VideoLoop> {
     let plays = loop_count(&mut input, cancelled)?;
     input.seek(SeekFrom::Start(0))?;
-    let mut decoder =
-        image::codecs::gif::GifDecoder::new(BufReader::new(input)).map_err(io::Error::other)?;
-    let mut limits = image::Limits::default();
-    limits.max_image_width = Some(65535);
-    limits.max_image_height = Some(65535);
-    limits.max_alloc = Some(512 * 1024 * 1024);
-    decoder.set_limits(limits).map_err(io::Error::other)?;
+    let mut options = gif::DecodeOptions::new();
+    options.set_color_output(gif::ColorOutput::RGBA);
+    options.set_memory_limit(gif::MemoryLimit::Bytes(
+        std::num::NonZeroU64::new(128 * 1024 * 1024).unwrap(),
+    ));
+    let mut decoder = options.read_info(input).map_err(io::Error::other)?;
+    let width = u32::from(decoder.width());
+    let height = u32::from(decoder.height());
+    if width == 0 || height == 0 || u64::from(width) * u64::from(height) * 4 > 128 * 1024 * 1024 {
+        return Err(invalid("GIF canvas exceeds its allocation bound."));
+    }
+    let palette = decoder.global_palette().unwrap_or_default().to_vec();
+    let background = decoder.bg_color();
+    let mut canvas = RgbaImage::new(width, height);
     let mut frames = Vec::new();
     let mut frame_delays = Vec::new();
-    let mut source = None;
     let mut bytes = 0;
     let started = Instant::now();
-    for frame in decoder.into_frames() {
+    while let Some(frame) = decoder.read_next_frame().map_err(io::Error::other)? {
         if cancelled() {
             return Err(io::ErrorKind::Interrupted.into());
         }
@@ -37,35 +43,100 @@ pub(crate) fn read(
                 "Animation preview exceeds its frame/time bound; direct upload remains available.",
             ));
         }
-        let frame = frame.map_err(io::Error::other)?;
-        let (numerator, denominator) = frame.delay().numer_denom_ms();
-        let milliseconds = u64::from(numerator) / u64::from(denominator.max(1));
-        // Qt's GIF plugin treats sub-20ms frame holds as 100ms. Keep this
-        // separate from FFmpeg's GIF demuxer used by the upload conversion.
+        if frame.width == 0 || frame.height == 0 {
+            return Err(invalid("GIF frame cannot be empty."));
+        }
+        let table = frame.palette.as_deref().unwrap_or(&palette);
+        let background_pixel = background_pixel(frame, table, background);
+        if frames.is_empty() {
+            canvas = initial_canvas(width, height, frame, background_pixel);
+        }
+        let previous = (frame.dispose == gif::DisposalMethod::Previous).then(|| canvas.clone());
+        let frame_width = usize::from(frame.width);
+        for (index, pixel) in frame.buffer.as_chunks::<4>().0.iter().enumerate() {
+            if pixel[3] != 0 {
+                let x = u32::from(frame.left)
+                    + u32::try_from(index % frame_width).map_err(io::Error::other)?;
+                let y = u32::from(frame.top)
+                    + u32::try_from(index / frame_width).map_err(io::Error::other)?;
+                if x < width && y < height {
+                    canvas.put_pixel(x, y, Rgba([pixel[0], pixel[1], pixel[2], pixel[3]]));
+                }
+            }
+        }
+        let milliseconds = u64::from(frame.delay) * 10;
+        // Qt's sub-20ms preview rule differs from FFmpeg's upload timing.
         frame_delays.push(Duration::from_millis(if milliseconds < 20 {
             100
         } else {
             milliseconds
         }));
-        let image = frame.into_buffer();
-        source.get_or_insert([image.width(), image.height()]);
-        let image = ImageSource::preview_rgba(image);
-        let [width, height] = image.dimensions();
-        bytes += u64::from(width) * u64::from(height) * 4;
+        let image = ImageSource::preview_rgba(canvas.clone());
+        let [w, h] = image.dimensions();
+        bytes += u64::from(w) * u64::from(h) * 4;
         if bytes > 96 * 1024 * 1024 {
             return Err(invalid(
                 "Animation preview exceeds 96 MiB; direct upload remains available.",
             ));
         }
         frames.push(Arc::new(image));
+        match frame.dispose {
+            gif::DisposalMethod::Previous => {
+                canvas = previous.expect("previous canvas was retained");
+            }
+            gif::DisposalMethod::Background => {
+                for y in u32::from(frame.top)
+                    ..(u32::from(frame.top) + u32::from(frame.height)).min(height)
+                {
+                    for x in u32::from(frame.left)
+                        ..(u32::from(frame.left) + u32::from(frame.width)).min(width)
+                    {
+                        canvas.put_pixel(x, y, background_pixel);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    if frames.is_empty() {
+        return Err(invalid("GIF has no display frames."));
     }
     Ok(VideoLoop {
         frames,
         frame_delays,
         plays,
-        source: source.ok_or_else(|| invalid("GIF has no display frames."))?,
+        source: [width, height],
     })
 }
+// Qt's opaque full first frame has an opaque black previous canvas, while
+// partial first frames start on the declared background (or transparency).
+fn initial_canvas(
+    width: u32,
+    height: u32,
+    frame: &gif::Frame<'_>,
+    background: Rgba<u8>,
+) -> RgbaImage {
+    let initial = if frame.transparent.is_none()
+        && frame.left == 0
+        && frame.top == 0
+        && u32::from(frame.width) == width
+        && u32::from(frame.height) == height
+    {
+        Rgba([0, 0, 0, 255])
+    } else {
+        background
+    };
+    RgbaImage::from_pixel(width, height, initial)
+}
+
+fn background_pixel(frame: &gif::Frame<'_>, table: &[u8], background: Option<usize>) -> Rgba<u8> {
+    if frame.transparent.is_some() {
+        return Rgba([0, 0, 0, 0]);
+    }
+    let color = background.and_then(|index| table.get(index * 3..index * 3 + 3));
+    Rgba(color.map_or([0, 0, 0, 255], |rgb| [rgb[0], rgb[1], rgb[2], 255]))
+}
+
 fn loop_count(
     input: &mut (impl Read + Seek),
     cancelled: &mut dyn FnMut() -> bool,
@@ -140,6 +211,28 @@ fn loop_count(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn gif_preview_rejects_oversized_canvases_and_truncated_inputs_without_panicking() {
+        let source = include_bytes!("../fixtures/gif-disposal/disposal-3333-opaque.gif");
+        let mut oversized = source.to_vec();
+        oversized[6..10].copy_from_slice(&[255; 4]);
+        assert!(
+            read(std::io::Cursor::new(oversized), &mut || false)
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("allocation bound")
+        );
+        for length in 0..source.len() {
+            assert!(
+                std::panic::catch_unwind(|| {
+                    let _ = read(std::io::Cursor::new(&source[..length]), &mut || false);
+                })
+                .is_ok(),
+                "truncated prefix {length}"
+            );
+        }
+    }
     #[test]
     fn oversized_frame_counts_are_rejected_instead_of_silently_truncating_a_gif() {
         let mut bytes = Vec::new();

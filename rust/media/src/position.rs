@@ -373,6 +373,36 @@ impl ImageSource {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gif_disposal_and_transparency_match_captured_qt_composited_frames() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/gif-disposal");
+        let cases: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(root.join("cases.json")).unwrap()).unwrap();
+        for case in cases.as_array().unwrap() {
+            let name = case["name"].as_str().unwrap();
+            let gif = std::fs::read(root.join(format!("{name}.gif"))).unwrap();
+            let reference = std::fs::read(root.join(format!("{name}.rgba"))).unwrap();
+            let movie = ImageSource::read_video_loop(std::io::Cursor::new(gif)).unwrap();
+            assert_eq!(
+                movie.source[0],
+                u32::try_from(case["size"][0].as_u64().unwrap()).unwrap(),
+                "{name}"
+            );
+            assert_eq!(
+                movie.source[1],
+                u32::try_from(case["size"][1].as_u64().unwrap()).unwrap(),
+                "{name}"
+            );
+            assert_eq!(movie.frames.len(), 4, "{name}");
+            let actual: Vec<u8> = movie
+                .frames
+                .iter()
+                .flat_map(|frame| frame.0.as_raw().iter().copied())
+                .collect();
+            assert_eq!(actual, reference, "{name}");
+        }
+    }
     use sha2::{Digest, Sha256};
     #[test]
     fn superseded_video_decoding_stops_before_building_a_whole_loop() {

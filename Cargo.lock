@@ -2338,6 +2338,7 @@ name = "lumi-media"
 version = "0.1.0"
 dependencies = [
  "fs2",
+ "gif",
  "image",
  "jpeg-encoder",
  "libc",

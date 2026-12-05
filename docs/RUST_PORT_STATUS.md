@@ -7,6 +7,15 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- GIF previews now composite native palette frames with Qt-compatible initial
+  backgrounds and Keep/Background/Previous disposal. Thirty independent Qt
+  RGBA captures cover opaque/transparent palettes, cropped rectangles, colored
+  backgrounds and partial first frames. These exposed and fixed an opaque
+  restore-previous case that the generic image animation iterator rendered
+  transparent. Source/patch allocation, retained thumbnails, frame count and
+  elapsed decoding remain bounded. This qualifies those preview cases; upload
+  conversion disposal/color behavior and physical playback remain separate gates.
+
 - Dependency review upgraded ZIP to 9.0.5 with only Rust DEFLATE support and
   the portal chooser to rfd 0.17.2 (0.18 requires Rust 1.92, above our 1.88
   minimum). ZIP filenames now propagate decoding errors explicitly. The

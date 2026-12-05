@@ -4,6 +4,12 @@ The adoption roadmap and full Rust port are still in progress. These items
 remain visible for the maintainer; physical and external limits are recorded
 separately from software completion.
 
+The Dec 5 read-only native monitor completed two hours with 121 successful
+status samples and zero monitoring errors. The installed owner was recovering
+in 68 samples and connecting in 53; none reported ready. This confirms continued
+failure after the attempted recoveries, not a responsive display. The monitor
+sent no panel commands and did not start another owner.
+
 | Item | Evidence / impact | Current handling | Next validation |
 | --- | --- | --- | --- |
 | Display unresponsive across warm reboot (2026-12-04) | Installed Python rc20 owner remains alive but HELLO receives no response and subsequent writes time out; the display is USB-enumerated. User reports the last displayed time was 2:41 AM. Retained journal evidence starts at 14:50, already failing, so the initial failure cannot be timestamped or attributed from those logs. Failure also appears before the latest reboot. Native Rust was not installed as the production owner | Preserved private configuration/journal evidence. Graceful owner restart, wake-interface opens, targeted USB reset/re-enumeration, flow-control-disabled HELLO and one documented firmware RESTART request did not restore replies. USB tty numbers changed correctly and were rediscovered; no settings were reset. Existing service restored | User cannot perform a full shutdown/PSU-off cycle now. Further isolated attempts on Dec 5 included deauthorization/reauthorization of both known children, direct bulk USB with CDC detached, endpoint halt/alternate-interface/control-line reset, an acknowledged direct-USB firmware RESTART, and RTC-timed deep suspend (48 seconds), including a second cycle holding only the display hub ports disabled. None restored HELLO. The root hub descriptor is 0x000a (no power switching), so an individual upstream power-cut was correctly refused. All drivers/authorization/port flags and the owner were restored; temporary RTC alarms cleared. Retest after physical power removal; do not claim a fix. See [upstream corroboration](https://github.com/mathoudebine/turing-smart-screen-python/issues/1075); its successful raw-USB workaround did not reproduce here. Generic USB enumeration does not prove a responsive panel application |
