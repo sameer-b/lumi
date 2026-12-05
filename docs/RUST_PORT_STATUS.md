@@ -7,6 +7,16 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- `lumi-build-tools`: a native release notice collector consumes locked Cargo
+  metadata plus the actual target/feature dependency tree, excluding unused
+  optional/dev dependencies. It preserves software and embedded GUI-font notices,
+  refuses missing/unsafe/ambiguous sources, and emits an attribution manifest.
+  Workspace-level notices omitted from crate archives are pinned to upstream VCS
+  commits and checksums, verified against each crate identity during offline
+  collection. The default desktop graph produced 295 component notice files.
+  Three focused tests, strict Clippy, and Rust 1.88 checks pass; a clean-source
+  package build remains the next packaging gate.
+
 - Native private installation now stages and verifies ELF release executables,
   records checksums, registers the desktop, and journals current/previous/launcher
   pointers before activation. Candidate preparation leaves the activation lock
