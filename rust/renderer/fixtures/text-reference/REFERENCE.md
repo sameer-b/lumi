@@ -6,8 +6,9 @@ plus the font content hashes, are committed in cases.json. Inputs are all twelve
 bundled font files, at 12/32/64 px, with twelve strings in file-default and named Regular styles covering telemetry,
 clocks, kerning, ligatures, accents, combining marks, Hebrew and Arabic.
 Named Regular instance indices and axis coordinates were independently read
-from the bundled fonts. Production discovery of those values and mixed-direction
-runs remain separate gates.
+from the bundled fonts. The candidate now discovers these values through the bounded Rust runtime
+parser and compares them with the independent captured values. Mixed-direction
+runs remain a separate gate.
 
 The candidate safe Rust wrappers for system FreeType and HarfBuzz reproduce all
 864 masks byte for byte. FreeType uses default hinted grayscale rendering;
@@ -17,8 +18,7 @@ for this candidate. A separate 67-character Inter capture also matched exactly.
 
 The test recomputes output hashes without Python. Capture scripts and initial
 prototypes were kept outside the repository. The backend is qualification-only:
-production fontdue rendering has not yet changed. Full Face parity, safe runtime named-instance discovery,
-bidirectional runs, bounded caches and performance must be qualified
+production fontdue rendering has not yet changed. Full Face parity, bidirectional runs, bounded caches and performance must be qualified
 before integration. Third-party native libraries follow the dependency scope
 in docs/RUST_PORT_PLAN.md; no Lumi-owned code here uses unsafe or Python.
 

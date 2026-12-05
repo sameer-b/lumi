@@ -27,7 +27,10 @@ fn candidate_text_backend_matches_864_independent_pillow_masks() {
         );
         let size = case["size"].as_u64().unwrap() as u32;
         let text = case["text"].as_str().unwrap();
-        let instance = case["instance"].as_u64().unwrap() as isize;
+        let discovered = discovered_instance(case, &bytes);
+        let instance = discovered
+            .as_ref()
+            .map_or(0, |instance| isize::try_from(instance.index).unwrap());
         let face = library
             .new_memory_face(bytes.clone(), instance << 16)
             .unwrap();
@@ -35,13 +38,13 @@ fn candidate_text_backend_matches_864_independent_pillow_masks() {
         let hb_face = harfbuzz_rs::Face::from_bytes(&bytes, 0);
         let mut hb_font = harfbuzz_rs::Font::new(hb_face);
         hb_font.set_scale(size as i32 * 64, size as i32 * 64);
-        let variations: Vec<_> = case["variations"]
-            .as_object()
-            .unwrap()
+        let variations: Vec<_> = discovered
             .iter()
+            .flat_map(|instance| instance.coordinates.iter())
             .map(|(tag, value)| {
-                let tag: &[u8; 4] = tag.as_bytes().try_into().unwrap();
-                harfbuzz_rs::Variation::new(tag, value.as_f64().unwrap() as f32)
+                let key = std::str::from_utf8(tag).unwrap();
+                assert_eq!(f64::from(*value), case["variations"][key].as_f64().unwrap());
+                harfbuzz_rs::Variation::new(tag, *value)
             })
             .collect();
         hb_font.set_variations(&variations);
@@ -107,4 +110,20 @@ fn candidate_text_backend_matches_864_independent_pillow_masks() {
         failures, 0,
         "candidate backend differs from stable reference"
     );
+}
+
+fn discovered_instance(
+    case: &serde_json::Value,
+    bytes: &[u8],
+) -> Option<lumi_face_core::font_instance::NamedInstance> {
+    let discovered = if case["style"] == "Regular" {
+        lumi_face_core::font_instance::named_instance(bytes, "Regular").unwrap()
+    } else {
+        None
+    };
+    assert_eq!(
+        u64::from(discovered.as_ref().map_or(0, |instance| instance.index)),
+        case["instance"].as_u64().unwrap()
+    );
+    discovered
 }

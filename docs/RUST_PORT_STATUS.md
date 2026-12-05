@@ -573,3 +573,10 @@ full Face geometry/composition, mixed-direction runs, runtime named-instance
 discovery, bounded caches and performance must pass before switching. System
 FreeType/HarfBuzz are currently test dependencies and follow the accepted
 third-party library scope. See `rust/renderer/fixtures/text-reference/REFERENCE.md`.
+
+Native named-instance discovery now validates bounded fvar records and resolves
+Regular names and axis coordinates through the font's name table. All 864
+captured masks still match when the candidate uses the runtime parser instead
+of fixture-provided selections. Truncated, excessive and invalid tables reject
+without panics; static fonts and unknown names remain distinguishable from
+malformed input. Production fontdue rendering is still unchanged.

@@ -11,6 +11,7 @@ pub mod bundle;
 pub mod compile;
 pub mod editor;
 pub mod font_catalog;
+pub mod font_instance;
 pub mod library;
 
 pub const CURRENT_SCHEMA: u64 = 7;
