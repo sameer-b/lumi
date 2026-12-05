@@ -187,7 +187,7 @@ pub fn encode_gif<R: std::io::BufRead + Seek, W: Write + Seek>(
     crate::video::encode_mp4(output, frames, panel, panel)
 }
 struct PositionedGif<'a> {
-    source: image::Frames<'a>,
+    source: crate::gif_decode::Frames<Box<dyn Read + 'a>>,
     next: Option<image::Frame>,
     geometry: Geometry,
     panel: u16,
@@ -207,15 +207,11 @@ impl<'a> PositionedGif<'a> {
         panel: u16,
         rotation: u16,
     ) -> io::Result<Self> {
-        use image::{AnimationDecoder, ImageDecoder};
         validate(&geometry, panel, rotation)?;
-        let mut decoder = image::codecs::gif::GifDecoder::new(source).map_err(io::Error::other)?;
-        let mut limits = image::Limits::default();
-        limits.max_image_width = Some(65_535);
-        limits.max_image_height = Some(65_535);
-        limits.max_alloc = Some(512 * 1024 * 1024);
-        decoder.set_limits(limits).map_err(io::Error::other)?;
-        let mut source = decoder.into_frames();
+        let mut source = crate::gif_decode::Frames::open(
+            Box::new(source) as Box<dyn Read + 'a>,
+            crate::gif_decode::Mode::Upload,
+        )?;
         let next = source.next().transpose().map_err(io::Error::other)?;
         Ok(Self {
             source,
@@ -305,6 +301,57 @@ mod tests {
     use super::*;
     use serde_json::Value;
     use std::io::Cursor;
+    #[test]
+    fn positioned_gif_disposal_luma_matches_reference_and_tracks_open_chroma_gap() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/gif-disposal");
+        let cases: Vec<Value> =
+            serde_json::from_slice(&std::fs::read(root.join("upload-cases.json")).unwrap())
+                .unwrap();
+        for case in cases {
+            let name = case["name"].as_str().unwrap();
+            let source = std::fs::read(root.join(format!("{name}.gif"))).unwrap();
+            let expected = std::fs::read(root.join(format!("{name}-position.i420"))).unwrap();
+            let geometry = Geometry {
+                source: [
+                    u32::try_from(case["size"][0].as_u64().unwrap()).unwrap(),
+                    u32::try_from(case["size"][1].as_u64().unwrap()).unwrap(),
+                ],
+                scale: 1.0,
+                offset: [0.0, 0.0],
+            };
+            let frames = PositionedGif::open(Cursor::new(source), geometry, 32, 0).unwrap();
+            let mut actual = Vec::new();
+            for frame in frames {
+                let frame = frame.unwrap();
+                actual.extend(frame.y);
+                actual.extend(frame.u);
+                actual.extend(frame.v);
+            }
+            assert_eq!(actual.len(), expected.len(), "{name}: frame count");
+            let maximum = actual
+                .iter()
+                .zip(&expected)
+                .map(|(a, b)| a.abs_diff(*b))
+                .max()
+                .unwrap();
+            let luma = actual
+                .as_chunks::<1536>()
+                .0
+                .iter()
+                .zip(expected.as_chunks::<1536>().0.iter())
+                .flat_map(|(a, b)| a[..1024].iter().zip(&b[..1024]))
+                .map(|(a, b)| a.abs_diff(*b))
+                .max()
+                .unwrap();
+            assert_eq!(luma, 0, "{name}: disposal/background luma");
+            // These bounds protect a known discrepancy; they do not qualify
+            // exact upload color parity. Transparent-edge chroma stays open.
+            assert!(
+                u64::from(maximum) <= case["maximum_open_chroma_error"].as_u64().unwrap(),
+                "{name}: chroma error {maximum}"
+            );
+        }
+    }
     fn input(name: &str) -> &'static [u8] {
         match name {
             "avc-5fps.mp4" => include_bytes!("../fixtures/avc-5fps.mp4"),

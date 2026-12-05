@@ -7,6 +7,14 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- A shared bounded streaming GIF compositor now serves previews and both
+  upload paths, with explicit Qt/FFmpeg initial-background policies. Thirty
+  FFmpeg positioned captures have exact frame selection and luma, fixing an
+  opaque restore-previous background error. Small even source frames no longer
+  inherit the final H.264 encoder's minimum dimensions. Odd source dimensions
+  and chroma filtering/transparent-edge color remain open; per-case regression
+  bounds explicitly track chroma discrepancies rather than declaring parity.
+
 - Rounded fills now match 2,096 captured Pillow masks, including joined
   corners, thin shapes and clamped radii. Thirty plate captures also qualify
   inclusive bounds and clipping. Scanline iteration preserves all reference

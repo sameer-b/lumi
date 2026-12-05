@@ -1,6 +1,5 @@
 //! Bounded GIF preview frames, Qt-compatible delays, and Netscape loop metadata.
 use crate::position::{ImageSource, VideoLoop};
-use image::{Rgba, RgbaImage};
 use std::{
     io::{self, BufReader, Read, Seek, SeekFrom},
     sync::Arc,
@@ -16,25 +15,14 @@ pub(crate) fn read(
 ) -> io::Result<VideoLoop> {
     let plays = loop_count(&mut input, cancelled)?;
     input.seek(SeekFrom::Start(0))?;
-    let mut options = gif::DecodeOptions::new();
-    options.set_color_output(gif::ColorOutput::RGBA);
-    options.set_memory_limit(gif::MemoryLimit::Bytes(
-        std::num::NonZeroU64::new(128 * 1024 * 1024).unwrap(),
-    ));
-    let mut decoder = options.read_info(input).map_err(io::Error::other)?;
-    let width = u32::from(decoder.width());
-    let height = u32::from(decoder.height());
-    if width == 0 || height == 0 || u64::from(width) * u64::from(height) * 4 > 128 * 1024 * 1024 {
-        return Err(invalid("GIF canvas exceeds its allocation bound."));
-    }
-    let palette = decoder.global_palette().unwrap_or_default().to_vec();
-    let background = decoder.bg_color();
-    let mut canvas = RgbaImage::new(width, height);
+    let decoder = crate::gif_decode::Frames::open(input, crate::gif_decode::Mode::Preview)?;
+    let [width, height] = decoder.dimensions();
     let mut frames = Vec::new();
     let mut frame_delays = Vec::new();
     let mut bytes = 0;
     let started = Instant::now();
-    while let Some(frame) = decoder.read_next_frame().map_err(io::Error::other)? {
+    for frame in decoder {
+        let frame = frame?;
         if cancelled() {
             return Err(io::ErrorKind::Interrupted.into());
         }
@@ -43,35 +31,15 @@ pub(crate) fn read(
                 "Animation preview exceeds its frame/time bound; direct upload remains available.",
             ));
         }
-        if frame.width == 0 || frame.height == 0 {
-            return Err(invalid("GIF frame cannot be empty."));
-        }
-        let table = frame.palette.as_deref().unwrap_or(&palette);
-        let background_pixel = background_pixel(frame, table, background);
-        if frames.is_empty() {
-            canvas = initial_canvas(width, height, frame, background_pixel);
-        }
-        let previous = (frame.dispose == gif::DisposalMethod::Previous).then(|| canvas.clone());
-        let frame_width = usize::from(frame.width);
-        for (index, pixel) in frame.buffer.as_chunks::<4>().0.iter().enumerate() {
-            if pixel[3] != 0 {
-                let x = u32::from(frame.left)
-                    + u32::try_from(index % frame_width).map_err(io::Error::other)?;
-                let y = u32::from(frame.top)
-                    + u32::try_from(index / frame_width).map_err(io::Error::other)?;
-                if x < width && y < height {
-                    canvas.put_pixel(x, y, Rgba([pixel[0], pixel[1], pixel[2], pixel[3]]));
-                }
-            }
-        }
-        let milliseconds = u64::from(frame.delay) * 10;
+        let (numerator, denominator) = frame.delay().numer_denom_ms();
+        let milliseconds = u64::from(numerator) / u64::from(denominator.max(1));
         // Qt's sub-20ms preview rule differs from FFmpeg's upload timing.
         frame_delays.push(Duration::from_millis(if milliseconds < 20 {
             100
         } else {
             milliseconds
         }));
-        let image = ImageSource::preview_rgba(canvas.clone());
+        let image = ImageSource::preview_rgba(frame.into_buffer());
         let [w, h] = image.dimensions();
         bytes += u64::from(w) * u64::from(h) * 4;
         if bytes > 96 * 1024 * 1024 {
@@ -80,24 +48,8 @@ pub(crate) fn read(
             ));
         }
         frames.push(Arc::new(image));
-        match frame.dispose {
-            gif::DisposalMethod::Previous => {
-                canvas = previous.expect("previous canvas was retained");
-            }
-            gif::DisposalMethod::Background => {
-                for y in u32::from(frame.top)
-                    ..(u32::from(frame.top) + u32::from(frame.height)).min(height)
-                {
-                    for x in u32::from(frame.left)
-                        ..(u32::from(frame.left) + u32::from(frame.width)).min(width)
-                    {
-                        canvas.put_pixel(x, y, background_pixel);
-                    }
-                }
-            }
-            _ => {}
-        }
     }
+
     if frames.is_empty() {
         return Err(invalid("GIF has no display frames."));
     }
@@ -108,35 +60,6 @@ pub(crate) fn read(
         source: [width, height],
     })
 }
-// Qt's opaque full first frame has an opaque black previous canvas, while
-// partial first frames start on the declared background (or transparency).
-fn initial_canvas(
-    width: u32,
-    height: u32,
-    frame: &gif::Frame<'_>,
-    background: Rgba<u8>,
-) -> RgbaImage {
-    let initial = if frame.transparent.is_none()
-        && frame.left == 0
-        && frame.top == 0
-        && u32::from(frame.width) == width
-        && u32::from(frame.height) == height
-    {
-        Rgba([0, 0, 0, 255])
-    } else {
-        background
-    };
-    RgbaImage::from_pixel(width, height, initial)
-}
-
-fn background_pixel(frame: &gif::Frame<'_>, table: &[u8], background: Option<usize>) -> Rgba<u8> {
-    if frame.transparent.is_some() {
-        return Rgba([0, 0, 0, 0]);
-    }
-    let color = background.and_then(|index| table.get(index * 3..index * 3 + 3));
-    Rgba(color.map_or([0, 0, 0, 255], |rgb| [rgb[0], rgb[1], rgb[2], 255]))
-}
-
 fn loop_count(
     input: &mut (impl Read + Seek),
     cancelled: &mut dyn FnMut() -> bool,

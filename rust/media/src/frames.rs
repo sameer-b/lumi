@@ -1,6 +1,6 @@
 //! Bounded native source-frame preparation. Timing/resampling is under qualification.
 
-use image::{AnimationDecoder, DynamicImage, ImageDecoder, Limits, RgbImage};
+use image::{DynamicImage, RgbImage};
 use rusty_h264_common::YuvFrame;
 use std::io::{self, BufRead, Seek, Write};
 use std::time::{Duration, Instant};
@@ -24,14 +24,12 @@ pub fn encode_gif<R: BufRead + Seek, W: Write + Seek>(
     if !matches!(rotate, 0 | 90 | 180 | 270) {
         return Err(invalid("Invalid rotation."));
     }
-    let mut decoder = image::codecs::gif::GifDecoder::new(source).map_err(io::Error::other)?;
-    let mut limits = Limits::default();
-    limits.max_image_width = Some(65_535);
-    limits.max_image_height = Some(65_535);
-    limits.max_alloc = Some(512 * 1024 * 1024);
-    decoder.set_limits(limits).map_err(io::Error::other)?;
+    let decoder = crate::gif_decode::Frames::open(
+        Box::new(source) as Box<dyn std::io::Read + '_>,
+        crate::gif_decode::Mode::Upload,
+    )?;
     let frames = GifFrames {
-        source: decoder.into_frames(),
+        source: decoder,
         current: None,
         remaining: 0,
         end_ticks: 0,
@@ -52,7 +50,7 @@ pub fn encode_gif<R: BufRead + Seek, W: Write + Seek>(
 }
 
 struct GifFrames<'a> {
-    source: image::Frames<'a>,
+    source: crate::gif_decode::Frames<Box<dyn std::io::Read + 'a>>,
     current: Option<YuvFrame>,
     remaining: u64,
     // Milliseconds multiplied by 24; output timestamps advance by 1000.
@@ -150,12 +148,22 @@ impl GifFrames<'_> {
 /// Convert RGB to limited-range BT.601 I420 with 2x2 box chroma reduction.
 ///
 /// # Errors
-/// Rejects odd, zero, or oversized panel-frame dimensions.
+/// Rejects odd, zero, or oversized source-frame dimensions. Encoder output
+/// dimensions are checked separately; small sources can be positioned/scaled.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Explicit clamping to byte range.
 pub fn rgb_to_i420(image: &RgbImage) -> io::Result<YuvFrame> {
     let width = u16::try_from(image.width()).map_err(io::Error::other)?;
     let height = u16::try_from(image.height()).map_err(io::Error::other)?;
-    dimensions(width, height)?;
+    if width == 0
+        || height == 0
+        || !width.is_multiple_of(2)
+        || !height.is_multiple_of(2)
+        || usize::from(width) * usize::from(height) > 4096 * 2160
+    {
+        return Err(invalid(
+            "RGB source must have even, nonzero bounded dimensions.",
+        ));
+    }
     let width = usize::from(width);
     let height = usize::from(height);
     let mut frame = YuvFrame::black(width, height);
@@ -210,6 +218,20 @@ mod tests {
     use std::io::Cursor;
 
     #[test]
+    fn small_even_sources_are_valid_before_positioning_but_encoder_outputs_stay_bounded() {
+        for (width, height) in [(2, 2), (4, 12), (4096, 2)] {
+            let frame =
+                rgb_to_i420(&RgbImage::from_pixel(width, height, image::Rgb([0; 3]))).unwrap();
+            assert_eq!(frame.y.len(), usize::try_from(width * height).unwrap());
+            assert!(frame.y.iter().all(|value| *value == 16));
+        }
+        assert!(rgb_to_i420(&RgbImage::new(0, 2)).is_err());
+        assert!(rgb_to_i420(&RgbImage::new(3, 2)).is_err());
+        assert!(rgb_to_i420(&RgbImage::new(65536, 2)).is_err());
+        assert!(encode_gif(Cursor::new(b"invalid"), Cursor::new(Vec::new()), 2, 2, 0).is_err());
+    }
+
+    #[test]
     fn rgb_primaries_have_limited_range_bt601_values() {
         for (rgb, expected) in [
             ([0, 0, 0], [16, 128, 128]),
@@ -228,12 +250,15 @@ mod tests {
 
     #[test]
     fn variable_delays_match_captured_reference_frame_selection() {
-        let decoder = image::codecs::gif::GifDecoder::new(Cursor::new(include_bytes!(
-            "../fixtures/variable-delay.gif"
-        )))
+        let decoder = crate::gif_decode::Frames::open(
+            Box::new(Cursor::new(include_bytes!(
+                "../fixtures/variable-delay.gif"
+            ))) as Box<dyn std::io::Read>,
+            crate::gif_decode::Mode::Upload,
+        )
         .unwrap();
         let frames = GifFrames {
-            source: decoder.into_frames(),
+            source: decoder,
             current: None,
             remaining: 0,
             end_ticks: 0,
