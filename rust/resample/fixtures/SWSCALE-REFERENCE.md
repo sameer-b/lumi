@@ -58,8 +58,9 @@ coordinates, so clipping retains phase. Sample values above 1023, malformed
 regions and invalid luma/V-phase combinations are rejected. Sampled rows retain
 the four-MiB cache bound and visible output is limited to 1920×1920.
 
-The ten-bit helper is not yet connected to decoding or playback. The complete
-pipeline must carry precision through frame scheduling, rotation, resizing,
-preview and positioned composition before Main10 is enabled. Passing these
-plane fixtures does not qualify that pipeline, HDR tone mapping, arbitrary color
-metadata or physical playback.
+The helper is now connected to native HEVC Main10 preparation and preview,
+with complete codec-specific timing/plane references through scheduling,
+rotation, resizing and positioned composition. AV1 high-bit-depth integration
+and other profiles remain work. These plane fixtures alone do not qualify
+HDR tone mapping, arbitrary color metadata, exact RGB preview color conversion
+or physical playback.
