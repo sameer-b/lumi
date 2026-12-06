@@ -844,3 +844,16 @@ stale Ubuntu-font identifier error; dynamic loader/tool warnings remain.
 The host package was not replaced. This qualifies a build and extracted runtime,
 not full installation/migration, additional codecs/profiles or physical playback.
 See `RUST_PACKAGE_QUALIFICATION.md` for artifact hash, environment and limits.
+
+## Fixed-point video scaler candidate (2026-12-05)
+
+A qualification-only Rust scaler now matches 399 independent complete gray/I420
+resizes, including left/centered chroma phases and the reference's x86 rounding.
+Clipped/empty regions are checked against the independent complete pixels.
+Intermediate rows remain bounded and malformed/unqualified cascades are rejected
+before output allocation. The code calls no C/FFmpeg/Python helper and retains
+the reference permission notice. Playback still uses the earlier sampler until
+integration, codec-specific phase and broader scaling gates pass. Main10 raw
+prototype decoding is exact on its initial clip, but precision must survive the
+full resize/composition pipeline before it is exposed in the app.
+See `rust/resample/fixtures/SWSCALE-REFERENCE.md`.
