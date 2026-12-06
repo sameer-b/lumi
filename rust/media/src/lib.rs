@@ -15,6 +15,7 @@ pub mod matroska;
 pub mod mp4_source;
 pub mod position;
 pub mod position_video;
+mod precision;
 pub mod prepare;
 mod rate_guess;
 use lumi_resample as resample;

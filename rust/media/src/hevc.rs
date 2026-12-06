@@ -1,7 +1,8 @@
-//! Bounded HEVC Main-profile source decoding with guarded parameter sets.
+//! Bounded HEVC Main/Main10 decoding with guarded parameter sets and preserved precision.
 use crate::{
     decode::Frame,
     mp4_source::{MAX_SAMPLE_BYTES, Movie, Parameters, VideoCodec},
+    precision::{Pixels, TenFrame},
 };
 use rusty_h264_common::YuvFrame;
 use std::{
@@ -75,6 +76,7 @@ pub(crate) fn config(bytes: &[u8]) -> io::Result<Parameters> {
 struct Shape {
     coded: [u32; 2],
     output: [u32; 2],
+    depth: u8,
 }
 #[allow(clippy::verbose_bit_mask)] // Protocol bit fields are clearest in their encoded form.
 fn validate_nal(nal: &[u8]) -> io::Result<Option<Shape>> {
@@ -95,14 +97,14 @@ fn validate_nal(nal: &[u8]) -> io::Result<Option<Shape>> {
         let sps = rusty_h265::ps::parse_sps(&rbsp.data).map_err(invalid)?;
         if sps.chroma_format_idc != 1
             || sps.separate_colour_plane_flag
-            || sps.bit_depth_luma != 8
-            || sps.bit_depth_chroma != 8
+            || !matches!(sps.bit_depth_luma, 8 | 10)
+            || sps.bit_depth_chroma != sps.bit_depth_luma
             || sps.width == 0
             || sps.height == 0
             || sps.width > 4096
             || sps.height > 2160
         {
-            return Err(invalid("Only bounded 8-bit 4:2:0 HEVC is qualified."));
+            return Err(invalid("Only bounded 8/10-bit 4:2:0 HEVC is qualified."));
         }
         let output = sps.output_size();
         if output.0 == 0
@@ -126,6 +128,7 @@ fn validate_nal(nal: &[u8]) -> io::Result<Option<Shape>> {
         Ok(Some(Shape {
             coded: [sps.width, sps.height],
             output: [output.0, output.1],
+            depth: sps.bit_depth_luma,
         }))
     })
 }
@@ -267,7 +270,7 @@ impl<R: Read + Seek> Frames<R> {
     pub(crate) fn movie(&self) -> &Movie {
         &self.movie
     }
-    fn frame(&mut self) -> io::Result<Option<Frame>> {
+    fn frame(&mut self) -> io::Result<Option<Frame<Pixels>>> {
         loop {
             if Instant::now() > self.deadline {
                 return Err(invalid("HEVC decode exceeded 600 seconds."));
@@ -290,7 +293,7 @@ impl<R: Read + Seek> Frames<R> {
                 self.previous = Some(pts);
                 if frame.width != usize::try_from(self.shape.output[0]).map_err(invalid)?
                     || frame.height != usize::try_from(self.shape.output[1]).map_err(invalid)?
-                    || frame.bit_depth() != 8
+                    || frame.bit_depth() != self.shape.depth
                     || frame.picture.chroma_format_idc != 1
                 {
                     return Err(invalid("HEVC decoder output dimensions or format changed."));
@@ -337,47 +340,70 @@ impl<R: Read + Seek> Frames<R> {
         }
     }
 }
-fn pixels(frame: &rusty_h265::Frame) -> io::Result<YuvFrame> {
+fn crop_plane<T: TryFrom<u16>>(
+    frame: &rusty_h265::Frame,
+    index: usize,
+    divisor: usize,
+) -> io::Result<Vec<T>> {
     let (left, top, width, height) = frame.picture.crop;
-    let plane = |index: usize, divisor: usize| -> io::Result<Vec<u8>> {
-        let plane = &frame.picture.planes[index];
-        let (left, top, width, height) = (
-            left / divisor,
-            top / divisor,
-            width / divisor,
-            height / divisor,
-        );
-        if width == 0
-            || height == 0
-            || left.checked_add(width).is_none_or(|end| end > plane.stride)
-            || top
-                .checked_add(height)
-                .and_then(|rows| rows.checked_sub(1))
-                .and_then(|row| row.checked_mul(plane.stride))
-                .and_then(|start| start.checked_add(left + width))
-                .is_none_or(|end| end > plane.data.len())
-        {
-            return Err(invalid("Invalid HEVC output plane."));
-        }
-        let mut bytes = Vec::with_capacity(width * height);
-        for row in top..top + height {
-            for value in &plane.data[row * plane.stride + left..row * plane.stride + left + width] {
-                bytes.push(u8::try_from(*value).map_err(invalid)?);
+    let plane = &frame.picture.planes[index];
+    let (left, top, width, height) = (
+        left / divisor,
+        top / divisor,
+        width / divisor,
+        height / divisor,
+    );
+    if width == 0
+        || height == 0
+        || left.checked_add(width).is_none_or(|end| end > plane.stride)
+        || top
+            .checked_add(height)
+            .and_then(|rows| rows.checked_sub(1))
+            .and_then(|row| row.checked_mul(plane.stride))
+            .and_then(|start| start.checked_add(left + width))
+            .is_none_or(|end| end > plane.data.len())
+    {
+        return Err(invalid("Invalid HEVC output plane."));
+    }
+    let mut output = Vec::with_capacity(width * height);
+    for row in top..top + height {
+        for value in &plane.data[row * plane.stride + left..row * plane.stride + left + width] {
+            if *value >= (1 << frame.bit_depth()) {
+                return Err(invalid("HEVC sample exceeds its bit depth."));
             }
+            output.push(
+                T::try_from(*value)
+                    .map_err(|_| invalid("HEVC sample exceeds target precision."))?,
+            );
         }
-        Ok(bytes)
-    };
-    Ok(YuvFrame {
-        width,
-        height,
-        y: plane(0, 1)?,
-        u: plane(1, 2)?,
-        v: plane(2, 2)?,
-    })
+    }
+    Ok(output)
 }
-impl<R: Read + Seek> Iterator for Frames<R> {
-    type Item = io::Result<Frame>;
-    fn next(&mut self) -> Option<Self::Item> {
+fn pixels(frame: &rusty_h265::Frame) -> io::Result<Pixels> {
+    let (_, _, width, height) = frame.picture.crop;
+    if (width, height) != (frame.width, frame.height) {
+        return Err(invalid("HEVC crop and output dimensions disagree."));
+    }
+    if frame.bit_depth() == 10 {
+        Ok(Pixels::Ten(TenFrame {
+            width,
+            height,
+            y: crop_plane(frame, 0, 1)?,
+            u: crop_plane(frame, 1, 2)?,
+            v: crop_plane(frame, 2, 2)?,
+        }))
+    } else {
+        Ok(Pixels::Eight(YuvFrame {
+            width,
+            height,
+            y: crop_plane(frame, 0, 1)?,
+            u: crop_plane(frame, 1, 2)?,
+            v: crop_plane(frame, 2, 2)?,
+        }))
+    }
+}
+impl<R: Read + Seek> Frames<R> {
+    pub(crate) fn next_native(&mut self) -> Option<io::Result<Frame<Pixels>>> {
         if self.done {
             return None;
         }
@@ -392,6 +418,19 @@ impl<R: Read + Seek> Iterator for Frames<R> {
                 Some(Err(error))
             }
         }
+    }
+}
+
+impl<R: Read + Seek> Iterator for Frames<R> {
+    type Item = io::Result<Frame>;
+    fn next(&mut self) -> Option<Self::Item> {
+        self.next_native().map(|frame| {
+            let result = frame.and_then(|frame| frame.try_map(Pixels::into_eight));
+            if result.is_err() {
+                self.done = true;
+            }
+            result
+        })
     }
 }
 

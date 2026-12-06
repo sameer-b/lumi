@@ -7,14 +7,23 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Native HEVC Main10 now preserves ten-bit planes through scheduling,
+  container rotation, resizing, preview conversion and positioned composition.
+  Ninety independent complete comparisons cover fifteen sources, including
+  cropped CTBs, B/VFR, edit trimming, hvc1/hev1, Matroska, odd projected sizes
+  and verified display matrices. Native preview/cache preparation and an
+  isolated real-window preview pass. Full workspace: 373 tests; strict Clippy,
+  Rust 1.88 and the headless build pass. HDR/exact RGB color, other profiles,
+  AV1 high bit depth, packaging and physical playback remain gates.
+
 - Native AV1 main-profile 8-bit 4:2:0 decoding now passes 100 independent
   complete comparisons across IVF/WebM/Matroska/MP4, including hidden and
   show-existing frames, film grain, lossless/VFR, CFR/preview, scale and position.
   Native preview/cache preparation and an isolated real-window preview pass.
-  The complete workspace passes 367 tests, strict Clippy, Rust 1.88 and the
+  The AV1 integration checkpoint passed 367 tests, strict Clippy, Rust 1.88 and the
   headless build. Current audit: zero known vulnerabilities, six unmaintained
   warnings (the AV1 graph adds paste). Native notices collect 334 files.
-  Main10, broader metadata, packaging and physical playback remain gates.
+  AV1 high bit depth, broader metadata, packaging and physical playback remain gates.
 
 - Native transcode scaling now uses the qualified fixed-point video sampler.
   All 192 complete resized/rotated AVC, HEVC, VP8 and VP9 captures match
@@ -953,3 +962,42 @@ This helper is not yet connected to decoding/playback. Main10 remains disabled
 until precision survives scheduling, rotation, resizing, preview and positioned
 composition. HDR tone mapping, arbitrary color metadata and physical playback
 are not established by these plane captures. The host stable owner is unchanged.
+
+## Complete HEVC Main10 preparation path (2026-12-05)
+
+The scheduler and decoded-frame envelope now preserve the payload's precision.
+The HEVC decoder exposes native u16 cropped planes through an internal precision
+view; its existing eight-bit API rejects ten-bit output explicitly and once.
+App preview, plain preparation and positioned preparation use the precision view.
+Eight-bit paths retain their existing allocation and transformation behavior.
+Ten-bit samples remain u16 through container rotation and are quantized only by
+the qualified final sampler, including dither phase in clipped regions.
+
+Fifteen MP4/Matroska sources pass ninety independent complete comparisons of
+raw decoded ten-bit pixels/timing/durations and five prepared eight-bit outputs.
+The corpus includes lossless ten-bit gradients, cropped CTBs, B frames, VFR,
+edit trimming, both hvc1/hev1 tags, real clockwise 90/180/270 display matrices,
+and odd projected widths. First/animated preview and leased H.264 preparation
+pass for three combinations. A real isolated window displayed the rotated
+Main10 test clip correctly, with owner startup disabled.
+
+The VFR source exposed a shared MP4 demux-duration defect. CTTS tracks with
+multiple STTS runs now derive known durations from adjacent presentation times,
+while fixed single-run tracks keep their stored durations across edit gaps.
+Cache revision 7 excludes conversions from before this correction. All existing
+AVC/HEVC/VP8/VP9/AV1/GIF references remain green. Full workspace: 373 passed,
+one explicit release-staging test ignored; strict Clippy, Rust 1.88 and headless
+checks pass. The dependency graph and host installation were unchanged.
+
+Rotation evidence correction: the prior AVC matrix fixture command did not
+retain metadata in this FFmpeg version, so the old twelve comparisons were
+unrotated and did not prove the claimed rotation coverage. The fixtures were
+regenerated using input display_rotation, independently verified with FFprobe,
+and the native test now explicitly asserts each expected matrix rotation before
+comparing complete bytes. The twelve corrected comparisons pass. Earlier
+rotation claims in this historical ledger must be read with this correction.
+
+See `rust/media/fixtures/hevc-main10/REFERENCE.md` for provenance/limits.
+Main10 does not imply HDR tone mapping or exact RGB preview color qualification.
+AV1 high bit depth, other profiles/metadata, cascaded/extreme scaling, broader
+fuzzing, current packaging and physical playback remain release gates.

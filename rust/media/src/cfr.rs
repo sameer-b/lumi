@@ -13,7 +13,7 @@ struct Schedule {
     history: [u64; 3],
 }
 impl Schedule {
-    fn push(&mut self, frame: &Frame) -> io::Result<(u64, u64)> {
+    fn push<P>(&mut self, frame: &Frame<P>) -> io::Result<(u64, u64)> {
         let scale = i128::from(frame.timescale);
         if scale == 0 {
             return Err(invalid("Zero source timescale."));
@@ -65,12 +65,12 @@ fn nearest_even(numerator: i128, denominator: i128) -> io::Result<u64> {
     )
     .map_err(|_| invalid("CFR repetition count overflows."))
 }
-struct Pending<T> {
-    raw: Option<YuvFrame>,
+struct Pending<P, T> {
+    raw: Option<P>,
     mapped: Option<Arc<T>>,
 }
-impl<T> Pending<T> {
-    fn image<F: FnMut(YuvFrame) -> io::Result<T>>(&mut self, map: &mut F) -> io::Result<Arc<T>> {
+impl<P, T> Pending<P, T> {
+    fn image<F: FnMut(P) -> io::Result<T>>(&mut self, map: &mut F) -> io::Result<Arc<T>> {
         if self.mapped.is_none() {
             self.mapped = Some(Arc::new(map(self
                 .raw
@@ -82,21 +82,21 @@ impl<T> Pending<T> {
             .ok_or_else(|| invalid("Missing mapped frame."))
     }
 }
-pub(crate) struct Resampled<I, F, T> {
+pub(crate) struct Resampled<I, F, T, P = YuvFrame> {
     source: I,
     map: F,
     schedule: Schedule,
-    previous: Option<Pending<T>>,
-    current: Option<Pending<T>>,
+    previous: Option<Pending<P, T>>,
+    current: Option<Pending<P, T>>,
     previous_left: u64,
     current_left: u64,
     ended: bool,
     done: bool,
 }
-impl<I, F, T> Resampled<I, F, T>
+impl<I, F, T, P> Resampled<I, F, T, P>
 where
-    I: Iterator<Item = io::Result<Frame>>,
-    F: FnMut(YuvFrame) -> io::Result<T>,
+    I: Iterator<Item = io::Result<Frame<P>>>,
+    F: FnMut(P) -> io::Result<T>,
 {
     pub(crate) fn new(source: I, rate: u32, map: F) -> Self {
         Self {
@@ -154,10 +154,10 @@ where
         }
     }
 }
-impl<I, F, T> Iterator for Resampled<I, F, T>
+impl<I, F, T, P> Iterator for Resampled<I, F, T, P>
 where
-    I: Iterator<Item = io::Result<Frame>>,
-    F: FnMut(YuvFrame) -> io::Result<T>,
+    I: Iterator<Item = io::Result<Frame<P>>>,
+    F: FnMut(P) -> io::Result<T>,
 {
     type Item = io::Result<Arc<T>>;
     fn next(&mut self) -> Option<Self::Item> {

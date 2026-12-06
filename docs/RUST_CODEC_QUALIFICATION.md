@@ -5,6 +5,15 @@ for the installed app's complete media conversion pipeline.
 
 ## Current implementation
 
+- HEVC Main10 is integrated through an internal precision-preserving frame view,
+  generic CFR scheduling, u16 container rotation and qualified final conversion.
+  Ninety complete independent comparisons cover fifteen MP4/Matroska sources,
+  including B/VFR, crop, edit trim, both sample-entry tags, true display matrices,
+  odd-width positioning and dither. Native preview/cache preparation pass; HDR,
+  exact RGB preview color, other profiles/metadata and physical playback remain
+  gates. See `rust/media/fixtures/hevc-main10/REFERENCE.md`. Cache revision 7
+  also excludes outputs affected by the corrected reordered-VFR MP4 durations.
+
 - AV1 main-profile 8-bit 4:2:0 input now passes 100 independent complete
   comparisons across IVF, WebM, Matroska and MP4. The corpus includes hidden
   and show-existing frames, film grain, lossless/VFR input, CFR/preview,

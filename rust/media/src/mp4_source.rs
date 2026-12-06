@@ -155,6 +155,30 @@ fn decoder_configuration(
         }
     })
 }
+fn presentation_durations(samples: &mut [Sample]) {
+    let mut order: Vec<_> = samples
+        .iter()
+        .enumerate()
+        .map(|(index, sample)| (sample.pts, index))
+        .collect();
+    order.sort_unstable();
+    let updates: Option<Vec<_>> = order
+        .windows(2)
+        .map(|pair| {
+            let duration = pair[1]
+                .0
+                .checked_sub(pair[0].0)
+                .and_then(|value| u32::try_from(value).ok())
+                .filter(|value| *value > 0)?;
+            Some((pair[0].1, duration))
+        })
+        .collect();
+    if let Some(updates) = updates {
+        for (index, duration) in updates {
+            samples[index].duration = duration;
+        }
+    }
+}
 fn parse_track(
     atoms: &[Atom<'_>],
     track_media: &[Atom<'_>],
@@ -231,6 +255,11 @@ fn parse_track(
         dts = dts
             .checked_add(u64::from(duration))
             .ok_or_else(|| invalid("Video duration overflows."))?;
+    }
+    // Reordered VFR uses presentation intervals; a single STTS run remains
+    // fixed-duration even when an edit leaves gaps in the visible timeline.
+    if optional(&table, b"ctts")?.is_some() && u32_at(required(&table, b"stts")?.data, 4)? > 1 {
+        presentation_durations(&mut samples);
     }
     let rotation_cw = rotation(required(atoms, b"tkhd")?.data)?;
     Ok(Movie {

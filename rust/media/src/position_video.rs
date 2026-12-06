@@ -1,8 +1,9 @@
 //! Positioned AVC composition against a 24-Hz black canvas. This deliberately
 //! follows the legacy overlay graph's frame selection and final-timestamp EOF.
 use crate::{
-    decode::{Frame, Frames},
+    decode::{Frame, PrecisionFrames},
     position::Geometry,
+    precision::Pixels,
 };
 use rusty_h264_common::YuvFrame;
 use std::io::{self, Read, Seek, Write};
@@ -36,8 +37,8 @@ pub fn encode<R: Read + Seek, W: Write + Seek>(
     crate::video::encode_mp4(output, frames, panel, panel)
 }
 pub(crate) struct Positioned<R> {
-    source: Frames<R>,
-    next: Option<Frame>,
+    source: PrecisionFrames<R>,
+    next: Option<Frame<Pixels>>,
     base: i64,
     tick: u64,
     current: Option<YuvFrame>,
@@ -56,7 +57,7 @@ impl<R: Read + Seek> Positioned<R> {
         rotation: u16,
     ) -> io::Result<Self> {
         validate(&geometry, panel, rotation)?;
-        let mut source = Frames::open(source)?;
+        let mut source = PrecisionFrames::open(source)?;
         let container_rotation = source.movie().rotation_cw;
         let next = source.next().transpose()?;
         let base = next.as_ref().map_or(0, |frame| frame.pts);
@@ -94,14 +95,19 @@ impl<R: Read + Seek> Positioned<R> {
             if self.remaining == 0 {
                 continue;
             }
-            let frame = crate::transcode::rotate(current.pixels, self.container_rotation)?;
+            let frame = current.pixels.rotate(self.container_rotation)?;
             self.current = Some(crate::transcode::rotate(
-                compose(
-                    frame.try_into()?,
-                    &self.geometry,
-                    self.panel,
-                    Some(self.source.chroma_plane()),
-                )?,
+                match frame {
+                    Pixels::Eight(frame) => compose(
+                        frame.try_into()?,
+                        &self.geometry,
+                        self.panel,
+                        Some(self.source.chroma_plane()),
+                    )?,
+                    Pixels::Ten(frame) => {
+                        frame.positioned(&self.geometry, self.panel, self.source.chroma_plane())?
+                    }
+                },
                 self.rotation,
             )?);
         }
@@ -320,6 +326,7 @@ impl Iterator for PositionedGif<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::decode::Frames;
     use serde_json::Value;
     use std::io::Cursor;
     #[test]

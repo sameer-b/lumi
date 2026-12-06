@@ -1,5 +1,5 @@
 //! Streaming native AVC conversion. Scaling and CFR behavior remain under qualification.
-use crate::decode::Frames;
+use crate::{decode::PrecisionFrames, precision::Pixels};
 use image::{GrayImage, imageops};
 use rusty_h264_common::YuvFrame;
 use std::io::{self, Read, Seek, Write};
@@ -25,9 +25,9 @@ pub fn encode<R: Read + Seek, W: Write + Seek>(
     crate::video::encode_mp4(output, frames, width, height)
 }
 
-type Transform = Box<dyn FnMut(YuvFrame) -> io::Result<YuvFrame>>;
+type Transform = Box<dyn FnMut(Pixels) -> io::Result<YuvFrame>>;
 pub(crate) struct Prepared<R> {
-    source: crate::cfr::Resampled<Frames<R>, Transform, YuvFrame>,
+    source: crate::cfr::Resampled<PrecisionFrames<R>, Transform, YuvFrame, Pixels>,
 }
 impl<R: Read + Seek> Prepared<R> {
     pub(crate) fn open(source: R, width: u16, height: u16, rotation: u16) -> io::Result<Self> {
@@ -40,12 +40,12 @@ impl<R: Read + Seek> Prepared<R> {
         {
             return Err(invalid("Unsupported target geometry or rotation."));
         }
-        let source = Frames::open(source)?;
+        let source = PrecisionFrames::open(source)?;
         let container_rotation = source.movie().rotation_cw;
         let chroma = source.chroma_plane();
         let map: Transform = Box::new(move |pixels| {
-            let pixels = rotate(pixels, container_rotation)?;
-            let pixels = resize(pixels, u32::from(width), u32::from(height), chroma)?;
+            let pixels = pixels.rotate(container_rotation)?;
+            let pixels = pixels.resize_eight([u32::from(width), u32::from(height)], chroma)?;
             rotate(pixels, rotation)
         });
         Ok(Self {
@@ -61,7 +61,7 @@ impl<R: Read + Seek> Iterator for Prepared<R> {
             .map(|result| result.map(|frame| (*frame).clone()))
     }
 }
-fn resize(
+pub(crate) fn resize(
     frame: YuvFrame,
     width: u32,
     height: u32,
@@ -133,6 +133,7 @@ fn invalid(message: &str) -> io::Error {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::decode::Frames;
     use std::io::Cursor;
     #[test]
     fn scaled_video_matches_independent_reference() {
@@ -150,6 +151,13 @@ mod tests {
                 .join("fixtures")
                 .join(case["file"].as_str().unwrap());
             let input = std::fs::read(path).unwrap();
+            if let Some(rotation) = case.get("container_rotation") {
+                let source = Frames::open(Cursor::new(&input)).unwrap();
+                assert_eq!(
+                    u64::from(source.movie().rotation_cw),
+                    rotation.as_u64().unwrap()
+                );
+            }
             assert_eq!(
                 format!("{:x}", Sha256::digest(&input)),
                 case["source_sha256"]

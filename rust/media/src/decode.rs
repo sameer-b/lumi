@@ -11,11 +11,52 @@ const MAX_REORDER_BYTES: usize = 64 * 1024 * 1024;
 const MAX_SOURCE_PIXELS: usize = 4096 * 2160;
 const MAX_DECODE_ESTIMATE: usize = 256 * 1024 * 1024;
 
-pub struct Frame {
-    pub pixels: YuvFrame,
+pub struct Frame<P = YuvFrame> {
+    pub pixels: P,
     pub pts: i64,
     pub duration: u32,
     pub timescale: u32,
+}
+impl<P> Frame<P> {
+    pub(crate) fn try_map<T>(self, map: impl FnOnce(P) -> io::Result<T>) -> io::Result<Frame<T>> {
+        Ok(Frame {
+            pixels: map(self.pixels)?,
+            pts: self.pts,
+            duration: self.duration,
+            timescale: self.timescale,
+        })
+    }
+}
+/// Internal decoder view that never quantizes high-bit-depth source planes.
+pub(crate) struct PrecisionFrames<R> {
+    inner: Frames<R>,
+}
+impl<R: Read + Seek> PrecisionFrames<R> {
+    pub(crate) fn open(source: R) -> io::Result<Self> {
+        Ok(Self {
+            inner: Frames::open(source)?,
+        })
+    }
+    pub(crate) fn movie(&self) -> &Movie {
+        self.inner.movie()
+    }
+    pub(crate) fn chroma_plane(&self) -> lumi_resample::VideoPlane {
+        self.inner.chroma_plane()
+    }
+}
+impl<R: Read + Seek> Iterator for PrecisionFrames<R> {
+    type Item = io::Result<Frame<crate::precision::Pixels>>;
+    fn next(&mut self) -> Option<Self::Item> {
+        if let Driver::Hevc(frames) = &mut self.inner.driver {
+            frames.next_native()
+        } else {
+            self.inner.next().map(|frame| {
+                frame.and_then(|frame| {
+                    frame.try_map(|pixels| Ok(crate::precision::Pixels::Eight(pixels)))
+                })
+            })
+        }
+    }
 }
 /// Incremental native decoder, dispatched by a bounded container signature.
 pub struct Frames<R> {

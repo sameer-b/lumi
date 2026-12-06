@@ -111,3 +111,13 @@ socket; no panel/settings operation occurred. This complements the exact I420
 references and preview/cache tests, without claiming physical playback or full
 interactive desktop parity. Local evidence is under
 `/home/sam/dev/lumi-qualification-20261205/av1-desktop/`.
+
+## HEVC Main10 preview (2026-12-05)
+
+The isolated real-window harness loaded the public synthetic Main10
+`hevc-main10/rotate90.mp4`, displayed it in portrait orientation with the live
+overlay and framing controls, and closed normally after capture. The image was
+inspected. Its profile/socket were isolated and owner startup was disabled.
+Local evidence is `lumi-qualification-20261205/hevc-main10-desktop/video.png`.
+This complements the complete I420 timing/scaling references; it does not prove
+exact RGB preview color, HDR handling or physical playback.

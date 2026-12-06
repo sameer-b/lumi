@@ -248,14 +248,15 @@ impl ImageSource {
         if matches!(&header, b"GIF87a" | b"GIF89a") {
             return Self::read(source);
         }
-        let mut frames = crate::decode::Frames::open(source)?;
+        let mut frames = crate::decode::PrecisionFrames::open(source)?;
         let rotation = frames.movie().rotation_cw;
         let frame = frames
             .next()
             .transpose()?
             .ok_or_else(|| invalid("Video has no display frames."))?;
-        let frame = crate::transcode::rotate(frame.pixels, rotation)?;
-        Self::from_yuv(&frame)
+        let frame = frame.pixels.rotate(rotation)?;
+        let size = frame.dimensions()?;
+        Self::from_yuv(&frame.resize_eight(size, frames.chroma_plane())?)
     }
     pub(crate) fn preview_rgba(mut image: RgbaImage) -> Self {
         if image.width() > 520 || image.height() > 520 {
@@ -311,8 +312,9 @@ impl ImageSource {
         if matches!(&header, b"GIF87a" | b"GIF89a") {
             return crate::gif_preview::read(input, &mut cancelled);
         }
-        let decoder = crate::decode::Frames::open(input)?;
+        let decoder = crate::decode::PrecisionFrames::open(input)?;
         let rotation = decoder.movie().rotation_cw;
+        let chroma = decoder.chroma_plane();
         let mut dimensions = [
             u32::from(decoder.movie().width),
             u32::from(decoder.movie().height),
@@ -321,7 +323,9 @@ impl ImageSource {
             dimensions.swap(0, 1);
         }
         let resampled = crate::cfr::Resampled::new(decoder, 10, move |pixels| {
-            let image = Self::from_yuv(&crate::transcode::rotate(pixels, rotation)?)?;
+            let pixels = pixels.rotate(rotation)?;
+            let size = pixels.dimensions()?;
+            let image = Self::from_yuv(&pixels.resize_eight(size, chroma)?)?;
             Ok(Self::preview_rgba(image.0))
         });
         let mut frames = Vec::new();
