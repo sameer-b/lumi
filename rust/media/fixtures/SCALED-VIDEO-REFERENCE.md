@@ -20,3 +20,20 @@ The Rust test hashes decoded/prepared I420 before lossy output encoding.
 These captures qualify the default chroma placement of these sources only.
 Custom chroma locations, color conversion, high bit depth, filter cascades,
 container rotation tags and physical panel playback need separate coverage.
+
+## Positioned composition
+
+`positioned-scale-cases.json` adds 64 independent complete I420 hashes for
+eight AVC/HEVC/VP8/VP9 sources, four scales/offsets and two rotations. It uses
+this legacy overlay graph, with a second `color=c=black:s=64x64:r=24` input:
+
+```
+[0:v]scale=SW:SH[fg];[1:v][fg]overlay=PX:PY:eof_action=endall,ROTATION,setsar=1:1
+```
+
+SW/SH truncate source dimensions times scale. PX/PY truncate centered placement
+plus offsets; the 4:2:0 overlay then aligns placement to the chroma grid. Zero
+rotation omits ROTATION; 90 degrees uses `transpose=1`. Output is 24-fps I420.
+The Rust test compares complete bytes and SHA-256 after positioned composition,
+including frame selection, clipping, black canvas and final rotation.
+GIF color conversion and explicit chroma-location metadata remain separate.

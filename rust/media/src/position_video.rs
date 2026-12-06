@@ -96,7 +96,12 @@ impl<R: Read + Seek> Positioned<R> {
             }
             let frame = crate::transcode::rotate(current.pixels, self.container_rotation)?;
             self.current = Some(crate::transcode::rotate(
-                compose(frame.try_into()?, &self.geometry, self.panel)?,
+                compose(
+                    frame.try_into()?,
+                    &self.geometry,
+                    self.panel,
+                    Some(self.source.chroma_plane()),
+                )?,
                 self.rotation,
             )?);
         }
@@ -131,6 +136,7 @@ fn compose(
     frame: crate::frames::Source420,
     geometry: &Geometry,
     panel: u16,
+    chroma: Option<lumi_resample::VideoPlane>,
 ) -> io::Result<YuvFrame> {
     let placement = geometry.placement(u32::from(panel))?;
     // FFmpeg's 4:2:0 overlay aligns both axes to the chroma grid, including
@@ -152,17 +158,27 @@ fn compose(
             image::GrayImage::from_pixel(panel_side, panel_side, image::Luma([background]));
         if right > left && bottom > top {
             let convert = |value: i64| u32::try_from(value).map_err(io::Error::other);
-            let sampled = crate::resample::gray_region(
-                &source,
-                size,
-                [
-                    convert(left - px)?,
-                    convert(top - py)?,
-                    convert(right - left)?,
-                    convert(bottom - top)?,
-                ],
-                divisor == 2,
-            )?;
+            let visible = [
+                convert(left - px)?,
+                convert(top - py)?,
+                convert(right - left)?,
+                convert(bottom - top)?,
+            ];
+            let previous = || crate::resample::gray_region(&source, size, visible, divisor == 2);
+            let sampled = if let Some(chroma) = chroma {
+                let phase = if divisor == 1 {
+                    lumi_resample::VideoPlane::Luma
+                } else {
+                    chroma
+                };
+                match lumi_resample::video_plane_region(&source, size, visible, phase) {
+                    Ok(output) => output,
+                    Err(error) if error.kind() == io::ErrorKind::Unsupported => previous()?,
+                    Err(error) => return Err(error),
+                }
+            } else {
+                previous()?
+            };
             for (x, y, pixel) in sampled.enumerate_pixels() {
                 canvas.put_pixel(convert(left)? + x, convert(top)? + y, *pixel);
             }
@@ -269,6 +285,7 @@ impl<'a> PositionedGif<'a> {
                     crate::gif_color::for_overlay(&rgba)?,
                     &self.geometry,
                     self.panel,
+                    None,
                 )?,
                 self.rotation,
             )?);
@@ -305,6 +322,51 @@ mod tests {
     use super::*;
     use serde_json::Value;
     use std::io::Cursor;
+    #[test]
+    fn positioned_scaling_matches_independent_reference() {
+        use sha2::{Digest, Sha256};
+        let cases: Vec<Value> =
+            serde_json::from_str(include_str!("../fixtures/positioned-scale-cases.json")).unwrap();
+        for case in cases {
+            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("fixtures")
+                .join(case["file"].as_str().unwrap());
+            let input = std::fs::read(path).unwrap();
+            assert_eq!(
+                format!("{:x}", Sha256::digest(&input)),
+                case["source_sha256"]
+            );
+            let geometry = Geometry {
+                source: [
+                    u32::try_from(case["source"][0].as_u64().unwrap()).unwrap(),
+                    u32::try_from(case["source"][1].as_u64().unwrap()).unwrap(),
+                ],
+                scale: case["scale"].as_f64().unwrap(),
+                offset: [
+                    case["offset"][0].as_f64().unwrap(),
+                    case["offset"][1].as_f64().unwrap(),
+                ],
+            };
+            let mut hash = Sha256::new();
+            let mut bytes = 0_u64;
+            for frame in Positioned::open(
+                Cursor::new(input),
+                geometry,
+                64,
+                u16::try_from(case["rotation"].as_u64().unwrap()).unwrap(),
+            )
+            .unwrap()
+            {
+                let frame = frame.unwrap();
+                for plane in [&frame.y, &frame.u, &frame.v] {
+                    hash.update(plane);
+                    bytes += plane.len() as u64;
+                }
+            }
+            assert_eq!(bytes, case["bytes"].as_u64().unwrap(), "{case}");
+            assert_eq!(format!("{:x}", hash.finalize()), case["sha256"], "{case}");
+        }
+    }
     #[test]
     fn tiny_odd_gif_sources_encode_only_even_panel_frames() {
         let source = include_bytes!("../fixtures/gif-disposal/odd-3x3-transparent.gif");
