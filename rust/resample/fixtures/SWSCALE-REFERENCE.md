@@ -27,7 +27,39 @@ The Rust implementation reproduces these rounding rules without SIMD/unsafe
 code, C linkage or an FFmpeg runtime dependency. The permission notice is in
 `rust/resample/NOTICE-FFmpeg`.
 
-This module is currently qualification-only. Production plain/positioned video
-hookup, decoder-specific chroma metadata, large-filter cascades and high-bit-depth
-precision remain work. Passing plane fixtures does not establish complete media
-pipeline, color-profile or physical playback parity.
+The eight-bit sampler is integrated into plain and positioned native video;
+complete codec-specific transcode/position references cover that hookup. Custom
+chroma/color metadata, large-filter cascades and physical playback remain gates.
+
+## Ten-bit source precision
+
+`swscale-main10.json` adds 252 complete ten-bit-I420 to eight-bit-I420 captures:
+six even source shapes × three patterns × two chroma phases × seven target
+sizes. Source values are serialized as little-endian u16 and pinned by SHA-256.
+The patterns are `(x*97+y*137+plane*211+(x*y%17)*31)%1024`, alternating 0/1023,
+and constant Y/U/V values 1/513/1022. Each plane uses its own pixel coordinates.
+
+The reference command reads raw `yuv420p10le`, applies
+`scale=W:H:in_h_chr_pos=P:out_h_chr_pos=P`, and writes one `yuv420p` frame.
+P is 0 for left chroma and 128 for centered chroma. Expected complete bytes
+come from FFmpeg n9.1, independently of the Rust implementation.
+
+The Rust ten-bit sampler retains precision until the final eight-bit output:
+horizontal filtering shifts by nine, then vertical filtering and the reference's
+8×8 ordered dither perform conversion. V has a three-pixel dither phase when
+resized, while the unchanged-geometry conversion uses the common plane phase.
+Single-coefficient vertical filters preserve the full intermediate precision;
+the reference aligns these filters to one rather than two taps. The original
+399 eight-bit/gray captures remain regression checks for that shared correction.
+
+Every ten-bit capture additionally checks corner, interior, final-pixel and
+empty visible regions against the independent complete bytes. Dither uses global
+coordinates, so clipping retains phase. Sample values above 1023, malformed
+regions and invalid luma/V-phase combinations are rejected. Sampled rows retain
+the four-MiB cache bound and visible output is limited to 1920×1920.
+
+The ten-bit helper is not yet connected to decoding or playback. The complete
+pipeline must carry precision through frame scheduling, rotation, resizing,
+preview and positioned composition before Main10 is enabled. Passing these
+plane fixtures does not qualify that pipeline, HDR tone mapping, arbitrary color
+metadata or physical playback.

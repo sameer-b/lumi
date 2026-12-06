@@ -931,3 +931,25 @@ A clean Git-export checkout of the AV1 integration also passes all 367 workspace
 tests with locked/offline Cargo. All MP4 reference inputs are explicitly tracked,
 including files otherwise excluded by the repository-wide media ignore rule.
 Evidence and the export path are retained in the local qualification directory.
+
+## Precision-preserving ten-bit sampler (2026-12-05)
+
+The shared sampler now provides a bounded ten-bit-plane-to-eight-bit-region
+helper with 252 independent complete I420 captures and clipped-region dither
+checks. Horizontal filtering retains ten-bit precision, single-tap vertical
+filters use the reference's special alignment, and the final ordered dither
+preserves global row/column and U/V phases. Unchanged-geometry conversion has
+its separately captured common-plane dither behavior. The original 399 gray/
+eight-bit captures still pass after the shared one-tap alignment correction.
+Invalid samples, regions and phase combinations are rejected; sampled rows
+retain the four-MiB cache bound. No owned unsafe/C/Python implementation was added.
+
+Full workspace: 369 passed with the one explicit release-staging test ignored;
+strict all-target/all-feature Clippy and Rust 1.88 checks pass. Existing complete
+codec/transcode/position references remain green. Detailed provenance and limits
+are in `rust/resample/fixtures/SWSCALE-REFERENCE.md`.
+
+This helper is not yet connected to decoding/playback. Main10 remains disabled
+until precision survives scheduling, rotation, resizing, preview and positioned
+composition. HDR tone mapping, arbitrary color metadata and physical playback
+are not established by these plane captures. The host stable owner is unchanged.

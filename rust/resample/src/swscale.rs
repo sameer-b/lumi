@@ -6,6 +6,8 @@
     clippy::cast_sign_loss,
     clippy::cast_precision_loss
 )]
+mod high_depth;
+pub use high_depth::region_10;
 use image::{GrayImage, Luma};
 use std::{collections::BTreeMap, io};
 fn invalid(message: &str) -> io::Error {
@@ -112,7 +114,11 @@ fn trim(positions: &mut [i64], raw: &mut [Vec<i64>], unit: i64, align: usize) ->
         }
         minimum = minimum.max(remaining);
     }
-    minimum.div_ceil(align) * align
+    if minimum == 1 && align == 2 {
+        1
+    } else {
+        minimum.div_ceil(align) * align
+    }
 }
 fn finish_filter(
     mut start: i64,
