@@ -2,9 +2,9 @@
 
 The separate `packaging/arch/PKGBUILD.rust` builds the Rust rewrite as a
 qualification candidate. It does not replace the stable recipe yet and has not
-been accepted into an official Arch repository. No package was installed during
-this check; the existing Lumi service, launcher, USB policy, and panel remained
-untouched.
+been accepted into an official Arch repository. No native candidate has been installed on the host. Some chroot checks install
+into the disposable build copy; the host Lumi service, launcher, USB policy and
+panel remain untouched.
 
 ## Recorded build
 
@@ -123,3 +123,42 @@ recovery, installer OS activation and migration, clean-chroot/package install an
 upgrade/rollback, final Python source removal, and release signing remain open.
 The native package result proves an interpreter-free artifact can be built and
 inspected; it does not justify production cutover yet.
+
+## Alpha 5 clean-chroot refresh (2026-12-05)
+
+- Source `5a9b8867ea683285d36a79141927617d70bebd03`; commit-pinned codeload
+  archive SHA-256
+  `ce2f391614240d113f461e5d428e1a3b04571e29c2dbfa85ce99cfc9808d19c6`.
+  The source includes all six synthetic HEVC MP4 fixtures despite the broad
+  media ignore rule. A separate clean exported checkout passed all 356 tests.
+- `extra-x86_64-build` used the existing clean official core/extra Arch chroot,
+  synchronized before building. The build passed all 356 workspace tests,
+  the 34-frame exact RGBA/mask gate, all 8,160 exact pixel/payload variants,
+  desktop entry validation and empty-profile diagnostics. The optimized package
+  includes the integrated text/image/drawing changes, VP9 and HEVC Main input,
+  corrected thumbnail scaling and conversion cache revision 5.
+- Artifact: `lumi-rust-0.3.0alpha5.g5a9b886-1-x86_64.pkg.tar.zst`, 9,414,732
+  bytes, SHA-256
+  `35fc56a797a06f4013c0722d12b0f0d35b4d4141cdb3a4372c3b848371f00fda`.
+  BuildInfo records FreeType 2.15.0-1, HarfBuzz 15.2.0-1, Rust 1:1.100.1-1
+  and GCC/libgcc 16.2.1+r23+gd564253eb6c8-1. This is a qualification build,
+  not a claim of independently reproduced package bytes.
+- The extracted payload contains no Python source/bytecode, venv or
+  site-packages. All 320 dependency notices plus their manifest are included,
+  with pinned supplemental HEVC permission text. Help, fonts, Face listing and
+  desktop/system-only diagnostics ran from a new profile with PATH pointing to
+  a nonexistent directory. The separately enabled optimized-release staging
+  test also passed using the extracted package binary, without activating a
+  service. The executable has no RPATH/RUNPATH; direct library
+  dependencies are the system font engines, libgcc, libm, libc and loader.
+- The clean-chroot namcap result retains the known outdated SPDX-list error
+  for valid `Ubuntu-font-1.0`, plus loader/dlopen/tool dependency warnings.
+  A second read-only check in a private user/mount namespace bound the official
+  SPDX 3.27.0 identifier list (699 entries) only inside that namespace: no error
+  messages remained. The host identifier file was unchanged. Existing dynamic
+  dependency warnings remain; required runtime dependencies were retained.
+- checkpkg has no official-repository `lumi-rust` package to compare and skips
+  that comparison. This does not establish official repository acceptance.
+  The candidate was installed only inside the build chroot for its checks;
+  the host still runs the stable `lumi 0.2.0rc20-1` package. No production
+  launcher/service/USB policy, user settings or physical panel operation changed.

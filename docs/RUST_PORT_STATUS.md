@@ -831,3 +831,16 @@ accel-crate license is embedded from its exact upstream commit with existing
 identity/hash checks. No production owner or user settings changed. Main10,
 other formats, migration/package/hardware gates and Python removal remain open.
 See `rust/media/fixtures/hevc/REFERENCE.md` for precise scope.
+
+## Native alpha5 clean-package qualification (2026-12-05)
+
+The checksum-pinned 5a9b886 source passes a clean exported-checkout run of all
+356 Rust tests. Its alpha5 package also passes all 356 tests and both exact
+renderer gates in the clean official Arch chroot, with 320 dependency notices.
+The extracted executable works with a new HOME/nonexistent PATH for read-only
+help/fonts/Faces/diagnostics and has no Python payload or embedded RPATH.
+Current SPDX data in a private read-only namespace removes the package checker's
+stale Ubuntu-font identifier error; dynamic loader/tool warnings remain.
+The host package was not replaced. This qualifies a build and extracted runtime,
+not full installation/migration, additional codecs/profiles or physical playback.
+See `RUST_PACKAGE_QUALIFICATION.md` for artifact hash, environment and limits.
