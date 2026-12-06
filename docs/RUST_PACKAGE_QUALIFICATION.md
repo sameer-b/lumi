@@ -162,3 +162,54 @@ inspected; it does not justify production cutover yet.
   The candidate was installed only inside the build chroot for its checks;
   the host still runs the stable `lumi 0.2.0rc20-1` package. No production
   launcher/service/USB policy, user settings or physical panel operation changed.
+
+## Alpha6: fixed-point media and ten-bit preparation (2026-12-06)
+
+- Source: `deb3239bea6abbe431a915c6a017af8553569db8`, pinned in the separate
+  native recipe. Full-commit codeload SHA-256:
+  `d9c52faa9dd138cf8f3525b2be37ab7f78f1cb68da8b3aa6786774c9ca1b4779`.
+  NATIVE-INSTALL.md SHA-256 remains
+  `65ed14b301f8866ff68ee63428f1bfe181485b93be1325e0bb227489e96e0fb8`.
+- Command: `sudo extra-x86_64-build -r /var/lib/lumi-arch-qualification-20261205`,
+  from `/home/sam/dev/lumi-arch-alpha6.NMRvo2`. The official core/extra master
+  was synchronized and a clean disposable user copy built/check-tested it.
+  This includes the AV1, fixed-point scaler, HEVC Main10, AV1 ten-bit and
+  reordered-VFR duration corrections; it is not the older alpha5 source.
+- Build/check succeeded: all 377 workspace tests, 34 exact default RGBA/mask
+  comparisons and 8,160 exact font/unit/clock/metric pixel/wire comparisons.
+  Empty-profile diagnostics and desktop-file validation passed. The normally
+  ignored optimized-release staging test was separately run against the
+  extracted package executable and passed without launching an owner.
+- Package: `lumi-rust-0.3.0alpha6.gdeb3239-1-x86_64.pkg.tar.zst`, 9,978,237 bytes.
+  SHA-256: `c0b08934c427b1cfb3b042af09ffaee36dfb76a9d8eaf44927838fb72f72ae90`.
+  The artifact remains in the build directory above.
+- BUILDINFO records Rust 1:1.100.1-1, FreeType 2.15.0-1, HarfBuzz 15.2.0-1,
+  GCC/libgcc 16.2.1+r23+gd564253eb6c8-1. This is not a reproducible-byte claim.
+- Payload inspection found no .py/.pyc/.pyo, venv or site-packages entries.
+  It includes 334 dependency notice files plus their manifest. ELF NEEDED
+  entries are HarfBuzz, FreeType, libgcc_s, libm, libc and the dynamic loader;
+  no RPATH/RUNPATH or FFmpeg linkage was found. Generated GL binding panic
+  locations retain three /build paths, producing makepkg's srcdir warning;
+  these are source locations, not runtime resource or loader paths.
+- The extracted executable passes help, fonts, `face list` and read-only
+  system/desktop diagnostics with a new private HOME/XDG profile and
+  PATH=/nonexistent. No production profile/socket was used. The staged-release
+  test also verifies offline operation without a Python runtime.
+- Namcap's installed old SPDX identifier data still rejects Ubuntu-font-1.0.
+  Checking in a private user/mount namespace with the pinned official SPDX
+  3.27.0 identifier list produces no E records; the host list is unchanged.
+  Dynamic-loader/dlopen dependency warnings remain, as do the duplicated
+  font-library make-dependency warnings. checkpkg is skipped because there is
+  no official repository lumi-rust package to compare.
+- The host remains on lumi 0.2.0rc20-1. No native package install, service
+  handoff, USB-policy change or media/settings change was performed. The
+  existing owner now reports ready after a later host reboot; visible updates
+  remain unverified and the new read-only soak is still running.
+
+Durable local evidence is under `/home/sam/dev/lumi-qualification-20261206/`:
+alpha6-clean-build.log, alpha6-buildinfo.txt, alpha6-payload.txt,
+alpha6-elf-dynamic.txt, alpha6-pinned-spdx-namcap.log, alpha6-doctor.log,
+alpha6-fonts.log, alpha6-faces.log and alpha6-staging-test.log. This qualifies
+this build/extracted runtime; it does not complete installation/OS migration,
+full media/color/desktop parity, official repository acceptance or physical
+playback. All Python reference sources still need removal before the final PR.

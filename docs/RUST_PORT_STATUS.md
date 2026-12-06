@@ -1053,3 +1053,20 @@ No service handoff, settings/media change or new power/reset action was made.
 A fresh private eight-hour read-only performance monitor is running. Its first
 two samples are ready with no monitor errors; this is not a completed soak or
 proof of visible updates. See MAINTAINER_ISSUES.md and HARDWARE_VALIDATION.md.
+
+## Alpha6 package and clean-export checkpoint (2026-12-06)
+
+A clean Git export of the AV1 ten-bit integration passes all 377 workspace
+tests locked/offline, with every codec fixture tracked. Native alpha6 pinned to
+deb3239 then built in the synchronized official core/extra Arch chroot and
+passed the same 377 tests, 34 exact default renders, 8,160 exact pixel/wire
+comparisons, desktop validation and empty-profile diagnostics. The extracted
+binary passes help/fonts/Face listing/diagnostics with an empty PATH/private
+HOME and the explicit offline release-staging check. Its payload contains no
+Python and has no FFmpeg linkage or ELF RPATH/RUNPATH. There are 334 dependency
+notices plus a manifest. Pinned SPDX 3.27.0 removes the outdated namcap identifier
+error in a private namespace; loader/dlopen/tool warnings remain. Three generated
+GL panic-source paths explain the srcdir warning and are not runtime dependencies.
+See RUST_PACKAGE_QUALIFICATION.md for artifact hash, environment and limits.
+The host stable package/owner were not replaced. This is not full-port,
+physical-playback, reproducible-byte or official-repository acceptance evidence.
