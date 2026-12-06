@@ -879,3 +879,14 @@ zero/90-degree user rotation. These extend the 192 transcode captures to 204.
 Positioned composition passes 64 independent complete clipped/scaled/rotated
 video captures, and the full 73-test media suite passed after its integration.
 Matroska projection metadata and other arbitrary transforms remain gates.
+
+## Initial AV1 decoder qualification (external only)
+
+A separate project at `/home/sam/dev/lumi-av1-qualification` pins
+`rusty_av1d = 1.3.0` with default features disabled and only `bitdepth_8`.
+Its safe-API probe forbids owned unsafe code and matches independent FFmpeg
+I420 bytes for 54 displayed frames across two synthetic IVF clips. Stable and
+Rust 1.88 checks pass. No AV1 dependency or dispatch was added to Lumi yet.
+Bounded container/OBU guards, memory/progress limits, timestamps/hidden frames,
+grain, CFR/scale/preview captures, notices, audit and package qualification
+remain required before integration. This does not complete AV1 support.
