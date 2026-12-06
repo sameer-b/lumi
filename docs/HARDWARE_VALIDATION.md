@@ -6,6 +6,18 @@ not establish visible output, lower safe settle times, or a successful physical
 soak. Do not reboot, suspend, unplug or replace the active installation on an
 unattended maintainer's machine to manufacture evidence.
 
+## Latest owner state (2026-12-06)
+
+The installed Python rc20 owner reports ready after a later host reboot, with
+ROM 89 and a 480×480 panel. Continuing overlay transfers and some color replies
+appear in the journal. A native client reads the existing owner's ready state
+without launching another owner. This supersedes the earlier connecting/
+recovering-only observations for current transport state, while leaving the
+cause and visible-output recovery unproven. Do not interrupt the operating
+owner to repeat the prior recovery sequence. A fresh bounded eight-hour
+read-only observation is running; initial samples are ready and do not establish
+completed soak, visible playback, or native production-owner qualification.
+
 ## Current scope
 
 At the maintainer's request, deliberate unplug/replug testing is deferred and

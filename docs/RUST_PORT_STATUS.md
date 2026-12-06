@@ -7,6 +7,22 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- AV1 main-profile ten-bit preparation now uses the same precision-preserving
+  path as HEVC Main10. Twenty-one IVF/WebM/Matroska/MP4 inputs pass 126 complete
+  independent comparisons, including hidden/show-existing frames, film grain,
+  VFR, lossless gradients and a true display matrix. Native preview/cache
+  preparation and an isolated idle-window capture pass. Full workspace: 377
+  tests; strict Clippy, Rust 1.88 and headless checks pass. The dependency
+  versions are unchanged and notice collection remains 334 files.
+
+- Current hardware observation has changed: after a later host reboot, the
+  installed stable rc20 owner reports ready for ROM 89 / 480×480 and continues
+  sending overlay frames with some color replies. The native client reads the
+  same ready state without starting an owner. Visible output remains unverified.
+  A private bounded eight-hour read-only observation is running; initial two
+  samples are ready with no monitor errors, not a completed soak. Earlier
+  freeze/connecting-only statements below are historical observations.
+
 - Native HEVC Main10 now preserves ten-bit planes through scheduling,
   container rotation, resizing, preview conversion and positioned composition.
   Ninety independent complete comparisons cover fifteen sources, including
@@ -14,7 +30,7 @@ only qualified application and the panel's only production owner.
   and verified display matrices. Native preview/cache preparation and an
   isolated real-window preview pass. Full workspace: 373 tests; strict Clippy,
   Rust 1.88 and the headless build pass. HDR/exact RGB color, other profiles,
-  AV1 high bit depth, packaging and physical playback remain gates.
+  other profiles/metadata, packaging and physical playback remain gates.
 
 - Native AV1 main-profile 8-bit 4:2:0 decoding now passes 100 independent
   complete comparisons across IVF/WebM/Matroska/MP4, including hidden and
@@ -23,7 +39,7 @@ only qualified application and the panel's only production owner.
   The AV1 integration checkpoint passed 367 tests, strict Clippy, Rust 1.88 and the
   headless build. Current audit: zero known vulnerabilities, six unmaintained
   warnings (the AV1 graph adds paste). Native notices collect 334 files.
-  AV1 high bit depth, broader metadata, packaging and physical playback remain gates.
+  Other profiles/metadata, packaging and physical playback remain gates.
 
 - Native transcode scaling now uses the qualified fixed-point video sampler.
   All 192 complete resized/rotated AVC, HEVC, VP8 and VP9 captures match
@@ -1001,3 +1017,39 @@ See `rust/media/fixtures/hevc-main10/REFERENCE.md` for provenance/limits.
 Main10 does not imply HDR tone mapping or exact RGB preview color qualification.
 AV1 high bit depth, other profiles/metadata, cascaded/extreme scaling, broader
 fuzzing, current packaging and physical playback remain release gates.
+
+## AV1 ten-bit preparation and current owner state (2026-12-06)
+
+AV1 now enables the dependency's Rust bitdepth_8/bitdepth_16 paths while keeping
+all default assembly features disabled. The precision dispatcher reads owned
+u16 planes through the safe API, validates byte strides/extents and sample
+bounds, and passes them through the already qualified scheduling/rotation/
+resizing/position pipeline. A fixed-size 8→10-bit stream-change test verifies
+one latched error rather than mixed-format output; the legacy eight-bit decoder
+view still rejects ten-bit frames explicitly.
+
+Twenty-one source/container variants pass 126 independent complete comparisons,
+including ten-bit lossless gradients, hidden/show-existing frames, film grain,
+VFR, a true MP4 display matrix, odd projected widths, CFR and preview timing.
+First/animated preview plus leased H.264 preparation and decode checks pass for
+three combinations. The isolated grain WebM window was inspected. The capture
+harness now waits for pending file/device/picker jobs, after an earlier capture
+showed a dimmed busy window; this qualification-only change prevents overstating
+final preview readiness. The idle capture shows the preview and normal controls.
+
+The complete workspace passes 377 tests with the explicit optimized-release
+staging check ignored. Strict Clippy, Rust 1.88 and headless checks pass; native
+notice generation collects 334 files. Dependency versions/audit findings are
+unchanged (zero known vulnerabilities, six unmaintained warnings at the last
+fresh audit). HEVC Main10's preceding clean Git export passed all 373 tests
+locked/offline. Exact RGB preview color, HDR, other profiles/color metadata,
+current package install/upgrade and physical playback remain gates.
+
+A read-only hardware recheck found the installed stable owner now reporting
+ready after a later host reboot; continuing overlay transfers have some color
+replies. Native service-status attachment confirms the same state without
+launching another owner. The cause and visible-output recovery are unproven.
+No service handoff, settings/media change or new power/reset action was made.
+A fresh private eight-hour read-only performance monitor is running. Its first
+two samples are ready with no monitor errors; this is not a completed soak or
+proof of visible updates. See MAINTAINER_ISSUES.md and HARDWARE_VALIDATION.md.

@@ -47,7 +47,9 @@ impl<R: Read + Seek> PrecisionFrames<R> {
 impl<R: Read + Seek> Iterator for PrecisionFrames<R> {
     type Item = io::Result<Frame<crate::precision::Pixels>>;
     fn next(&mut self) -> Option<Self::Item> {
-        if let Driver::Hevc(frames) = &mut self.inner.driver {
+        if let Driver::Av1(frames) = &mut self.inner.driver {
+            frames.next_native()
+        } else if let Driver::Hevc(frames) = &mut self.inner.driver {
             frames.next_native()
         } else {
             self.inner.next().map(|frame| {

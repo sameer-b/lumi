@@ -155,14 +155,19 @@ impl eframe::App for Desktop {
     fn update(&mut self, context: &egui::Context, _: &mut eframe::Frame) {
         self.draw(context);
         #[cfg(feature = "desktop-qualification")]
+        let capture_idle = !self.controller.device_busy()
+            && !self.controller.files_busy()
+            && !self.picker.is_busy();
+        #[cfg(feature = "desktop-qualification")]
         if let Some(capture) = &mut self.capture {
             capture.tick(
                 context,
-                if self.page == Some(Page::Media) {
-                    self.media.preview_ready()
-                } else {
-                    self.controller.gallery.is_some() && self.texture.is_some()
-                },
+                capture_idle
+                    && if self.page == Some(Page::Media) {
+                        self.media.preview_ready()
+                    } else {
+                        self.controller.gallery.is_some() && self.texture.is_some()
+                    },
             );
         }
     }

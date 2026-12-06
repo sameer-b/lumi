@@ -5,9 +5,18 @@ use std::io::Cursor;
 fn cases() -> Vec<serde_json::Value> {
     serde_json::from_str(include_str!("../../fixtures/hevc-main10/reference.json")).unwrap()
 }
+fn av1_cases() -> Vec<serde_json::Value> {
+    let mut cases: Vec<serde_json::Value> =
+        serde_json::from_str(include_str!("../../fixtures/av1-main10/reference.json")).unwrap();
+    for case in &mut cases {
+        case["source_dir"] = serde_json::json!("av1-main10");
+    }
+    cases
+}
 fn input(case: &serde_json::Value) -> Vec<u8> {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("fixtures/hevc-main10")
+        .join("fixtures")
+        .join(case["source_dir"].as_str().unwrap_or("hevc-main10"))
         .join(case["file"].as_str().unwrap());
     let bytes = std::fs::read(path).unwrap();
     assert_eq!(
@@ -16,10 +25,7 @@ fn input(case: &serde_json::Value) -> Vec<u8> {
     );
     bytes
 }
-#[test]
-fn main10_decoded_precision_timing_and_crops_match_15_independent_captures() {
-    let cases = cases();
-    assert_eq!(cases.len(), 15);
+fn check_decoded(cases: Vec<serde_json::Value>) {
     for case in cases {
         let decoder = PrecisionFrames::open(Cursor::new(input(&case))).unwrap();
         assert_eq!(
@@ -46,12 +52,9 @@ fn main10_decoded_precision_timing_and_crops_match_15_independent_captures() {
             }
         }
         assert_eq!(serde_json::json!(pts), case["pts"], "{}", case["file"]);
-        assert_eq!(
-            serde_json::json!(durations),
-            case["durations"],
-            "{}",
-            case["file"]
-        );
+        if let Some(expected) = case.get("durations") {
+            assert_eq!(serde_json::json!(durations), *expected, "{}", case["file"]);
+        }
         assert_eq!(
             format!("{:x}", hash.finalize()),
             case["decoded_sha256"],
@@ -59,6 +62,18 @@ fn main10_decoded_precision_timing_and_crops_match_15_independent_captures() {
             case["file"]
         );
     }
+}
+#[test]
+fn main10_decoded_precision_timing_and_crops_match_15_independent_captures() {
+    let cases = cases();
+    assert_eq!(cases.len(), 15);
+    check_decoded(cases);
+}
+#[test]
+fn av1_ten_bit_decoded_planes_and_timing_match_21_independent_captures() {
+    let cases = av1_cases();
+    assert_eq!(cases.len(), 21);
+    check_decoded(cases);
 }
 fn prepared<'a>(
     bytes: &'a [u8],
@@ -106,9 +121,8 @@ fn prepared<'a>(
         _ => unreachable!(),
     }
 }
-#[test]
-fn main10_preparation_matches_75_independent_complete_outputs() {
-    for case in cases() {
+fn check_prepared(cases: Vec<serde_json::Value>) {
+    for case in cases {
         let bytes = input(&case);
         for kind in ["cfr", "preview", "scaled", "position", "position_odd"] {
             let mut hash = Sha256::new();
@@ -137,12 +151,17 @@ fn main10_preparation_matches_75_independent_complete_outputs() {
 }
 
 #[test]
-fn main10_preview_and_leased_native_encoding_keep_geometry_and_frame_counts() {
+fn main10_preparation_matches_75_independent_complete_outputs() {
+    check_prepared(cases());
+}
+#[test]
+fn av1_ten_bit_preparation_matches_105_independent_complete_outputs() {
+    check_prepared(av1_cases());
+}
+fn check_preview(cases: &[serde_json::Value], root: &std::path::Path, names: &[&str]) {
     let directory = tempfile::tempdir().unwrap();
     let cache = crate::cache::ConversionCache::new(directory.path().join("cache"));
-    let cases = cases();
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/hevc-main10");
-    for name in ["gradient.mp4", "crop.mkv", "rotate90.mp4"] {
+    for &name in names {
         let case = cases.iter().find(|case| case["file"] == name).unwrap();
         let bytes = input(case);
         let image = crate::position::ImageSource::read_video(Cursor::new(&bytes)).unwrap();
@@ -170,6 +189,24 @@ fn main10_preview_and_leased_native_encoding_keep_geometry_and_frame_counts() {
             case["prepared"]["cfr"]["bytes"].as_u64().unwrap() / (display[0] * display[1] * 3 / 2)
         );
     }
+}
+#[test]
+fn main10_preview_and_leased_native_encoding_keep_geometry_and_frame_counts() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/hevc-main10");
+    check_preview(
+        &cases(),
+        &root,
+        &["gradient.mp4", "crop.mkv", "rotate90.mp4"],
+    );
+}
+#[test]
+fn av1_ten_bit_preview_and_leased_encoding_keep_geometry_and_counts() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/av1-main10");
+    check_preview(
+        &av1_cases(),
+        &root,
+        &["lossless.ivf", "grain.webm", "rotate90.mp4"],
+    );
 }
 #[test]
 fn eight_bit_decoder_view_rejects_ten_bit_without_silent_quantization() {

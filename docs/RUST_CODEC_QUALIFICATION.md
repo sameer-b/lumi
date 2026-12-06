@@ -5,6 +5,15 @@ for the installed app's complete media conversion pipeline.
 
 ## Current implementation
 
+- AV1 main-profile ten-bit input now preserves u16 source planes through the
+  shared scheduler and transforms. Twenty-one IVF/WebM/Matroska/MP4 sources
+  pass 126 complete independent decoded/timing/preparation comparisons,
+  including film grain, hidden/show-existing frames and lossless gradients.
+  Native preview/cache preparation and an isolated idle-window capture pass.
+  Precision changes fail once; the eight-bit API does not silently quantize.
+  See `rust/media/fixtures/av1-main10/REFERENCE.md`. HDR, other profiles/chroma,
+  exact RGB preview color, broader metadata and physical playback remain gates.
+
 - HEVC Main10 is integrated through an internal precision-preserving frame view,
   generic CFR scheduling, u16 container rotation and qualified final conversion.
   Ninety complete independent comparisons cover fifteen MP4/Matroska sources,

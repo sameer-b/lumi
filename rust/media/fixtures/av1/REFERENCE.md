@@ -16,7 +16,9 @@ Five sequences each have IVF, WebM, Matroska and MP4 variants (20 sources):
 
 All use yuv420p. The four container variants are codec-copy remuxes of each
 IVF source. The rejected subdirectory contains one-frame 64×64 AV1 Main10 and
-monochrome sources, used to verify clean rejection rather than pixel parity.
+monochrome sources, used to verify clean rejection by the eight-bit decoder
+view. Ten-bit app preparation is now separately qualified in `../av1-main10`;
+monochrome remains unsupported.
 
 Each accepted source has a complete decoded I420 hash and displayed timestamp
 vector captured with `-fps_mode passthrough`. Four additional complete hashes
@@ -29,7 +31,7 @@ native preview and leased H.264 preparation, then decode the result to check
 geometry and frame count.
 
 The pinned rusty_av1d 1.3.0 dependency disables default features and enables
-only bitdepth_8. Its no-assembly build uses Rust decoding; Lumi calls the safe
+bitdepth_8 and bitdepth_16; only the eight-bit path is exercised by this corpus. Its no-assembly build uses Rust decoding; Lumi calls the safe
 Rust API and adds no owned unsafe implementation. Input is bounded to 512 MiB,
 200,000 packets and 16 MiB per packet; each packet has at most 4,096 checked
 low-overhead OBUs. Packet extents, eight-byte LEB128 lengths, forbidden/reserved
@@ -54,7 +56,7 @@ commit. The whole upstream safe-API source is retained as notice evidence.
 The atomig-macro archive omits its licenses; both are supplied from its pinned
 source commit with identity/checksum validation.
 
-This qualifies the captured domain. High bit depth/HDR, other profiles/chroma,
+This qualifies the captured domain. HDR, other profiles/chroma,
 odd or changing sizes, explicit chroma/color metadata, arbitrary transforms,
 fragmented MP4, Matroska lacing/encryption, malformed-input fuzzing, installation
 and physical playback remain separate gates.

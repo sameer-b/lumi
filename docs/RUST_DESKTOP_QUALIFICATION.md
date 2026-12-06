@@ -121,3 +121,14 @@ inspected. Its profile/socket were isolated and owner startup was disabled.
 Local evidence is `lumi-qualification-20261205/hevc-main10-desktop/video.png`.
 This complements the complete I420 timing/scaling references; it does not prove
 exact RGB preview color, HDR handling or physical playback.
+
+## AV1 ten-bit idle preview (2026-12-06)
+
+The public synthetic `av1-main10/grain.webm` passed isolated real-window preview.
+The first capture caught a dimmed Working state despite an available video
+frame. The qualification gate now also waits for file/device/picker jobs to
+finish. The fresh `av1-ten-bit-desktop-ready/video.png` capture was inspected:
+the video, overlay and normal framing controls are visible without the busy
+modal. Both artifacts remain under the private local qualification directory;
+no owner was started and no settings/device command was issued. This proves
+window readiness for this clip, not exact RGB color or physical playback.

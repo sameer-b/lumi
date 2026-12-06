@@ -2,6 +2,7 @@
 use crate::{
     decode::Frame,
     mp4_source::{MAX_SAMPLE_BYTES, Movie, Sample, VideoCodec},
+    precision::{Pixels, TenFrame},
 };
 use rusty_av1d::{
     Rav1dError,
@@ -90,12 +91,12 @@ pub(crate) fn config(bytes: &[u8]) -> io::Result<crate::mp4_source::DecoderParam
     if !(4..=256 * 1024).contains(&bytes.len())
         || bytes[0] != 0x81
         || bytes[1] >> 5 != 0
-        || bytes[2] & 0x7f != 0x0c
+        || bytes[2] & 0x3f != 0x0c
         || bytes[3] & 0xe0 != 0
         || (bytes[3] & 0x10 == 0 && bytes[3] & 15 != 0)
     {
         return Err(invalid(
-            "Only bounded 8-bit 4:2:0 main-profile AV1 configuration is qualified.",
+            "Only bounded 8/10-bit 4:2:0 main-profile AV1 configuration is qualified.",
         ));
     }
     let data = &bytes[4..];
@@ -179,6 +180,7 @@ pub(crate) struct Frames<R> {
     index: usize,
     pending: bool,
     previous: Option<i64>,
+    precision: Option<u8>,
     shown: usize,
     deadline: Instant,
     done: bool,
@@ -246,6 +248,7 @@ impl<R: Read + Seek> Frames<R> {
             index: 0,
             pending: false,
             previous: None,
+            precision: None,
             shown: 0,
             deadline: Instant::now() + Duration::from_secs(600),
             done: false,
@@ -254,14 +257,20 @@ impl<R: Read + Seek> Frames<R> {
     pub(crate) fn movie(&self) -> &Movie {
         &self.movie
     }
-    fn output(&mut self, picture: &Picture) -> io::Result<Option<Frame>> {
+    fn output(&mut self, picture: &Picture) -> io::Result<Option<Frame<Pixels>>> {
+        let depth = picture
+            .bits_per_component()
+            .ok_or_else(|| invalid("AV1 output has no sample precision."))?
+            .0;
         if picture.width() != u32::from(self.movie.width)
             || picture.height() != u32::from(self.movie.height)
-            || picture.bit_depth() != 8
+            || !matches!(depth, 8 | 10)
+            || self.precision.is_some_and(|previous| previous != depth)
             || picture.pixel_layout() != PixelLayout::I420
         {
             return Err(invalid("AV1 decoder output dimensions or format changed."));
         }
+        self.precision = Some(depth);
         let pts = picture
             .timestamp()
             .ok_or_else(|| invalid("AV1 output lacks a timestamp."))?;
@@ -284,7 +293,7 @@ impl<R: Read + Seek> Frames<R> {
             timescale: self.movie.timescale,
         }))
     }
-    fn frame(&mut self) -> io::Result<Option<Frame>> {
+    fn frame(&mut self) -> io::Result<Option<Frame<Pixels>>> {
         // Each packet may contain hidden updates, but progress must be bounded.
         let mut attempts = 0_usize;
         loop {
@@ -351,13 +360,72 @@ fn codec_error(error: Rav1dError) -> io::Error {
         invalid(error)
     }
 }
-fn pixels(picture: &Picture) -> io::Result<YuvFrame> {
+fn pixels(picture: &Picture) -> io::Result<Pixels> {
+    if picture
+        .bits_per_component()
+        .is_some_and(|depth| depth.0 == 8)
+    {
+        return eight_pixels(picture).map(Pixels::Eight);
+    }
+    let width = usize::try_from(picture.width()).map_err(invalid)?;
+    let height = usize::try_from(picture.height()).map_err(invalid)?;
+    let plane = |component, divisor: usize| -> io::Result<Vec<u16>> {
+        let width = width / divisor;
+        let height = height / divisor;
+        let stride = usize::try_from(picture.stride(component)).map_err(invalid)?;
+        if stride
+            < width
+                .checked_mul(2)
+                .ok_or_else(|| invalid("AV1 ten-bit width overflow."))?
+        {
+            return Err(invalid("AV1 ten-bit stride is too short."));
+        }
+        let data = picture.plane(component);
+        let mut output = Vec::with_capacity(width * height);
+        for row in 0..height {
+            let start = row
+                .checked_mul(stride)
+                .ok_or_else(|| invalid("AV1 ten-bit stride overflow."))?;
+            let end = start
+                .checked_add(
+                    width
+                        .checked_mul(2)
+                        .ok_or_else(|| invalid("AV1 ten-bit row overflow."))?,
+                )
+                .ok_or_else(|| invalid("AV1 ten-bit extent overflow."))?;
+            for bytes in data
+                .get(start..end)
+                .ok_or_else(|| invalid("AV1 ten-bit plane is truncated."))?
+                .as_chunks::<2>()
+                .0
+            {
+                let value = u16::from_ne_bytes(*bytes);
+                if value > 1023 {
+                    return Err(invalid("AV1 ten-bit sample exceeds its precision."));
+                }
+                output.push(value);
+            }
+        }
+        Ok(output)
+    };
+    Ok(Pixels::Ten(TenFrame {
+        width,
+        height,
+        y: plane(Plane::Y, 1)?,
+        u: plane(Plane::U, 2)?,
+        v: plane(Plane::V, 2)?,
+    }))
+}
+fn eight_pixels(picture: &Picture) -> io::Result<YuvFrame> {
     let width = usize::try_from(picture.width()).map_err(invalid)?;
     let height = usize::try_from(picture.height()).map_err(invalid)?;
     let plane = |component, divisor: usize| -> io::Result<Vec<u8>> {
         let width = width / divisor;
         let height = height / divisor;
         let stride = usize::try_from(picture.stride(component)).map_err(invalid)?;
+        if stride < width {
+            return Err(invalid("AV1 eight-bit stride is too short."));
+        }
         let data = picture.plane(component);
         let mut output = Vec::with_capacity(width * height);
         for row in 0..height {
@@ -384,9 +452,8 @@ fn pixels(picture: &Picture) -> io::Result<YuvFrame> {
         v: plane(Plane::V, 2)?,
     })
 }
-impl<R: Read + Seek> Iterator for Frames<R> {
-    type Item = io::Result<Frame>;
-    fn next(&mut self) -> Option<Self::Item> {
+impl<R: Read + Seek> Frames<R> {
+    pub(crate) fn next_native(&mut self) -> Option<io::Result<Frame<Pixels>>> {
         if self.done {
             return None;
         }
@@ -401,6 +468,18 @@ impl<R: Read + Seek> Iterator for Frames<R> {
                 Some(Err(error))
             }
         }
+    }
+}
+impl<R: Read + Seek> Iterator for Frames<R> {
+    type Item = io::Result<Frame>;
+    fn next(&mut self) -> Option<Self::Item> {
+        self.next_native().map(|frame| {
+            let result = frame.and_then(|frame| frame.try_map(Pixels::into_eight));
+            if result.is_err() {
+                self.done = true;
+            }
+            result
+        })
     }
 }
 #[cfg(test)]
@@ -624,6 +703,7 @@ mod tests {
     fn configuration_and_unqualified_formats_fail_cleanly() {
         let valid = [0x81, 0, 0x0c, 0];
         assert!(config(&valid).is_ok());
+        assert!(config(&[0x81, 0, 0x4c, 0]).is_ok());
         for length in 0..4 {
             assert!(config(&valid[..length]).is_err());
         }
@@ -631,7 +711,6 @@ mod tests {
             (0, 1),
             (0, 0x82),
             (1, 0x20),
-            (2, 0x4c),
             (2, 0x1c),
             (2, 0),
             (2, 0x0d),
@@ -673,5 +752,25 @@ mod tests {
         frames.deadline = Instant::now().checked_sub(Duration::from_secs(1)).unwrap();
         assert!(frames.next().unwrap().is_err());
         assert!(frames.next().is_none());
+    }
+    #[test]
+    fn changing_stream_precision_latches_before_mixed_frame_preparation() {
+        let eight = include_bytes!("../fixtures/av1/basic.ivf");
+        let ten = include_bytes!("../fixtures/av1-main10/basic.ivf");
+        let mut source = eight[..32].to_vec();
+        source[24..28].copy_from_slice(&2_u32.to_le_bytes());
+        for (pts, bytes) in [eight.as_slice(), ten.as_slice()].into_iter().enumerate() {
+            let length = u32::from_le_bytes(bytes[32..36].try_into().unwrap()) as usize;
+            source.extend_from_slice(&u32::try_from(length).unwrap().to_le_bytes());
+            source.extend_from_slice(&u64::try_from(pts).unwrap().to_le_bytes());
+            source.extend_from_slice(&bytes[44..44 + length]);
+        }
+        let mut frames = Frames::open(Cursor::new(source)).unwrap();
+        assert!(matches!(
+            frames.next_native().unwrap().unwrap().pixels,
+            Pixels::Eight(_)
+        ));
+        assert!(frames.next_native().unwrap().is_err());
+        assert!(frames.next_native().is_none());
     }
 }
