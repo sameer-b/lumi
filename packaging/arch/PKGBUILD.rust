@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: 0BSD
+# Maintainer: Lumi contributors <https://github.com/sameer-b/lumi>
+# Native qualification candidate; not an accepted official Arch package.
+pkgname=lumi-rust
+pkgver=0.3.0alpha5.g5a9b886
+pkgrel=1
+pkgdesc='Native Rust qualification build of Lumi USB LCD panel controls and Face editor'
+arch=('x86_64')
+url='https://github.com/sameer-b/lumi'
+license=('GPL-3.0-or-later AND OFL-1.1 AND Ubuntu-font-1.0')
+depends=('libgcc' 'glibc' 'libx11' 'libxcursor' 'libxi' 'libxrandr'
+         'libxkbcommon-x11' 'wayland' 'libglvnd' 'systemd' 'dbus' 'xdg-desktop-portal' 'freetype2' 'harfbuzz')
+makedepends=('cargo' 'pkgconf' 'freetype2' 'harfbuzz')
+checkdepends=('desktop-file-utils' 'ttf-dejavu')
+optdepends=('lm_sensors: additional hardware temperature metrics'
+            'nvidia-utils: NVIDIA telemetry through nvidia-smi'
+            'xdg-desktop-portal-gtk: file picker backend when the desktop has none')
+provides=('lumi')
+conflicts=('lumi')
+options=('!lto' '!debug')
+_commit=5a9b8867ea683285d36a79141927617d70bebd03
+source=("lumi-$_commit.tar.gz::https://codeload.github.com/sameer-b/lumi/tar.gz/$_commit"
+        'NATIVE-INSTALL.md')
+sha256sums=('ce2f391614240d113f461e5d428e1a3b04571e29c2dbfa85ce99cfc9808d19c6'
+            '65ed14b301f8866ff68ee63428f1bfe181485b93be1325e0bb227489e96e0fb8')
+
+prepare() {
+  cd "lumi-$_commit"
+  cargo fetch --locked --target "$CARCH-unknown-linux-gnu"
+}
+
+build() {
+  cd "lumi-$_commit"
+  cargo build --release --locked --offline -p lumi-app
+  cargo metadata --locked --offline --format-version 1 \
+    --filter-platform "$CARCH-unknown-linux-gnu" > "$srcdir/native-metadata.json"
+  cargo tree --locked --offline -p lumi-app --target "$CARCH-unknown-linux-gnu" \
+    --edges normal,build --prefix none --format '{p}' > "$srcdir/native-dependencies.txt"
+  local _notice_stage
+  _notice_stage=$(mktemp -d "$srcdir/lumi-notices.XXXXXX")
+  cargo run --locked --offline -p lumi-build-tools -- licenses \
+    --metadata "$srcdir/native-metadata.json" --tree "$srcdir/native-dependencies.txt" \
+    --output "$_notice_stage/notices"
+  echo "$_notice_stage/notices" > "$srcdir/native-notices-path"
+}
+
+check() {
+  cd "lumi-$_commit"
+  cargo test --locked --offline --workspace --all-features
+  cargo run --release --locked --offline -p lumi-renderer --example compare_reference -- \
+    src/lumi/face_data rust/renderer/fixtures/reference "$srcdir/native-render-reference"
+  cargo run --release --locked --offline -p lumi-renderer --example compare_font_variants -- \
+    src/lumi/face_data "$srcdir/native-font-variants.json"
+  local _binary="${CARGO_TARGET_DIR:-$PWD/target}/release/lumi-rust"
+  mkdir -p "$srcdir/native-empty-home"
+  HOME="$srcdir/native-empty-home" "$_binary" --help
+  HOME="$srcdir/native-empty-home" "$_binary" doctor --desktop --no-device --system-only
+  desktop-file-validate packaging/arch/lumi.desktop
+}
+
+package() {
+  cd "lumi-$_commit"
+  local _binary="${CARGO_TARGET_DIR:-$PWD/target}/release/lumi-rust"
+  install -Dm755 "$_binary" "$pkgdir/usr/bin/lumi"
+  install -Dm644 packaging/arch/lumi.desktop "$pkgdir/usr/share/applications/lumi.desktop"
+  install -Dm644 packaging/arch/lumi.service "$pkgdir/usr/lib/systemd/user/lumi.service"
+  install -Dm644 packaging/arch/70-lumi.rules "$pkgdir/usr/lib/udev/rules.d/70-lumi.rules"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 src/lumi/font_data/*-OFL.txt -t "$pkgdir/usr/share/licenses/$pkgname/fonts/"
+  local _notices
+  read -r _notices < "$srcdir/native-notices-path"
+  install -dm755 "$pkgdir/usr/share/licenses/$pkgname/dependencies"
+  cp -a "$_notices/." "$pkgdir/usr/share/licenses/$pkgname/dependencies/"
+  install -Dm644 "$srcdir/NATIVE-INSTALL.md" "$pkgdir/usr/share/doc/$pkgname/NATIVE-INSTALL.md"
+  install -Dm644 docs/RUST_PORT_STATUS.md "$pkgdir/usr/share/doc/$pkgname/RUST_PORT_STATUS.md"
+}

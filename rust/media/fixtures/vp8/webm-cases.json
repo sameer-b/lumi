@@ -1,0 +1,68 @@
+[
+  {
+    "name": "vp8-5fps",
+    "width": 48,
+    "height": 32
+  },
+  {
+    "name": "vp8-24fps",
+    "width": 48,
+    "height": 32
+  },
+  {
+    "name": "vp8-30fps",
+    "width": 48,
+    "height": 32
+  },
+  {
+    "name": "vp8-60fps",
+    "width": 48,
+    "height": 32
+  },
+  {
+    "name": "vp8-vfr",
+    "width": 48,
+    "height": 32
+  },
+  {
+    "name": "vp8-altref",
+    "width": 96,
+    "height": 64
+  },
+  {
+    "name": "vp8-24fps-no-default",
+    "width": 48,
+    "height": 32
+  },
+  {
+    "name": "vp8-vfr-no-default",
+    "width": 48,
+    "height": 32
+  },
+  {
+    "name": "vp8-5fps-no-default",
+    "width": 48,
+    "height": 32
+  },
+  {
+    "name": "vp8-30fps-no-default",
+    "width": 48,
+    "height": 32
+  },
+  {
+    "name": "vp8-60fps-no-default",
+    "width": 48,
+    "height": 32
+  },
+  {
+    "name": "vp8-audio",
+    "width": 48,
+    "height": 32
+  },
+  {
+    "name": "vp8-matroska",
+    "width": 48,
+    "height": 32,
+    "extension": "mkv"
+  }
+]

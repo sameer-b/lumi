@@ -1,0 +1,39 @@
+[package]
+name = "lumi-app"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Native Lumi executable under parity qualification"
+
+[[bin]]
+name = "lumi-rust"
+path = "src/main.rs"
+
+[features]
+default = ["desktop", "community-network"]
+desktop = ["dep:lumi-ui","lumi-ui/desktop"]
+community-network = ["desktop","lumi-ui/community-network"]
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+libc = "0.2"
+tempfile = "3"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+signal-hook = "0.3"
+lumi-device = { path = "../device" }
+lumi-face-core = { path = "../face-core" }
+lumi-setup = { path = "../setup" }
+lumi-settings = { path = "../settings" }
+lumi-sensors = { path = "../sensors" }
+lumi-service = { path = "../service" }
+lumi-renderer = { path = "../renderer" }
+lumi-media = { path = "../media" }
+lumi-diagnostics = { path = "../diagnostics" }
+lumi-ui = { path = "../ui", optional = true }
+
+
+[lints]
+workspace = true

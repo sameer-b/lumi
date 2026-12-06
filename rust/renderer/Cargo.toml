@@ -1,0 +1,28 @@
+[package]
+name = "lumi-renderer"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Rust pixel renderer for Lumi portable Face documents"
+
+[dependencies]
+lumi-resample = { path = "../resample" }
+freetype-rs = "=0.38.0"
+harfbuzz_rs = { version = "=3.0.1", default-features = false }
+unicode-bidi = "=0.3.18"
+unicode-script = "=0.5.9"
+libc = "0.2"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+lumi-face-core = { path = "../face-core" }
+lumi-protocol = { path = "../protocol" }
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+lumi-sensors = { path = "../sensors" }
+serde_json = "1"
+sha2 = "0.10"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+tempfile = "3"

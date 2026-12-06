@@ -1,0 +1,164 @@
+# Native Arch package qualification
+
+The separate `packaging/arch/PKGBUILD.rust` builds the Rust rewrite as a
+qualification candidate. It does not replace the stable recipe yet and has not
+been accepted into an official Arch repository. No native candidate has been installed on the host. Some chroot checks install
+into the disposable build copy; the host Lumi service, launcher, USB policy and
+panel remain untouched.
+
+## Recorded build
+
+- Source: `2b1fe314dc13e51b5120fd9d62f2e3bdadc3d431`, downloaded from the fork's
+  commit-pinned codeload archive and verified against the recipe checksum.
+- Command: `makepkg --nodeps --noconfirm`, in a new temporary build directory,
+  with an existing Cargo cache/target directory. Dependencies were already
+  available; this is not yet a clean-chroot or clean-OS qualification.
+- Native default desktop executable and offline notice collector built with the
+  lockfile. All 264 workspace tests passed (one separately exercised release
+  staging test is normally ignored). Desktop entry validation and empty-profile
+  native diagnostics passed. Community TLS qualification is not enabled in the
+  release binary; the offline examples remain available.
+- Package: `lumi-rust-0.3.0alpha1.g2b1fe31-1-x86_64.pkg.tar.zst`, 9,071,093 bytes.
+  SHA-256: `8186854f5acf3fa843c6b984d7126b101f1faacb7f384928d61a253908236ebc`.
+- Payload: native executable, embedded resources, systemd unit/USB policy,
+  desktop entry, documentation, bundled-font licenses, and 295 component notice
+  files plus their manifest. Inspection found no `.py`, `.pyc`, `.pyo`, venv,
+  or `site-packages` payload.
+- The extracted executable passed help, fonts, Face listing, and desktop/system
+  diagnostics with `PATH` pointing to a nonexistent directory, a temporary HOME,
+  and a working directory outside the checkout. No serial device was opened.
+
+## Alpha 2 refresh
+
+- Source: `e8a164d099552302823bdff966c2c4f2f7ac9541`, checksum-pinned
+  codeload archive, built in a fresh temporary directory with the existing
+  Cargo cache/target. This remains a host build, not a clean-chroot check.
+- `makepkg --nodeps --noconfirm` passed, including all 295 workspace tests,
+  desktop entry validation and empty-profile diagnostics. The build includes
+  bounded Matroska AVC, animated media previews, native file pickers and the
+  patched ZIP dependency. Later GIF disposal fixes are not in this package.
+- Package: `lumi-rust-0.3.0alpha2.ge8a164d-1-x86_64.pkg.tar.zst`,
+  9,387,397 bytes, SHA-256
+  `27278be34528ca81d22f5efd741ee1f1f1162c18913a3bf62e1a4edeaa7bcbf9`.
+- Extracted payload: no Python source/bytecode, venv or site-packages;
+  298 dependency notice/manifest files. Help and desktop/system diagnostics
+  passed with a new HOME and a nonexistent PATH, without opening the panel.
+- The new chooser dynamically loads system D-Bus and uses the desktop portal.
+  Both runtime dependencies are declared; desktop-specific portal backend
+  guidance is included. Host namcap still reports the previously documented
+  stale Ubuntu-font-1.0 SPDX error and dynamic-library/tool warnings. This
+  refresh did not re-run the current-SPDX namespace workaround.
+- No package was installed; the stable application remains the production owner.
+
+## Alpha 3 refresh
+
+- Source: `24a4de22ffa9c005c1113a2cea7d9ace9792d4d6`, pinned archive with
+  verified checksum. A fresh host build passed all 317 workspace tests,
+  desktop entry validation and empty-profile diagnostics. This includes
+  corrected renderer compositing/corners, bounded GIF disposal/color handling,
+  VP8 IVF/WebM/Matroska, and the shared CFR selector.
+- Package: `lumi-rust-0.3.0alpha3.g24a4de2-1-x86_64.pkg.tar.zst`,
+  9,493,163 bytes, SHA-256
+  `c87074c17e444ec5bef31e2f62ac53896c2c20dd84cb89ecb5d4c0c9a6408279`.
+- Extracted payload has no Python source/bytecode, venv or site-packages;
+  299 dependency notice/manifest files include the VP8 decoder's BSD notice.
+  Help and desktop/system diagnostics pass with a new HOME and nonexistent
+  PATH. The package was not installed and opened no serial device.
+- Clean-chroot/install/upgrade and physical qualification remain open. The
+  previously recorded host namcap/SPDX-data limitation was not requalified in
+  this refresh. Community HTTPS is still default-off in this pinned candidate.
+
+## Alpha 4 refresh and clean Arch build
+
+- Source: `4fe07cb2d8c6ad7c1aabbd3406d5e2d1d008301f`, archive SHA-256
+  `621312749c6580c19b1b3d9cd7c16246528d7f897348295ce7891afa41d07b14`.
+  This includes default explicit-refresh HTTPS, exact native fonts, bounded
+  rendering caches and shared image sampling/cache revision 4.
+- Both the host build and a new devtools `extra-x86_64-build` chroot passed all
+  331 Rust tests, exact equality for 34 reference RGBA/mask frames and 8,160
+  font/unit/clock/metric pixel/payload cases, desktop validation and isolated
+  diagnostics. The chroot used only official core/extra repositories, baseline
+  x86_64 flags, Rust 1.100.1, GCC 16.2.1, FreeType 2.15.0 and HarfBuzz 15.2.0.
+- Preferred clean-chroot artifact:
+  `lumi-rust-0.3.0alpha4.g4fe07cb-1-x86_64.pkg.tar.zst`, 9,094,578 bytes,
+  SHA-256 `cde3eb00732ecabf6e87cf368c0677bf429b032ddb4db4a21d2664b93e13d8b4`.
+  The host artifact is 10,488,402 bytes, SHA-256
+  `c24f68607f879ddb6c3c08620a444ecf2c71ed210b0e2a5ad5f2fa8a064224d4`.
+  Different host build settings produced different artifacts; this is not a
+  byte-reproducibility claim.
+- The package was installed only inside the build chroot for namcap. Extracted
+  clean-chroot help and no-device desktop/system diagnostics passed with a new
+  HOME and nonexistent PATH. No Python source/bytecode, venv or site-packages
+  appear in the payload. Its 318 dependency notice/manifest files include the
+  shared sampler attribution; no development RPATH/RUNPATH is present.
+- Clean-chroot namcap still reports the valid Ubuntu-font-1.0 identifier as
+  unknown because its identifier data is stale. A read-only private mount
+  namespace using official SPDX 3.27.0 identifiers removes that error; only
+  the expected dynamic-library/tool warnings remain. Neither host nor chroot
+  license data was changed. checkpkg has no repository version to compare
+  because lumi-rust is not an official repository package.
+- No package was installed on the host and no serial device was opened. Host
+  production activation, upgrade/migration and physical-panel qualification
+  remain open. The frozen panel has not been represented as recovered.
+
+## Host checker findings
+
+Static ELF scanning reports dynamically loaded display libraries and invoked
+systemd tools as potentially unused. They remain runtime dependencies. `libgcc`
+was selected using the actual installed owner of `libgcc_s.so.1`.
+
+The host `licenses` database is version `20240728`; it lacks
+`Ubuntu-font-1.0`, which is a valid identifier in the
+[official SPDX list](https://spdx.org/licenses/Ubuntu-font-1.0.html). An isolated
+read-only namespace with current official SPDX identifiers removes this stale
+checker-data error. The host license database was not changed. Namcap still
+reports the expected dynamic-library/tool and ELF-loader warnings; no unresolved
+error remains with current SPDX data. Full notice text, including GUI font
+licenses, is preserved in the package.
+
+## Remaining release gates
+
+Full feature/visual/media parity, broader codecs, physical panel playback and
+recovery, installer OS activation and migration, clean-chroot/package install and
+upgrade/rollback, final Python source removal, and release signing remain open.
+The native package result proves an interpreter-free artifact can be built and
+inspected; it does not justify production cutover yet.
+
+## Alpha 5 clean-chroot refresh (2026-12-05)
+
+- Source `5a9b8867ea683285d36a79141927617d70bebd03`; commit-pinned codeload
+  archive SHA-256
+  `ce2f391614240d113f461e5d428e1a3b04571e29c2dbfa85ce99cfc9808d19c6`.
+  The source includes all six synthetic HEVC MP4 fixtures despite the broad
+  media ignore rule. A separate clean exported checkout passed all 356 tests.
+- `extra-x86_64-build` used the existing clean official core/extra Arch chroot,
+  synchronized before building. The build passed all 356 workspace tests,
+  the 34-frame exact RGBA/mask gate, all 8,160 exact pixel/payload variants,
+  desktop entry validation and empty-profile diagnostics. The optimized package
+  includes the integrated text/image/drawing changes, VP9 and HEVC Main input,
+  corrected thumbnail scaling and conversion cache revision 5.
+- Artifact: `lumi-rust-0.3.0alpha5.g5a9b886-1-x86_64.pkg.tar.zst`, 9,414,732
+  bytes, SHA-256
+  `35fc56a797a06f4013c0722d12b0f0d35b4d4141cdb3a4372c3b848371f00fda`.
+  BuildInfo records FreeType 2.15.0-1, HarfBuzz 15.2.0-1, Rust 1:1.100.1-1
+  and GCC/libgcc 16.2.1+r23+gd564253eb6c8-1. This is a qualification build,
+  not a claim of independently reproduced package bytes.
+- The extracted payload contains no Python source/bytecode, venv or
+  site-packages. All 320 dependency notices plus their manifest are included,
+  with pinned supplemental HEVC permission text. Help, fonts, Face listing and
+  desktop/system-only diagnostics ran from a new profile with PATH pointing to
+  a nonexistent directory. The separately enabled optimized-release staging
+  test also passed using the extracted package binary, without activating a
+  service. The executable has no RPATH/RUNPATH; direct library
+  dependencies are the system font engines, libgcc, libm, libc and loader.
+- The clean-chroot namcap result retains the known outdated SPDX-list error
+  for valid `Ubuntu-font-1.0`, plus loader/dlopen/tool dependency warnings.
+  A second read-only check in a private user/mount namespace bound the official
+  SPDX 3.27.0 identifier list (699 entries) only inside that namespace: no error
+  messages remained. The host identifier file was unchanged. Existing dynamic
+  dependency warnings remain; required runtime dependencies were retained.
+- checkpkg has no official-repository `lumi-rust` package to compare and skips
+  that comparison. This does not establish official repository acceptance.
+  The candidate was installed only inside the build chroot for its checks;
+  the host still runs the stable `lumi 0.2.0rc20-1` package. No production
+  launcher/service/USB policy, user settings or physical panel operation changed.
