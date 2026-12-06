@@ -717,5 +717,5 @@ mod tests {
     }
 }
 
-#[cfg(test)]
 mod swscale;
+pub use swscale::{VideoPlane, image as video_plane_image, region as video_plane_region};

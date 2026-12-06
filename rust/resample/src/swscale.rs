@@ -1,4 +1,4 @@
-//! Qualified fixed-point plane scaling; production hookup remains separate.
+//! Qualified fixed-point plane scaling shared by native video conversion.
 //! Reference: `FFmpeg` n9.1 libswscale; permission text is in ../NOTICE-FFmpeg.
 #![allow(
     clippy::cast_possible_wrap,
@@ -329,6 +329,34 @@ pub fn region(
     }
     Ok(output)
 }
+/// Resize a complete video plane with bounded temporary tiles.
+///
+/// # Errors
+/// Rejects invalid or unqualified geometry and outputs above four million pixels.
+pub fn image(source: &GrayImage, size: [u32; 2], plane: VideoPlane) -> io::Result<GrayImage> {
+    if size.contains(&0) || u64::from(size[0]) * u64::from(size[1]) > 4 * 1024 * 1024 {
+        return Err(invalid("Invalid bounded video plane size."));
+    }
+    let mut output = GrayImage::new(size[0], size[1]);
+    for top in (0..size[1]).step_by(1920) {
+        for left in (0..size[0]).step_by(1920) {
+            let tile = region(
+                source,
+                size,
+                [
+                    left,
+                    top,
+                    (size[0] - left).min(1920),
+                    (size[1] - top).min(1920),
+                ],
+                plane,
+            )?;
+            image::imageops::replace(&mut output, &tile, i64::from(left), i64::from(top));
+        }
+    }
+    Ok(output)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -42,9 +42,10 @@ impl<R: Read + Seek> Prepared<R> {
         }
         let source = Frames::open(source)?;
         let container_rotation = source.movie().rotation_cw;
+        let chroma = source.chroma_plane();
         let map: Transform = Box::new(move |pixels| {
             let pixels = rotate(pixels, container_rotation)?;
-            let pixels = resize(pixels, u32::from(width), u32::from(height))?;
+            let pixels = resize(pixels, u32::from(width), u32::from(height), chroma)?;
             rotate(pixels, rotation)
         });
         Ok(Self {
@@ -60,29 +61,39 @@ impl<R: Read + Seek> Iterator for Prepared<R> {
             .map(|result| result.map(|frame| (*frame).clone()))
     }
 }
-fn resize(frame: YuvFrame, width: u32, height: u32) -> io::Result<YuvFrame> {
+fn resize(
+    frame: YuvFrame,
+    width: u32,
+    height: u32,
+    chroma: lumi_resample::VideoPlane,
+) -> io::Result<YuvFrame> {
     if frame.width == width as usize && frame.height == height as usize {
         return Ok(frame);
     }
     let source_width = u32::try_from(frame.width).map_err(io::Error::other)?;
     let source_height = u32::try_from(frame.height).map_err(io::Error::other)?;
-    let plane = |bytes, divisor| -> io::Result<Vec<u8>> {
+    let plane = |bytes, divisor, phase| -> io::Result<Vec<u8>> {
         let image = GrayImage::from_raw(source_width / divisor, source_height / divisor, bytes)
             .ok_or_else(|| invalid("Invalid source plane."))?;
-        Ok(imageops::resize(
-            &image,
-            width / divisor,
-            height / divisor,
-            imageops::FilterType::CatmullRom,
-        )
-        .into_raw())
+        match lumi_resample::video_plane_image(&image, [width / divisor, height / divisor], phase) {
+            Ok(output) => Ok(output.into_raw()),
+            // Preserve previously accepted geometry until cascaded filtering is qualified.
+            Err(error) if error.kind() == io::ErrorKind::Unsupported => Ok(imageops::resize(
+                &image,
+                width / divisor,
+                height / divisor,
+                imageops::FilterType::CatmullRom,
+            )
+            .into_raw()),
+            Err(error) => Err(error),
+        }
     };
     Ok(YuvFrame {
         width: width as usize,
         height: height as usize,
-        y: plane(frame.y, 1)?,
-        u: plane(frame.u, 2)?,
-        v: plane(frame.v, 2)?,
+        y: plane(frame.y, 1, lumi_resample::VideoPlane::Luma)?,
+        u: plane(frame.u, 2, chroma)?,
+        v: plane(frame.v, 2, chroma)?,
     })
 }
 pub(crate) fn rotate(frame: YuvFrame, angle: u16) -> io::Result<YuvFrame> {
@@ -123,6 +134,36 @@ fn invalid(message: &str) -> io::Error {
 mod tests {
     use super::*;
     use std::io::Cursor;
+    #[test]
+    fn scaled_video_matches_independent_reference() {
+        use sha2::{Digest, Sha256};
+        let cases: serde_json::Value =
+            serde_json::from_str(include_str!("../fixtures/scaled-video-cases.json")).unwrap();
+        for case in cases.as_array().unwrap() {
+            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("fixtures")
+                .join(case["file"].as_str().unwrap());
+            let input = std::fs::read(path).unwrap();
+            assert_eq!(
+                format!("{:x}", Sha256::digest(&input)),
+                case["source_sha256"]
+            );
+            let width = u16::try_from(case["size"][0].as_u64().unwrap()).unwrap();
+            let height = u16::try_from(case["size"][1].as_u64().unwrap()).unwrap();
+            let rotation = u16::try_from(case["rotation"].as_u64().unwrap()).unwrap();
+            let mut hash = Sha256::new();
+            let mut bytes = 0;
+            for frame in Prepared::open(Cursor::new(input), width, height, rotation).unwrap() {
+                let frame = frame.unwrap();
+                for plane in [&frame.y, &frame.u, &frame.v] {
+                    hash.update(plane);
+                    bytes += plane.len();
+                }
+            }
+            assert_eq!(bytes as u64, case["bytes"].as_u64().unwrap(), "{case}");
+            assert_eq!(format!("{:x}", hash.finalize()), case["sha256"], "{case}");
+        }
+    }
     #[test]
     fn constant_rate_selection_matches_independent_reference() {
         for (input, expected) in [

@@ -61,6 +61,13 @@ impl<R: Read + Seek> Frames<R> {
         };
         Ok(Self { driver })
     }
+    // Qualified codec defaults; explicit chroma-location metadata remains a parity gate.
+    pub(crate) fn chroma_plane(&self) -> lumi_resample::VideoPlane {
+        match &self.driver {
+            Driver::Avc(_) | Driver::Hevc(_) => lumi_resample::VideoPlane::ChromaLeft,
+            Driver::Vp8(_) | Driver::Vp9(_) => lumi_resample::VideoPlane::ChromaCenter,
+        }
+    }
     #[must_use]
     pub fn movie(&self) -> &Movie {
         match &self.driver {

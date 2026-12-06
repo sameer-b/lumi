@@ -7,6 +7,13 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Native transcode scaling now uses the qualified fixed-point video sampler.
+  All 192 complete resized/rotated AVC, HEVC, VP8 and VP9 captures match
+  independent FFmpeg output exactly. Luma and codec-default chroma phases are
+  separate. Cache revision 6 invalidates older converted outputs. Cascaded
+  filters retain the previous fallback; custom chroma metadata, high bit depth,
+  positioned-video integration and physical playback remain gates.
+
 - Native bounded HEVC Main-profile MP4/Matroska now passes 36 independent
   pixel/timing/CFR/position/preview comparisons, including B frames, edit-list
   trimming, VFR and both hvc1/hev1 entries. Configuration/length/error guards,
@@ -852,8 +859,13 @@ resizes, including left/centered chroma phases and the reference's x86 rounding.
 Clipped/empty regions are checked against the independent complete pixels.
 Intermediate rows remain bounded and malformed/unqualified cascades are rejected
 before output allocation. The code calls no C/FFmpeg/Python helper and retains
-the reference permission notice. Playback still uses the earlier sampler until
-integration, codec-specific phase and broader scaling gates pass. Main10 raw
+the reference permission notice. Native transcode now uses this sampler after
+192 complete codec-specific scaled/rotated comparisons passed. Positioned
+composition still uses the earlier sampler pending its own captures. Main10 raw
 prototype decoding is exact on its initial clip, but precision must survive the
 full resize/composition pipeline before it is exposed in the app.
 See `rust/resample/fixtures/SWSCALE-REFERENCE.md`.
+
+Native transcode integration validation: complete workspace tests, strict
+all-target/all-feature Clippy and Rust 1.88 all-target/all-feature checks pass.
+The host installation, service ownership and user profile were unchanged.
