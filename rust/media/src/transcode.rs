@@ -137,9 +137,15 @@ mod tests {
     #[test]
     fn scaled_video_matches_independent_reference() {
         use sha2::{Digest, Sha256};
-        let cases: serde_json::Value =
+        let mut cases: Vec<serde_json::Value> =
             serde_json::from_str(include_str!("../fixtures/scaled-video-cases.json")).unwrap();
-        for case in cases.as_array().unwrap() {
+        cases.extend(
+            serde_json::from_str::<Vec<serde_json::Value>>(include_str!(
+                "../fixtures/container-rotation/reference.json"
+            ))
+            .unwrap(),
+        );
+        for case in cases {
             let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("fixtures")
                 .join(case["file"].as_str().unwrap());

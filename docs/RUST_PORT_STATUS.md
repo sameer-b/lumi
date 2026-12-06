@@ -870,3 +870,12 @@ See `rust/resample/fixtures/SWSCALE-REFERENCE.md`.
 Native transcode integration validation: complete workspace tests, strict
 all-target/all-feature Clippy and Rust 1.88 all-target/all-feature checks pass.
 The host installation, service ownership and user profile were unchanged.
+
+## Container rotation and positioned scaling follow-up
+
+The native transcode path additionally passes twelve independent complete
+MP4 display-matrix cases (90/180/270 degrees), with unequal-axis resizing and
+zero/90-degree user rotation. These extend the 192 transcode captures to 204.
+Positioned composition passes 64 independent complete clipped/scaled/rotated
+video captures, and the full 73-test media suite passed after its integration.
+Matroska projection metadata and other arbitrary transforms remain gates.
