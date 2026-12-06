@@ -926,3 +926,8 @@ claim. Native source/runtime installation and hardware validation remain open.
 The isolated AV1 grain.mp4 preview window was captured and inspected; its
 Disconnected/error status is expected because owner startup was disabled.
 The host stable owner, personal settings and package were unchanged.
+
+A clean Git-export checkout of the AV1 integration also passes all 367 workspace
+tests with locked/offline Cargo. All MP4 reference inputs are explicitly tracked,
+including files otherwise excluded by the repository-wide media ignore rule.
+Evidence and the export path are retained in the local qualification directory.
