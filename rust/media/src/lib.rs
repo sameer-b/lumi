@@ -1,6 +1,7 @@
 //! Native media preparation. The codec path is under qualification and is not
 //! connected to the installed application or panel owner yet.
 
+mod av1;
 pub mod cache;
 mod cfr;
 pub mod decode;

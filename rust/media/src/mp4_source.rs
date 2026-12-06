@@ -21,6 +21,7 @@ pub struct Sample {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VideoCodec {
+    Av1,
     Avc,
     Vp8,
     Vp9,
@@ -129,6 +130,31 @@ pub fn inspect<R: Read + Seek>(source: &mut R) -> io::Result<Movie> {
     Err(invalid("No supported video track was found."))
 }
 
+pub(crate) type DecoderParameters = (u8, Vec<Vec<u8>>, Vec<Vec<u8>>);
+fn decoder_configuration(
+    kind: [u8; 4],
+    extensions: &[Atom<'_>],
+) -> io::Result<(VideoCodec, DecoderParameters)> {
+    Ok(match &kind {
+        b"av01" => (
+            VideoCodec::Av1,
+            crate::av1::config(required(extensions, b"av1C")?.data)?,
+        ),
+        b"avc1" => (
+            VideoCodec::Avc,
+            avc_config(required(extensions, b"avcC")?.data)?,
+        ),
+        b"hvc1" | b"hev1" => (
+            VideoCodec::Hevc,
+            crate::hevc::config(required(extensions, b"hvcC")?.data)?,
+        ),
+        _ => {
+            return Err(invalid(
+                "Only qualified AV1/AVC/HEVC MP4 sample entries are supported.",
+            ));
+        }
+    })
+}
 fn parse_track(
     atoms: &[Atom<'_>],
     track_media: &[Atom<'_>],
@@ -154,21 +180,8 @@ fn parse_track(
         return Err(invalid("Video dimensions are empty."));
     }
     let extensions = children(field(entry.data, 78, entry.data.len().saturating_sub(78))?)?;
-    let (codec, (length_size, sequence_parameters, picture_parameters)) = match &entry.kind {
-        b"avc1" => (
-            VideoCodec::Avc,
-            avc_config(required(&extensions, b"avcC")?.data)?,
-        ),
-        b"hvc1" | b"hev1" => (
-            VideoCodec::Hevc,
-            crate::hevc::config(required(&extensions, b"hvcC")?.data)?,
-        ),
-        _ => {
-            return Err(invalid(
-                "Only qualified AVC/HEVC MP4 sample entries are supported.",
-            ));
-        }
-    };
+    let (codec, (length_size, sequence_parameters, picture_parameters)) =
+        decoder_configuration(entry.kind, &extensions)?;
     let sizes = sample_sizes(required(&table, b"stsz")?.data)?;
     let durations = expand_table(required(&table, b"stts")?.data, sizes.len(), false)?;
     let offsets = if let Some(atom) = optional(&table, b"ctts")? {

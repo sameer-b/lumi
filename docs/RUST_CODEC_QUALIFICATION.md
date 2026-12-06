@@ -5,6 +5,15 @@ for the installed app's complete media conversion pipeline.
 
 ## Current implementation
 
+- AV1 main-profile 8-bit 4:2:0 input now passes 100 independent complete
+  comparisons across IVF, WebM, Matroska and MP4. The corpus includes hidden
+  and show-existing frames, film grain, lossless/VFR input, CFR/preview,
+  unequal-axis resizing and positioned composition. Packet/OBU/configuration
+  bounds, a decoder picture-area limit, single-thread decoding, error fusion
+  and deadlines guard the native safe-API integration. Native preview plus
+  leased H.264 preparation pass for three combinations. Main10, other metadata
+  and physical playback remain gates; see `rust/media/fixtures/av1/REFERENCE.md`.
+
 - VP8 also accepts bounded WebM and Matroska tracks, with explicit codec and
   visibility metadata. Thirteen cases / 52 comparisons cover ordinary and VFR
   timing, hidden alt-ref packets, omitted durations, discarded audio and the

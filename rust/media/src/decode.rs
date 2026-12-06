@@ -22,6 +22,7 @@ pub struct Frames<R> {
     driver: Driver<R>,
 }
 enum Driver<R> {
+    Av1(Box<crate::av1::Frames<R>>),
     Avc(Box<AvcFrames<R>>),
     Vp8(Box<crate::vp8::Frames<R>>),
     Vp9(Box<crate::vp9::Frames<R>>),
@@ -34,7 +35,9 @@ impl<R: Read + Seek> Frames<R> {
         let mut signature = [0; 12];
         source.read_exact(&mut signature)?;
         source.seek(SeekFrom::Start(0))?;
-        let driver = if &signature[..4] == b"DKIF" && &signature[8..12] == b"VP90" {
+        let driver = if &signature[..4] == b"DKIF" && &signature[8..12] == b"AV01" {
+            Driver::Av1(Box::new(crate::av1::Frames::open(source)?))
+        } else if &signature[..4] == b"DKIF" && &signature[8..12] == b"VP90" {
             Driver::Vp9(Box::new(crate::vp9::Frames::open(source)?))
         } else if &signature[..4] == b"DKIF" {
             Driver::Vp8(Box::new(crate::vp8::Frames::open(source)?))
@@ -45,6 +48,9 @@ impl<R: Read + Seek> Frames<R> {
                 mp4_source::inspect(&mut source)?
             };
             match movie.codec {
+                mp4_source::VideoCodec::Av1 => {
+                    Driver::Av1(Box::new(crate::av1::Frames::from_movie(source, movie)?))
+                }
                 mp4_source::VideoCodec::Avc => {
                     Driver::Avc(Box::new(AvcFrames::from_movie(source, movie)?))
                 }
@@ -65,12 +71,15 @@ impl<R: Read + Seek> Frames<R> {
     pub(crate) fn chroma_plane(&self) -> lumi_resample::VideoPlane {
         match &self.driver {
             Driver::Avc(_) | Driver::Hevc(_) => lumi_resample::VideoPlane::ChromaLeft,
-            Driver::Vp8(_) | Driver::Vp9(_) => lumi_resample::VideoPlane::ChromaCenter,
+            Driver::Av1(_) | Driver::Vp8(_) | Driver::Vp9(_) => {
+                lumi_resample::VideoPlane::ChromaCenter
+            }
         }
     }
     #[must_use]
     pub fn movie(&self) -> &Movie {
         match &self.driver {
+            Driver::Av1(frames) => frames.movie(),
             Driver::Avc(frames) => frames.movie(),
             Driver::Vp8(frames) => frames.movie(),
             Driver::Vp9(frames) => frames.movie(),
@@ -82,6 +91,7 @@ impl<R: Read + Seek> Iterator for Frames<R> {
     type Item = io::Result<Frame>;
     fn next(&mut self) -> Option<Self::Item> {
         match &mut self.driver {
+            Driver::Av1(frames) => frames.next(),
             Driver::Avc(frames) => frames.next(),
             Driver::Vp8(frames) => frames.next(),
             Driver::Vp9(frames) => frames.next(),

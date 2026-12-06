@@ -64,6 +64,18 @@
     "Remade-With-Rust_rusty_h265_ca8c64df8a3d/LICENSE": {
       "url": "https://raw.githubusercontent.com/Remade-With-Rust/rusty_h265/ca8c64df8a3d849bd10d75394ae3eb3778b2c23e/LICENSE",
       "sha256": "615853bfaaac274883e826894fa8ac2c441e6ff7d23733822b2992b8ea5bfd1a"
+    },
+    "Remade-With-Rust_rusty-av1-toolkit_dea9796e3ca6/rust_api.rs.txt": {
+      "url": "https://raw.githubusercontent.com/Remade-With-Rust/rusty-av1-toolkit/dea9796e3ca6e01f743826f1f36e0b2a1d4a5fe5/rusty_av1d/src/rust_api.rs",
+      "sha256": "493083bf6d1d8b93094093500ff5dd47bf7c2dd10a92b5c033ecbb95ca7f8c2b"
+    },
+    "LukasKalbertodt_atomig_abd42e50a6a1/LICENSE-MIT": {
+      "url": "https://raw.githubusercontent.com/LukasKalbertodt/atomig/abd42e50a6a1b0615505189a780fcb5da19d7385/LICENSE-MIT",
+      "sha256": "6f54826bbf67526f2d41937c1904ae2de63ef5707b80c68deadbf073b5669c40"
+    },
+    "LukasKalbertodt_atomig_abd42e50a6a1/LICENSE-APACHE": {
+      "url": "https://raw.githubusercontent.com/LukasKalbertodt/atomig/abd42e50a6a1b0615505189a780fcb5da19d7385/LICENSE-APACHE",
+      "sha256": "8173d5c29b4f956d532781d2b86e4e30f83e6b7878dce18c919451d6ba707c90"
     }
   },
   "packages": {
@@ -253,6 +265,23 @@
       "license": "Apache-2.0",
       "files": [
         "Remade-With-Rust_rusty_h265_ca8c64df8a3d/LICENSE"
+      ]
+    },
+    "rusty_av1d@1.3.0": {
+      "repository": "Remade-With-Rust/rusty-av1-toolkit",
+      "vcs_sha1": "dea9796e3ca6e01f743826f1f36e0b2a1d4a5fe5",
+      "license": "BSD-2-Clause",
+      "files": [
+        "Remade-With-Rust_rusty-av1-toolkit_dea9796e3ca6/rust_api.rs.txt"
+      ]
+    },
+    "atomig-macro@0.4.0": {
+      "repository": "LukasKalbertodt/atomig",
+      "vcs_sha1": "abd42e50a6a1b0615505189a780fcb5da19d7385",
+      "license": "MIT/Apache-2.0",
+      "files": [
+        "LukasKalbertodt_atomig_abd42e50a6a1/LICENSE-MIT",
+        "LukasKalbertodt_atomig_abd42e50a6a1/LICENSE-APACHE"
       ]
     }
   }

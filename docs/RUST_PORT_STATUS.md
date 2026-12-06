@@ -7,6 +7,15 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Native AV1 main-profile 8-bit 4:2:0 decoding now passes 100 independent
+  complete comparisons across IVF/WebM/Matroska/MP4, including hidden and
+  show-existing frames, film grain, lossless/VFR, CFR/preview, scale and position.
+  Native preview/cache preparation and an isolated real-window preview pass.
+  The complete workspace passes 367 tests, strict Clippy, Rust 1.88 and the
+  headless build. Current audit: zero known vulnerabilities, six unmaintained
+  warnings (the AV1 graph adds paste). Native notices collect 334 files.
+  Main10, broader metadata, packaging and physical playback remain gates.
+
 - Native transcode scaling now uses the qualified fixed-point video sampler.
   All 192 complete resized/rotated AVC, HEVC, VP8 and VP9 captures match
   independent FFmpeg output exactly. Luma and codec-default chroma phases are
@@ -890,3 +899,30 @@ Rust 1.88 checks pass. No AV1 dependency or dispatch was added to Lumi yet.
 Bounded container/OBU guards, memory/progress limits, timestamps/hidden frames,
 grain, CFR/scale/preview captures, notices, audit and package qualification
 remain required before integration. This does not complete AV1 support.
+
+## Native AV1 integration (2026-12-05)
+
+The external prototype above has been followed by native dispatch through IVF,
+WebM, Matroska and MP4. Twenty source/container variants pass complete decoded
+pixels/timestamps and four prepared-output comparisons each. The alt-ref source
+has 22 hidden updates and 22 show-existing frames according to independent
+FFmpeg trace headers. Film-grain output is exact on its captured clip.
+
+The decoder is pinned to rusty_av1d 1.3.0 with default assembly features disabled
+and only bitdepth_8. Safe API calls add no owned unsafe implementation. Bounded
+packet/OBU/configuration guards, single-thread/picture-area limits, timing and
+identity checks, deadlines, progress bounds and fused errors protect integration.
+Main10/monochrome and mismatched dimensions are rejected cleanly. See the corpus
+REFERENCE.md for exact scope and remaining profile/color/container gates.
+
+Full workspace: 367 passed, one explicit optimized-release staging check ignored.
+Strict workspace all-target/all-feature Clippy, Rust 1.88 and headless checks pass.
+Native dependency notice collection succeeds with 334 files, including the pinned
+MIT safe-API attribution and missing atomig-macro root licenses. Fresh audit has
+zero known vulnerabilities and six unmaintained warnings: chrono, paste,
+ttf-parser, zbus_names, zvariant and zvariant_derive. Paste is new to this graph;
+this warning is recorded rather than treated as a vulnerability-free maintenance
+claim. Native source/runtime installation and hardware validation remain open.
+The isolated AV1 grain.mp4 preview window was captured and inspected; its
+Disconnected/error status is expected because owner startup was disabled.
+The host stable owner, personal settings and package were unchanged.

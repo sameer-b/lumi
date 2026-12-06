@@ -100,3 +100,14 @@ interaction or physical playback.
 `video.png` was visually inspected: the synthetic clip appears in the round
 preview with overlay and positioning controls. Owner startup was disabled,
 and no production service, settings, video or panel operation changed.
+
+## AV1 native preview (2026-12-05)
+
+The isolated real-window harness successfully loaded and displayed the public
+synthetic `rust/media/fixtures/av1/grain.mp4` in the Media page. The captured
+first-frame preview, overlay alignment and framing controls were inspected.
+Owner startup was disabled and the temporary profile used its own disconnected
+socket; no panel/settings operation occurred. This complements the exact I420
+references and preview/cache tests, without claiming physical playback or full
+interactive desktop parity. Local evidence is under
+`/home/sam/dev/lumi-qualification-20261205/av1-desktop/`.

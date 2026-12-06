@@ -100,12 +100,18 @@ pub fn inspect(source: &mut (impl Read + Seek)) -> io::Result<Movie> {
     let factor = scale_ns / divisor;
     let timescale = u32::try_from(1_000_000_000 / divisor).map_err(io::Error::other)?;
     let track = track.ok_or_else(|| invalid("No Matroska video track."))?;
-    if webm && !matches!(track.codec, VideoCodec::Vp8 | VideoCodec::Vp9) {
-        return Err(invalid("Only VP8/VP9 WebM is qualified."));
+    if webm
+        && !matches!(
+            track.codec,
+            VideoCodec::Av1 | VideoCodec::Vp8 | VideoCodec::Vp9
+        )
+    {
+        return Err(invalid("Only AV1/VP8/VP9 WebM is qualified."));
     }
     let (length_size, sequence_parameters, picture_parameters) = match track.codec {
         VideoCodec::Avc => crate::mp4_source::avc_config(&track.private)?,
         VideoCodec::Hevc => crate::hevc::config(&track.private)?,
+        VideoCodec::Av1 => crate::av1::config(&track.private)?,
         VideoCodec::Vp8 | VideoCodec::Vp9 => (0, Vec::new(), Vec::new()),
     };
     let mut samples = Vec::new();
@@ -230,6 +236,10 @@ fn track_codec(codec: &str, private: Option<Vec<u8>>) -> io::Result<(VideoCodec,
         "V_MPEG4/ISO/AVC" => (
             VideoCodec::Avc,
             private.ok_or_else(|| invalid("Matroska AVC private parameters are missing."))?,
+        ),
+        "V_AV1" => (
+            VideoCodec::Av1,
+            private.ok_or_else(|| invalid("AV1 track has no decoder configuration."))?,
         ),
         "V_VP8" if private.as_ref().is_none_or(Vec::is_empty) => (VideoCodec::Vp8, Vec::new()),
         "V_VP9" if private.as_ref().is_none_or(Vec::is_empty) => (VideoCodec::Vp9, Vec::new()),
@@ -433,7 +443,7 @@ fn block<R: Read + Seek>(
     let size = u32::try_from(element.end - offset).map_err(io::Error::other)?;
     let maximum = if matches!(
         track.codec,
-        VideoCodec::Vp8 | VideoCodec::Vp9 | VideoCodec::Hevc
+        VideoCodec::Av1 | VideoCodec::Vp8 | VideoCodec::Vp9 | VideoCodec::Hevc
     ) {
         crate::vp8::MAX_PACKETS
     } else {

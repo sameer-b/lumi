@@ -1,6 +1,20 @@
 //! Pinned upstream notices omitted from published crate archives.
 pub const FILES: &[(&str, &[u8])] = &[
     (
+        "LukasKalbertodt_atomig_abd42e50a6a1/LICENSE-MIT",
+        include_bytes!("../notices/LukasKalbertodt_atomig_abd42e50a6a1/LICENSE-MIT"),
+    ),
+    (
+        "LukasKalbertodt_atomig_abd42e50a6a1/LICENSE-APACHE",
+        include_bytes!("../notices/LukasKalbertodt_atomig_abd42e50a6a1/LICENSE-APACHE"),
+    ),
+    (
+        "Remade-With-Rust_rusty-av1-toolkit_dea9796e3ca6/rust_api.rs.txt",
+        include_bytes!(
+            "../notices/Remade-With-Rust_rusty-av1-toolkit_dea9796e3ca6/rust_api.rs.txt"
+        ),
+    ),
+    (
         "AccessKit_accesskit_0b6901a8c8e6/LICENSE-APACHE",
         include_bytes!("../notices/AccessKit_accesskit_0b6901a8c8e6/LICENSE-APACHE"),
     ),
