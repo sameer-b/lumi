@@ -7,6 +7,16 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Exact clean export `667ea19` passes all 435 workspace tests locked/offline.
+  A subsequent installer audit found and fixes a stale-pointer ownership gap:
+  a private `current` link alone cannot authorize stopping a service from a
+  different installation. Native PID/executable (or legacy command-line)
+  identity is now checked against the managed target before staging/system
+  preparation and again at activation. A regression verifies that an unrelated
+  owner stays running, existing pointers/desktop stay intact, and no candidate
+  or activation journal is created. Targeted app/setup regressions, strict
+  Clippy and Rust 1.88 checks pass. Host installation/service state is unchanged.
+
 - Native `lumi usb-report INPUT [--output OUTPUT]` replaces offline USB ACK
   analysis. It streams filtered captures (65 MiB total, 128 KiB per record,
   300,002 records maximum), preserves incomplete-cycle/drop accounting and

@@ -393,6 +393,20 @@ impl Runtime for Native {
     fn running(&mut self) -> io::Result<bool> {
         Ok(ctl(&["is-active", "-q", "lumi.service"], 5).is_ok())
     }
+    fn running_target(&mut self, target: &Path) -> io::Result<bool> {
+        let target = target.canonicalize()?;
+        let pid = Self::main_pid()?;
+        if pid == 0 {
+            return Ok(false);
+        }
+        let metadata = legacy_metadata(&target)?;
+        owns_process(
+            Path::new("/proc"),
+            pid,
+            &target,
+            metadata["runtime"] == "rust-native",
+        )
+    }
     fn manual_owner(&mut self) -> io::Result<bool> {
         self.identity().map(|identity| identity.is_some())
     }

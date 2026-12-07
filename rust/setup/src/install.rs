@@ -52,6 +52,7 @@ pub trait Runtime {
     fn verify(&mut self, candidate: &Path, new: bool) -> io::Result<Value>;
     fn prepare_system(&mut self, source: &Path, configure: bool) -> io::Result<()>;
     fn running(&mut self) -> io::Result<bool>;
+    fn running_target(&mut self, target: &Path) -> io::Result<bool>;
     fn manual_owner(&mut self) -> io::Result<bool>;
     fn snapshot_setup(&mut self) -> io::Result<Value>;
     fn configure_unit(&mut self, template: &str) -> io::Result<()>;
@@ -236,6 +237,14 @@ impl<R: Runtime> Installation<R> {
         }
         let current = self.active()?;
         if running && current.is_none() {
+            return Err(invalid(
+                "The active service is outside this managed installation; stop it before installing.",
+            ));
+        }
+        if running
+            && let Some(target) = &current
+            && !self.runtime.running_target(target)?
+        {
             return Err(invalid(
                 "The active service is outside this managed installation; stop it before installing.",
             ));
@@ -450,7 +459,7 @@ impl<R: Runtime> Installation<R> {
         {
             let _activation = lock(&self.paths.root.join("activation.lock"), true)?;
             self.recover_locked()?;
-            self.active()?;
+            self.snapshot(configure)?;
         }
         if fs::symlink_metadata(self.paths.versions())
             .is_ok_and(|metadata| metadata.file_type().is_symlink())
@@ -523,6 +532,7 @@ mod tests {
         calls: Vec<&'static str>,
         running: bool,
         manual: bool,
+        foreign_owner: bool,
         failure: Option<&'static str>,
         old: Option<PathBuf>,
         health_failure: bool,
@@ -565,6 +575,9 @@ mod tests {
         }
         fn running(&mut self) -> io::Result<bool> {
             Ok(self.running)
+        }
+        fn running_target(&mut self, _: &Path) -> io::Result<bool> {
+            Ok(!self.foreign_owner)
         }
         fn manual_owner(&mut self) -> io::Result<bool> {
             Ok(self.manual)
@@ -617,6 +630,7 @@ mod tests {
             calls: Vec::new(),
             running: false,
             manual: false,
+            foreign_owner: false,
             failure: None,
             old: None,
             health_failure: false,
@@ -630,6 +644,30 @@ mod tests {
             .unwrap();
         manager.runtime.old = Some(old.clone());
         old
+    }
+    #[test]
+    fn stale_private_pointer_cannot_authorize_replacing_a_foreign_service() {
+        let home = tempfile::tempdir().unwrap();
+        let mut manager = manager(home.path());
+        let old = initial(&mut manager);
+        manager.runtime.running = true;
+        manager.runtime.foreign_owner = true;
+        manager.runtime.calls.clear();
+        let desktop = fs::read(&manager.paths.desktop).unwrap();
+        let error = manager
+            .install(Path::new("untrusted candidate"), true, Some("new unit"))
+            .unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("outside this managed installation")
+        );
+        assert_eq!(manager.runtime.calls, vec!["preflight"]);
+        assert_eq!(manager.paths.current().canonicalize().unwrap(), old);
+        assert_eq!(fs::read(&manager.paths.desktop).unwrap(), desktop);
+        assert_eq!(fs::read_dir(manager.paths.versions()).unwrap().count(), 1);
+        assert!(!manager.paths.journal().exists());
+        assert!(manager.runtime.running);
     }
     #[test]
     fn installation_stages_before_switch_and_running_owners_restart_only_after_verification() {
