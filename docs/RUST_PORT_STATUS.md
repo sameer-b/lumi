@@ -7,6 +7,26 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Native `lumi usb-report INPUT [--output OUTPUT]` replaces offline USB ACK
+  analysis. It streams filtered captures (65 MiB total, 128 KiB per record,
+  300,002 records maximum), preserves incomplete-cycle/drop accounting and
+  retains the HCD/prefix-only limitations. It opens no USB endpoint. Thirteen
+  full expected reports match the stable Python oracle at `57257e6`, source
+  `tools/analyze_usb_acks.py` SHA-256
+  `68a0f2ef0be8027c802855cbe8410566c073f12ff88e53be0277b6e85b1fe672`.
+  Fixtures are committed in `rust/app/fixtures/usb-reference.json`; additional
+  tests cover ACK trimming, malformed prefixes, truncated files and symlinks.
+  Latest completed full workspace run before this addition: 431 tests, strict
+  native static-check command and headless checks pass. USB-report targeted
+  regression and Clippy checks pass; the production owner is unchanged.
+  All 13 cases also match through the headless release CLI. On a synthetic
+  100,000-completion / 10,500,117-byte capture, three local runs had median
+  elapsed times of about 49 ms native versus 136 ms Python. Live `/proc` VmHWM
+  samples peaked at 7,092 versus 12,920 KiB. Sampling at about 1 ms does not
+  guarantee the final peak; this one parser workload establishes no daemon,
+  desktop, power or hardware performance result. Raw timings, binary hash and
+  complete output comparison are retained in private qualification evidence.
+
 - Native `lumi soak-report INPUT [--output OUTPUT]` replaces the read-only
   Python soak summarizer. It bounds input to 64 MiB / 10,000 JSONL records,
   treats a truncated final record as incomplete, rejects malformed complete

@@ -280,5 +280,11 @@ mod tests {
         bytes.push(b'\n');
         std::fs::write(&file, bytes).unwrap();
         assert!(read_report(&file).is_err());
+        let target = root.path().join("existing-evidence");
+        std::fs::write(&target, b"keep existing evidence").unwrap();
+        let link = root.path().join("output-link");
+        std::os::unix::fs::symlink(&target, &link).unwrap();
+        assert!(write_report(&link, b"replacement").is_err());
+        assert_eq!(std::fs::read(target).unwrap(), b"keep existing evidence");
     }
 }
