@@ -46,6 +46,12 @@ impl<R: Read + Seek> PrecisionFrames<R> {
     pub(crate) fn full_range(&self) -> bool {
         self.inner.full_range()
     }
+    pub(crate) fn centered_signal(&self) -> bool {
+        self.inner.centered_signal()
+    }
+    pub(crate) fn explicit_signal(&self) -> bool {
+        self.inner.explicit_signal()
+    }
 }
 impl<R: Read + Seek> Iterator for PrecisionFrames<R> {
     type Item = io::Result<Frame<crate::precision::Pixels>>;
@@ -129,6 +135,28 @@ impl<R: Read + Seek> Frames<R> {
                 .sequence_parameters
                 .iter()
                 .any(|nal| crate::color::signal(nal).is_some_and(|signal| signal.full_range)),
+            _ => false,
+        }
+    }
+    pub(crate) fn centered_signal(&self) -> bool {
+        match &self.driver {
+            Driver::Mjpeg(_) => true,
+            Driver::Avc(_) => self
+                .movie()
+                .sequence_parameters
+                .iter()
+                .any(|nal| crate::color::signal(nal).is_some_and(|signal| signal.centered)),
+            _ => false,
+        }
+    }
+    pub(crate) fn explicit_signal(&self) -> bool {
+        match &self.driver {
+            Driver::Mjpeg(_) => true,
+            Driver::Avc(_) => self
+                .movie()
+                .sequence_parameters
+                .iter()
+                .any(|nal| crate::color::signal(nal).is_some_and(|signal| signal.present)),
             _ => false,
         }
     }

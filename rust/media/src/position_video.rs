@@ -34,7 +34,21 @@ pub fn encode<R: Read + Seek, W: Write + Seek>(
     rotation: u16,
 ) -> io::Result<W> {
     let frames = Positioned::open(source, geometry, panel, rotation)?;
-    crate::video::encode_mp4(output, frames, panel, panel)
+    let centered = match frames.next.as_ref().map(|frame| &frame.pixels) {
+        Some(Pixels::Jpeg(frame)) => match frame.sampling {
+            // The reference keeps the original subsampled JPEG's centered
+            // tag through positioning/rotation; pure 4:4:4 negotiates left.
+            lumi_image::mjpeg::Sampling::S420 | lumi_image::mjpeg::Sampling::S422 => true,
+            lumi_image::mjpeg::Sampling::S444 => false,
+        },
+        _ => frames.source.centered_signal(),
+    };
+    let signal = crate::color::Signal {
+        present: frames.source.explicit_signal(),
+        full_range: false,
+        centered,
+    };
+    crate::video::encode_mp4_with_signal(output, frames, panel, panel, signal)
 }
 pub(crate) struct Positioned<R> {
     source: PrecisionFrames<R>,
@@ -216,7 +230,9 @@ fn compose_planes(
                 };
                 match sampled {
                     Ok(output) => output,
-                    Err(error) if error.kind() == io::ErrorKind::Unsupported => previous()?,
+                    Err(error) if error.kind() == io::ErrorKind::Unsupported && !jpeg_range => {
+                        previous()?
+                    }
                     Err(error) => return Err(error),
                 }
             } else {

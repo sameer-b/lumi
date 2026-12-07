@@ -28,4 +28,6 @@ mod vp8;
 mod vp9;
 
 #[cfg(test)]
+mod mjpeg_movie_qualification;
+#[cfg(test)]
 mod mjpeg_qualification;

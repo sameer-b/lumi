@@ -45,18 +45,14 @@ impl Pixels {
     }
     pub(crate) fn rotate(self, angle: u16) -> io::Result<Self> {
         match self {
-            Self::Jpeg(frame) if angle == 0 => Ok(Self::Jpeg(frame)),
-            Self::Jpeg(_) => Err(io::Error::new(
-                io::ErrorKind::Unsupported,
-                "Container-rotated JPEG planes require qualification.",
-            )),
+            Self::Jpeg(frame) => jpeg_rotate(frame, angle).map(Self::Jpeg),
             Self::Eight(frame) => crate::transcode::rotate(frame, angle).map(Self::Eight),
             Self::Ten(frame) => frame.rotate(angle).map(Self::Ten),
         }
     }
     pub(crate) fn resize_eight(self, size: [u32; 2], chroma: VideoPlane) -> io::Result<YuvFrame> {
         match self {
-            Self::Jpeg(frame) => jpeg_resize(&frame, size),
+            Self::Jpeg(frame) => jpeg_resize(frame, size),
             Self::Eight(frame) => crate::transcode::resize(frame, size[0], size[1], chroma),
             Self::Ten(frame) => frame.resize(size, chroma),
         }
@@ -207,12 +203,9 @@ impl TenFrame {
 #[cfg(test)]
 mod tests;
 
-pub(crate) fn jpeg_resize(
-    frame: &lumi_image::mjpeg::Frame,
-    size: [u32; 2],
-) -> io::Result<YuvFrame> {
+pub(crate) fn jpeg_resize(frame: lumi_image::mjpeg::Frame, size: [u32; 2]) -> io::Result<YuvFrame> {
     let mut output = Vec::with_capacity(3);
-    for (p, plane) in frame.planes.iter().enumerate() {
+    for (p, plane) in frame.planes.into_iter().enumerate() {
         let target = if p == 0 {
             size
         } else {
@@ -223,7 +216,11 @@ pub(crate) fn jpeg_resize(
         } else {
             VideoPlane::ChromaCenter
         };
-        output.push(lumi_resample::video_plane_image(plane, target, phase)?.into_raw());
+        output.push(if plane.dimensions() == (target[0], target[1]) {
+            plane.into_raw()
+        } else {
+            jpeg_plane(&plane, target, phase)?.into_raw()
+        });
     }
     let [y, u, v]: [Vec<u8>; 3] = output
         .try_into()
@@ -235,4 +232,63 @@ pub(crate) fn jpeg_resize(
         u,
         v,
     })
+}
+
+fn jpeg_rotate(
+    mut frame: lumi_image::mjpeg::Frame,
+    angle: u16,
+) -> io::Result<lumi_image::mjpeg::Frame> {
+    if angle == 0 {
+        return Ok(frame);
+    }
+    if !matches!(angle, 90 | 180 | 270) {
+        return Err(io::Error::other("Invalid JPEG container rotation."));
+    }
+    if matches!(angle, 90 | 270) && frame.sampling == lumi_image::mjpeg::Sampling::S422 {
+        // FFmpeg negotiates 4:4:4 before transposing asymmetric chroma. Keep
+        // that intermediate eight-bit stage rather than rotating 4:2:2 to 4:4:0.
+        let size = [frame.planes[0].width(), frame.planes[0].height()];
+        for plane in &mut frame.planes[1..] {
+            *plane = jpeg_plane(plane, size, VideoPlane::ChromaCenter)?;
+        }
+        frame.sampling = lumi_image::mjpeg::Sampling::S444;
+    }
+    for plane in &mut frame.planes {
+        *plane = match angle {
+            90 => imageops::rotate90(plane),
+            180 => imageops::rotate180(plane),
+            270 => imageops::rotate270(plane),
+            _ => unreachable!(),
+        };
+    }
+    Ok(frame)
+}
+
+fn jpeg_plane(source: &GrayImage, size: [u32; 2], phase: VideoPlane) -> io::Result<GrayImage> {
+    if size.contains(&0)
+        || size.iter().any(|n| *n > 4096)
+        || u64::from(size[0]) * u64::from(size[1]) > 4096 * 2160
+    {
+        return Err(io::Error::other(
+            "JPEG conversion geometry exceeds its bound.",
+        ));
+    }
+    let mut output = GrayImage::new(size[0], size[1]);
+    for top in (0..size[1]).step_by(1920) {
+        for left in (0..size[0]).step_by(1920) {
+            let tile = lumi_resample::video_plane_region(
+                source,
+                size,
+                [
+                    left,
+                    top,
+                    (size[0] - left).min(1920),
+                    (size[1] - top).min(1920),
+                ],
+                phase,
+            )?;
+            imageops::replace(&mut output, &tile, i64::from(left), i64::from(top));
+        }
+    }
+    Ok(output)
 }

@@ -26,14 +26,20 @@ where
     W: Write + Seek,
     I: IntoIterator<Item = io::Result<YuvFrame>>,
 {
-    encode_mp4_with_range(writer, frames, width, height, false)
+    encode_mp4_with_signal(
+        writer,
+        frames,
+        width,
+        height,
+        crate::color::Signal::default(),
+    )
 }
-pub(crate) fn encode_mp4_with_range<W, I>(
+pub(crate) fn encode_mp4_with_signal<W, I>(
     writer: W,
     frames: I,
     width: u16,
     height: u16,
-    full_range: bool,
+    signal: crate::color::Signal,
 ) -> io::Result<W>
 where
     W: Write + Seek,
@@ -88,7 +94,7 @@ where
             let output = destination
                 .take()
                 .ok_or_else(|| invalid("Video output is unavailable."))?;
-            muxer = Some(start_muxer(output, width, height, &nals, full_range)?);
+            muxer = Some(start_muxer(output, width, height, &nals, signal)?);
         }
         let mut bytes = Vec::new();
         let mut sync = false;
@@ -141,7 +147,7 @@ fn start_muxer<W: Write + Seek>(
     width: u16,
     height: u16,
     nals: &[&[u8]],
-    full_range: bool,
+    signal: crate::color::Signal,
 ) -> io::Result<Mp4Writer<LimitedWriter<W>>> {
     let sequence = nals
         .iter()
@@ -165,8 +171,8 @@ fn start_muxer<W: Write + Seek>(
     let mut track = TrackConfig::from(AvcConfig {
         width,
         height,
-        seq_param_set: if full_range {
-            crate::color::native_full_range(sequence)?
+        seq_param_set: if signal.present || signal.full_range || signal.centered {
+            crate::color::native_signal(sequence, signal)?
         } else {
             sequence.to_vec()
         },

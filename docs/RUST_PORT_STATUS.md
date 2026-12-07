@@ -1240,3 +1240,55 @@ warnings. The host installed package/owner/configuration were untouched.
 Progressive/arithmetic/lossless/non-YCbCr/table-reuse JPEG video, MOV/MP4 MJPEG,
 container-rotated JPEG, AVI MPEG-4 Part 2, exact RGB/Lanczos preview, broader color
 profiles and native physical playback remain gates. Alpha7 predates this change.
+
+## JPEG MOV/MP4, edits and rotation (2026-12-07 UTC)
+
+The committed AVI checkpoint e5edf85 passes all 398 tests from a clean Git
+export locked/offline. The next native path accepts QuickTime `jpeg` and MP4
+`mp4v` only when a bounded esds parser identifies ISO/IEC 10918-1 object type
+0x6c. MPEG-4 Part 2's 0x20 is rejected explicitly; descriptor lengths, nesting
+counts, stream type and external table declarations are checked before decoding.
+
+Fifty-five independent MOV/MP4 sources pass 220 complete raw/timing/preparation
+comparisons. Coverage includes true 90/180/270 display matrices, odd dimensions,
+VFR, trimmed intra-only edits, leading gaps, audio-first tracks and a larger
+3072x1536 rotated 4:2:2 frame. JPEG-only edit alignment discards preroll and
+aligns the first retained picture to the leading-edit delay. The native frame
+iterator enforces increasing visible PTS and positive durations. Existing
+non-JPEG edit handling retains its preceding behavior.
+
+Quarter-turn 4:2:2 follows the reference's intermediate 4:4:4 expansion before
+rotation. Expansion uses bounded tiles; unchanged JPEG planes move directly
+without identity filtering/copying. Reference capture follows the actual explicit
+scale filters; the earlier no-filter probe negotiated a different transpose
+input format and was not valid evidence for the application workflow. The large
+case's tiny target requiring an unqualified cascade is asserted to return one
+error and fuse. New JPEG range-conversion paths fail closed rather than use the
+legacy approximate fallback without range conversion. Cache revision 11 excludes
+older outputs, including earlier native metadata/range fallback semantics.
+
+Eight representative movies pass first/animated preview and leased normal/
+positioned H.264 encode/decode integration. All sources have independent
+positioned libx264 metadata captures: pure 4:4:4 is tagged left, subsampled
+sources center (also after container rotation). Native baseline VUI now preserves
+this distinction and explicitly retains left/center through re-import; normal
+JPEG uploads preserve full-range/BT.470BG/center. Independent FFprobe/FFmpeg checks
+also verify normal, cropped and positioned native files. This does not establish
+general color metadata, all profiles or exact RGB preview equivalence.
+
+A real-window capture of rotated odd-size JPEG MP4 was inspected. The first
+capture raced a later busy repaint; qualification now waits for several idle
+paints and rejects GPU readback if work resumed. The second capture shows active
+controls, the rotated preview and overlays. This harness-only change is excluded
+from normal builds; its missing isolated service socket is expected. Production
+owner, host package and personal configuration remain unchanged. Alpha7 predates
+these changes. Remaining media, desktop, install/upgrade, physical and final
+Python-source-removal gates stay open.
+
+The MOV/MP4 checkpoint passes 403 workspace tests (one explicit release-staging
+check ignored), strict all-target/all-feature Clippy, Rust 1.88, headless and 34
+exact default renderer checks. No dependency versions changed. The native
+positioned 4:2:0/4:2:2/4:4:4 metadata is independently compared with reference
+libx264 outputs; all checked range, matrix, chroma, dimensions and frame-count
+fields match. Fifty-five positioned reference metadata records are pinned with
+the corpus, and eight native encode/decode integration cases use those records.

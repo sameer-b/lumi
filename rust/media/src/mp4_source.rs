@@ -1,6 +1,8 @@
 //! Bounded ISO-BMFF inspection for native AVC decoding. Fragmented files and
 //! non-AVC video remain explicit qualification gaps, never silent raw uploads.
 
+mod jpeg;
+
 use std::io::{self, Read, Seek, SeekFrom};
 
 const MAX_FILE: u64 = 512 * 1024 * 1024;
@@ -137,6 +139,11 @@ fn decoder_configuration(
     extensions: &[Atom<'_>],
 ) -> io::Result<(VideoCodec, DecoderParameters)> {
     Ok(match &kind {
+        b"jpeg" => (VideoCodec::Mjpeg, (0, Vec::new(), Vec::new())),
+        b"mp4v" => {
+            jpeg::configuration(required(extensions, b"esds")?.data)?;
+            (VideoCodec::Mjpeg, (0, Vec::new(), Vec::new()))
+        }
         b"av01" => (
             VideoCodec::Av1,
             crate::av1::config(required(extensions, b"av1C")?.data)?,
@@ -151,7 +158,7 @@ fn decoder_configuration(
         ),
         _ => {
             return Err(invalid(
-                "Only qualified AV1/AVC/HEVC MP4 sample entries are supported.",
+                "Only qualified AV1/AVC/HEVC/JPEG movie sample entries are supported.",
             ));
         }
     })
@@ -231,7 +238,7 @@ fn parse_track(
             *value = true;
         }
     }
-    let (shift, presentation_end) = edit_window(atoms, timescale, movie_scale)?;
+    let (shift, mut presentation_end, delay) = edit_window(atoms, timescale, movie_scale)?;
     let mut dts = 0_u64;
     let mut samples = Vec::with_capacity(sizes.len());
     for index in 0..sizes.len() {
@@ -256,6 +263,9 @@ fn parse_track(
         dts = dts
             .checked_add(u64::from(duration))
             .ok_or_else(|| invalid("Video duration overflows."))?;
+    }
+    if codec == VideoCodec::Mjpeg {
+        presentation_end = jpeg::align_edit(&mut samples, delay, presentation_end)?;
     }
     // Reordered VFR uses presentation intervals; a single STTS run remains
     // fixed-duration even when an edit leaves gaps in the visible timeline.
@@ -526,9 +536,9 @@ fn edit_window(
     atoms: &[Atom<'_>],
     timescale: u32,
     movie_scale: u32,
-) -> io::Result<(i64, Option<i64>)> {
+) -> io::Result<(i64, Option<i64>, i64)> {
     let Some(edit_container) = optional(atoms, b"edts")? else {
-        return Ok((0, None));
+        return Ok((0, None, 0));
     };
     let edits = children(edit_container.data)?;
     let bytes = required(&edits, b"elst")?.data;
@@ -576,6 +586,7 @@ fn edit_window(
         return Ok((
             i64::try_from(i128::from(time) - delay).map_err(invalid)?,
             Some(i64::try_from(end).map_err(invalid)?),
+            i64::try_from(delay).map_err(invalid)?,
         ));
     }
     Err(invalid("Movie edit has no media segment."))

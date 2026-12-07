@@ -186,6 +186,7 @@ fn mjpeg_preview_cache_and_native_avc_metadata_preserve_each_upload_path() {
                 .unwrap();
         let frames = crate::decode::Frames::open(lease.file()).unwrap();
         assert!(!frames.full_range());
+        assert_eq!(frames.centered_signal(), !name.contains("444"));
         let mut count = 0;
         for frame in frames {
             frame.unwrap();

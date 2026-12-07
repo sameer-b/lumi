@@ -31,6 +31,19 @@ impl<R: Read + Seek> Frames<R> {
         {
             return Err(invalid("Unsupported MJPEG source geometry or timing."));
         }
+        let mut previous = None;
+        for sample in movie.samples.iter().filter(|sample| {
+            sample.visible
+                && sample.pts >= 0
+                && movie.presentation_end.is_none_or(|end| sample.pts < end)
+        }) {
+            if sample.duration == 0 || previous.is_some_and(|pts| pts >= sample.pts) {
+                return Err(invalid(
+                    "JPEG presentation timestamps must increase with positive duration.",
+                ));
+            }
+            previous = Some(sample.pts);
+        }
         Ok(Self {
             source,
             movie,
@@ -43,6 +56,18 @@ impl<R: Read + Seek> Frames<R> {
         &self.movie
     }
     fn frame(&mut self) -> io::Result<Option<Frame<Pixels>>> {
+        while let Some(sample) = self.movie.samples.get(self.index) {
+            if sample.visible
+                && sample.pts >= 0
+                && self
+                    .movie
+                    .presentation_end
+                    .is_none_or(|end| sample.pts < end)
+            {
+                break;
+            }
+            self.index += 1;
+        }
         let Some(sample) = self.movie.samples.get(self.index) else {
             return Ok(None);
         };

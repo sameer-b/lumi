@@ -73,6 +73,7 @@ fn vui_offset(bytes: &[u8]) -> Option<usize> {
 }
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Signal {
+    pub present: bool,
     pub full_range: bool,
     pub centered: bool,
 }
@@ -95,7 +96,10 @@ pub(crate) fn signal(sequence: &[u8]) -> Option<Signal> {
     if bits.get(1)? != 0 {
         bits.get(1)?;
     }
-    let mut output = Signal::default();
+    let mut output = Signal {
+        present: true,
+        ..Signal::default()
+    };
     if bits.get(1)? != 0 {
         bits.get(3)?;
         output.full_range = bits.get(1)? != 0;
@@ -109,7 +113,7 @@ pub(crate) fn signal(sequence: &[u8]) -> Option<Signal> {
     }
     Some(output)
 }
-pub(crate) fn native_full_range(sequence: &[u8]) -> io::Result<Vec<u8>> {
+pub(crate) fn native_signal(sequence: &[u8], signal: Signal) -> io::Result<Vec<u8>> {
     let invalid = || io::Error::other("Native encoder SPS has an unexpected VUI layout.");
     if sequence.first().is_none_or(|byte| byte & 31 != 7) {
         return Err(invalid());
@@ -126,16 +130,24 @@ pub(crate) fn native_full_range(sequence: &[u8]) -> io::Result<Vec<u8>> {
     let mut bits: Vec<bool> = (0..offset)
         .map(|i| (rbsp[i / 8] >> (7 - i % 8)) & 1 != 0)
         .collect();
-    // VUI, aspect absent, overscan absent, video signal present, unspecified
-    // video format, full range, color description (unknown/unknown/BT.470BG).
-    bits.extend([true, false, false, true, true, false, true, true, true]);
-    for value in [2_u8, 2, 5] {
-        bits.extend((0..8).rev().map(|n| (value >> n) & 1 != 0));
+    // VUI with absent aspect/overscan. Full-range JPEG output carries
+    // unknown primaries/transfer and BT.470BG matrix; positioned output keeps
+    // color description unspecified, matching the reference black canvas.
+    bits.extend([true, false, false, signal.full_range]);
+    if signal.full_range {
+        bits.extend([true, false, true, true, true]);
+        for value in [2_u8, 2, 5] {
+            bits.extend((0..8).rev().map(|n| (value >> n) & 1 != 0));
+        }
     }
-    // Centered 4:2:0 chroma (ue(1) twice); timing/HRD/pic-struct/restriction absent.
-    bits.extend([
-        true, false, true, false, false, true, false, false, false, false, false, false,
-    ]);
+    bits.push(signal.centered || signal.present);
+    if signal.centered {
+        bits.extend([false, true, false, false, true, false]);
+    } else if signal.present {
+        bits.extend([true, true]);
+    }
+    // Timing, both HRD flags, picture structure and bitstream restriction.
+    bits.extend([false; 5]);
     bits.push(true);
     while !bits.len().is_multiple_of(8) {
         bits.push(false);

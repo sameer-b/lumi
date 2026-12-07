@@ -22,13 +22,13 @@ pub fn encode<R: Read + Seek, W: Write + Seek>(
     } else {
         (width, height)
     };
-    let full_range = frames.full_range;
-    crate::video::encode_mp4_with_range(output, frames, width, height, full_range)
+    let signal = frames.signal;
+    crate::video::encode_mp4_with_signal(output, frames, width, height, signal)
 }
 
 type Transform = Box<dyn FnMut(Pixels) -> io::Result<YuvFrame>>;
 pub(crate) struct Prepared<R> {
-    full_range: bool,
+    signal: crate::color::Signal,
     source: crate::cfr::Resampled<PrecisionFrames<R>, Transform, YuvFrame, Pixels>,
 }
 impl<R: Read + Seek> Prepared<R> {
@@ -44,7 +44,11 @@ impl<R: Read + Seek> Prepared<R> {
         }
         let source = PrecisionFrames::open(source)?;
         let container_rotation = source.movie().rotation_cw;
-        let full_range = source.full_range();
+        let signal = crate::color::Signal {
+            present: source.explicit_signal(),
+            full_range: source.full_range(),
+            centered: source.centered_signal(),
+        };
         let chroma = source.chroma_plane();
         let map: Transform = Box::new(move |pixels| {
             let pixels = pixels.rotate(container_rotation)?;
@@ -52,7 +56,7 @@ impl<R: Read + Seek> Prepared<R> {
             rotate(pixels, rotation)
         });
         Ok(Self {
-            full_range,
+            signal,
             source: crate::cfr::Resampled::new(source, 24, map),
         })
     }
