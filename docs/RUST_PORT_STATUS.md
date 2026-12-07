@@ -1136,3 +1136,15 @@ Full workspace: 388 tests pass, one explicit release-staging test ignored.
 Strict all-target/all-feature Clippy, Rust 1.88 and headless checks pass.
 No dependency changes were required for AVI; the preceding JPEG audit/notices
 remain current. The installed production owner and user settings were untouched.
+
+## Alpha7 isolated package checkpoint (2026-12-07 UTC)
+
+The committed JPEG/AVI checkpoint 4ddd8dd passes all 388 tests from a clean Git
+export locked/offline. Native alpha7 pinned to that commit also passes a clean
+synchronized official core/extra Arch build, the same tests, both renderer gates,
+empty-profile checks, extracted-runtime checks with an empty PATH and offline
+release staging/rollback. The 10,241,591-byte payload has no Python or C codec
+linkage; 335 notices plus a manifest are included. Pinned-SPDX namcap has no
+error records; documented loader/dlopen and generated-GL source-path warnings
+remain. See RUST_PACKAGE_QUALIFICATION.md for exact hashes/environment. The host
+stable package/owner remain unchanged. Later grayscale changes are not in alpha7.

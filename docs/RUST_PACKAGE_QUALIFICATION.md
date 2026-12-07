@@ -213,3 +213,41 @@ alpha6-fonts.log, alpha6-faces.log and alpha6-staging-test.log. This qualifies
 this build/extracted runtime; it does not complete installation/OS migration,
 full media/color/desktop parity, official repository acceptance or physical
 playback. All Python reference sources still need removal before the final PR.
+
+## Alpha7: shared JPEG and AVI containers (2026-12-07 UTC)
+
+- Pinned source `4ddd8ddf2bcff4fedd28fdcbd79f817d37d5bdff`; full codeload
+  archive SHA-256 `6256fbd61b87d395219df9e8f6aba9c9b9e8fa92b1afcadf36dc8e749552a100`.
+  NATIVE-INSTALL.md checksum remains unchanged. Includes shared pure-Rust JPEG
+  decode/encode and bounded AVI VP8/VP9/AV1 support, cache revision 8.
+- Build directory `/home/sam/dev/lumi-arch-alpha7.54jdqy08`; official core/extra
+  master synchronized, disposable sam copy rebuilt with extra-x86_64-build.
+  Build completed successfully. Rust 1:1.100.1-1, FreeType 2.15.0-1,
+  HarfBuzz 15.2.0-1 and GCC/libgcc 16.2.1+r23+gd564253eb6c8-1 recorded in BUILDINFO.
+- All 388 workspace tests pass, plus 34 exact default renders and 8,160 exact
+  font/unit/clock/metric pixel/wire comparisons. Desktop validation and empty-home
+  diagnostics pass. A separate clean Git export passes the same 388 tests
+  locked/offline, proving fixture tracking independent of the working tree.
+- Package `lumi-rust-0.3.0alpha7.g4ddd8dd-1-x86_64.pkg.tar.zst`, **10,241,591 bytes**,
+  SHA-256 `6984fdd5046e0e707750335748e3d7ab46b9f3795b9735a6c4b376d91ac0b764`.
+  Extracted payload has no Python files/runtime trees; native notices contain
+  335 dependency files plus the manifest. ELF needs system text/runtime libraries,
+  no FFmpeg or JPEG C codec linkage, and has no RPATH/RUNPATH.
+- Extracted help, fonts, Face listing and desktop/system-only diagnostics pass
+  with private HOME/XDG paths and PATH=/nonexistent. The explicit optimized
+  release-staging/rollback test passes offline without a Python runtime or
+  production service startup.
+- Namcap has no E records with the previously pinned official SPDX 3.27.0
+  identifiers mounted read-only in a private user/mount namespace. Loader/dlopen
+  warnings remain. The three srcdir strings are generated GLX/EGL binding panic
+  locations, not resource/load paths. Host SPDX data is unchanged. checkpkg is
+  skipped because there is no official repository package to compare.
+- The installed stable Python owner/package were not replaced. This package
+  qualifies the pinned JPEG/AVI checkpoint, not later grayscale work, full-port
+  parity, native physical playback, reproducible bytes or official Arch acceptance.
+
+Durable evidence is under `/home/sam/dev/lumi-qualification-20261207/`:
+alpha7-clean-chroot-build.log, alpha7-buildinfo.txt, alpha7-payload.txt,
+alpha7-elf-dynamic.txt, alpha7-pinned-spdx-namcap.log, alpha7-staging-test.log,
+alpha7-help.log, alpha7-doctor.log, alpha7-fonts.log, alpha7-faces.log and
+jpeg-avi-clean-export-tests.log. Private profile directories are not published.
