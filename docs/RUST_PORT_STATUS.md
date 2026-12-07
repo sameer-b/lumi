@@ -1170,3 +1170,28 @@ Full workspace passes 391 tests (one explicit release-staging test ignored),
 strict all-target/all-feature Clippy, Rust 1.88, headless and 34 exact default
 render/mask comparisons. Dependencies/audit findings are unchanged. The alpha7
 package qualifies its earlier JPEG/AVI commit and does not contain this change.
+
+The grayscale checkpoint d5e8ea4 also passes all 391 tests from a separate clean
+Git export locked/offline, including the explicitly tracked PNG fixtures.
+
+## MJPEG qualification investigation (2026-12-07 UTC)
+
+Nine independent FFmpeg AVI streams (54 frames) at 64x48, 96x80 and 66x50, each
+in full-range 4:2:0/4:2:2/4:4:4, demonstrate why JPEG still-image qualification
+cannot simply be reused as an MJPEG video guarantee. Neither libjpeg-turbo-rs
+0.10.1 nor rusty_jpeg 0.5.2 matches the default FFmpeg raw planes on any complete
+stream; the differences are one sample level. An isolated Rust coefficient/IDCT
+prototype reproducing FFmpeg's simple integer transform matches all nine raw
+streams exactly. The default FFmpeg output also matches its simple-IDCT option
+on the initial source; this is distinct from Pillow's still-image target.
+
+This is a private qualification prototype outside the app/source release, not
+shipped MJPEG support. Required next work: pin upstream algorithm attribution
+and notices, bound/qualify coefficient access and malformed input, preserve
+full-range planes and sampling through rotation/resize, prove range conversion,
+positioning and RGB preview against independent captures, then connect bounded
+AVI/MJPEG decoding and run full regressions. An early 8-bit range conversion
+would lose intermediate precision and must not be assumed equivalent. Existing
+still-image decoding must retain its already qualified Pillow behavior.
+Durable synthetic sources/oracles/probes are under the private qualification
+workspace's 20261207/mjpeg directory; no user media is in that corpus.
