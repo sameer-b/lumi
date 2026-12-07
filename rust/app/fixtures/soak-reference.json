@@ -1,0 +1,1164 @@
+[
+  {
+    "expected": {
+      "all_media_playing": true,
+      "capture_summary": {
+        "completed": true,
+        "elapsed_s": 10,
+        "type": "summary"
+      },
+      "counter_deltas": {
+        "overlay.frames_sent": 2
+      },
+      "cpu_percent_one_core": 1.0000000000000009,
+      "failure_deltas": {
+        "usb": 0
+      },
+      "limits": "Sampled application telemetry only; no bus, physical visual/lifecycle, kernel-wakeup or wall-power qualification.",
+      "observed_s": 10.0,
+      "owner_lifetime_changed": false,
+      "owner_pids": [
+        1
+      ],
+      "partial_last_record": false,
+      "physical_visual_validation": false,
+      "read_errors": 0,
+      "recorded_stage_failures": {},
+      "reliability_events": {},
+      "rss_bytes": {
+        "first": 100,
+        "last": 100,
+        "max": 100,
+        "min": 100
+      },
+      "samples": 2,
+      "states": [
+        "ready"
+      ],
+      "verdict": "completed_without_recorded_application_failures"
+    },
+    "name": "baseline",
+    "partial": false,
+    "records": [
+      {
+        "duration_s": 10,
+        "type": "header"
+      },
+      {
+        "report": {
+          "counters": {
+            "overlay.frames_sent": 2
+          },
+          "elapsed_s": 100.0,
+          "owner": {
+            "media_playing": true,
+            "state": "ready"
+          },
+          "process": {
+            "cpu_s": 1.0,
+            "pid": 1,
+            "rss_bytes": 100
+          },
+          "stages": {
+            "usb": {
+              "failures": 0
+            }
+          }
+        },
+        "type": "sample"
+      },
+      {
+        "report": {
+          "counters": {
+            "overlay.frames_sent": 4
+          },
+          "elapsed_s": 110,
+          "owner": {
+            "media_playing": true,
+            "state": "ready"
+          },
+          "process": {
+            "cpu_s": 1.1,
+            "pid": 1,
+            "rss_bytes": 100
+          },
+          "stages": {
+            "usb": {
+              "failures": 0
+            }
+          }
+        },
+        "type": "sample"
+      },
+      {
+        "completed": true,
+        "elapsed_s": 10,
+        "type": "summary"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "all_media_playing": true,
+      "capture_summary": {
+        "completed": true,
+        "elapsed_s": 10,
+        "type": "summary"
+      },
+      "counter_deltas": {},
+      "failure_deltas": {},
+      "limits": "Sampled application telemetry only; no bus, physical visual/lifecycle, kernel-wakeup or wall-power qualification.",
+      "owner_lifetime_changed": true,
+      "owner_pids": [
+        1
+      ],
+      "partial_last_record": false,
+      "physical_visual_validation": false,
+      "read_errors": 0,
+      "recorded_stage_failures": {},
+      "reliability_events": {},
+      "rss_bytes": {
+        "first": 100,
+        "last": 100,
+        "max": 100,
+        "min": 100
+      },
+      "samples": 2,
+      "states": [
+        "ready"
+      ],
+      "verdict": "needs_review"
+    },
+    "name": "clock-reset",
+    "partial": false,
+    "records": [
+      {
+        "duration_s": 10,
+        "type": "header"
+      },
+      {
+        "report": {
+          "counters": {
+            "overlay.frames_sent": 2
+          },
+          "elapsed_s": 100.0,
+          "owner": {
+            "media_playing": true,
+            "state": "ready"
+          },
+          "process": {
+            "cpu_s": 1.0,
+            "pid": 1,
+            "rss_bytes": 100
+          },
+          "stages": {
+            "usb": {
+              "failures": 0
+            }
+          }
+        },
+        "type": "sample"
+      },
+      {
+        "report": {
+          "counters": {
+            "overlay.frames_sent": 4
+          },
+          "elapsed_s": 99,
+          "owner": {
+            "media_playing": true,
+            "state": "ready"
+          },
+          "process": {
+            "cpu_s": 1.1,
+            "pid": 1,
+            "rss_bytes": 100
+          },
+          "stages": {
+            "usb": {
+              "failures": 0
+            }
+          }
+        },
+        "type": "sample"
+      },
+      {
+        "completed": true,
+        "elapsed_s": 10,
+        "type": "summary"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "all_media_playing": true,
+      "capture_summary": {
+        "completed": true,
+        "elapsed_s": 10,
+        "type": "summary"
+      },
+      "counter_deltas": {},
+      "failure_deltas": {},
+      "limits": "Sampled application telemetry only; no bus, physical visual/lifecycle, kernel-wakeup or wall-power qualification.",
+      "owner_lifetime_changed": true,
+      "owner_pids": [
+        1
+      ],
+      "partial_last_record": false,
+      "physical_visual_validation": false,
+      "read_errors": 0,
+      "recorded_stage_failures": {},
+      "reliability_events": {},
+      "rss_bytes": {
+        "first": 100,
+        "last": 100,
+        "max": 100,
+        "min": 100
+      },
+      "samples": 2,
+      "states": [
+        "ready"
+      ],
+      "verdict": "needs_review"
+    },
+    "name": "cpu-reset",
+    "partial": false,
+    "records": [
+      {
+        "duration_s": 10,
+        "type": "header"
+      },
+      {
+        "report": {
+          "counters": {
+            "overlay.frames_sent": 2
+          },
+          "elapsed_s": 100.0,
+          "owner": {
+            "media_playing": true,
+            "state": "ready"
+          },
+          "process": {
+            "cpu_s": 1.0,
+            "pid": 1,
+            "rss_bytes": 100
+          },
+          "stages": {
+            "usb": {
+              "failures": 0
+            }
+          }
+        },
+        "type": "sample"
+      },
+      {
+        "report": {
+          "counters": {
+            "overlay.frames_sent": 4
+          },
+          "elapsed_s": 110,
+          "owner": {
+            "media_playing": true,
+            "state": "ready"
+          },
+          "process": {
+            "cpu_s": 0.1,
+            "pid": 1,
+            "rss_bytes": 100
+          },
+          "stages": {
+            "usb": {
+              "failures": 0
+            }
+          }
+        },
+        "type": "sample"
+      },
+      {
+        "completed": true,
+        "elapsed_s": 10,
+        "type": "summary"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "all_media_playing": true,
+      "capture_summary": {
+        "completed": true,
+        "elapsed_s": 10,
+        "type": "summary"
+      },
+      "counter_deltas": {
+        "overlay.frames_sent": 2
+      },
+      "cpu_percent_one_core": 1.0000000000000009,
+      "failure_deltas": {
+        "usb": 0
+      },
+      "limits": "Sampled application telemetry only; no bus, physical visual/lifecycle, kernel-wakeup or wall-power qualification.",
+      "observed_s": 10.0,
+      "owner_lifetime_changed": false,
+      "owner_pids": [
+        1
+      ],
+      "partial_last_record": false,
+      "physical_visual_validation": false,
+      "read_errors": 0,
+      "recorded_stage_failures": {},
+      "reliability_events": {},
+      "rss_bytes": {
+        "first": 100,
+        "last": 100,
+        "max": 100,
+        "min": 100
+      },
+      "samples": 2,
+      "states": [
+        "disconnected",
+        "ready"
+      ],
+      "verdict": "needs_review"
+    },
+    "name": "disconnected",
+    "partial": false,
+    "records": [
+      {
+        "duration_s": 10,
+        "type": "header"
+      },
+      {
+        "report": {
+          "counters": {
+            "overlay.frames_sent": 2
+          },
+          "elapsed_s": 100.0,
+          "owner": {
+            "media_playing": true,
+            "state": "ready"
+          },
+          "process": {
+            "cpu_s": 1.0,
+            "pid": 1,
+            "rss_bytes": 100
+          },
+          "stages": {
+            "usb": {
+              "failures": 0
+            }
+          }
+        },
+        "type": "sample"
+      },
+      {
+        "report": {
+          "counters": {
+            "overlay.frames_sent": 4
+          },
+          "elapsed_s": 110,
+          "owner": {
+            "media_playing": true,
+            "state": "disconnected"
+          },
+          "process": {
+            "cpu_s": 1.1,
+            "pid": 1,
+            "rss_bytes": 100
+          },
+          "stages": {
+            "usb": {
+              "failures": 0
+            }
+          }
+        },
+        "type": "sample"
+      },
+      {
+        "completed": true,
+        "elapsed_s": 10,
+        "type": "summary"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "all_media_playing": true,
+      "capture_summary": {
+        "completed": true,
+        "elapsed_s": 10,
+        "type": "summary"
+      },
+      "counter_deltas": {
+        "overlay.frames_sent": 2
+      },
+      "cpu_percent_one_core": 1.0000000000000009,
+      "failure_deltas": {
+        "usb": 1
+      },
+      "limits": "Sampled application telemetry only; no bus, physical visual/lifecycle, kernel-wakeup or wall-power qualification.",
+      "observed_s": 10.0,
+      "owner_lifetime_changed": false,
+      "owner_pids": [
+        1
+      ],
+      "partial_last_record": false,
+      "physical_visual_validation": false,
+      "read_errors": 0,
+      "recorded_stage_failures": {
+        "usb": 1
+      },
+      "reliability_events": {},
+      "rss_bytes": {
+        "first": 100,
+        "last": 100,
+        "max": 100,
+        "min": 100
+      },
+      "samples": 2,
+      "states": [
+        "ready"
+      ],
+      "verdict": "needs_review"
+    },
+    "name": "failure",
+    "partial": false,
+    "records": [
+      {
+        "duration_s": 10,
+        "type": "header"
+      },
+      {
+        "report": {
+          "counters": {
+            "overlay.frames_sent": 2
+          },
+          "elapsed_s": 100.0,
+          "owner": {
+            "media_playing": true,
+            "state": "ready"
+          },
+          "process": {
+            "cpu_s": 1.0,
+            "pid": 1,
+            "rss_bytes": 100
+          },
+          "stages": {
+            "usb": {
+              "failures": 0
+            }
+          }
+        },
+        "type": "sample"
+      },
+      {
+        "report": {
+          "counters": {
+            "overlay.frames_sent": 4
+          },
+          "elapsed_s": 110,
+          "owner": {
+            "media_playing": true,
+            "state": "ready"
+          },
+          "process": {
+            "cpu_s": 1.1,
+            "pid": 1,
+            "rss_bytes": 100
+          },
+          "stages": {
+            "usb": {
+              "failures": 1
+            }
+          }
+        },
+        "type": "sample"
+      },
+      {
+        "completed": true,
+        "elapsed_s": 10,
+        "type": "summary"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "all_media_playing": true,
+      "capture_summary": {
+        "completed": true,
+        "elapsed_s": 10,
+        "type": "summary"
+      },
+      "counter_deltas": {
+        "overlay.frames_sent": 2
+      },
+      "cpu_percent_one_core": 1.0000000000000009,
+      "failure_deltas": {
+        "usb": 0
+      },
+      "limits": "Sampled application telemetry only; no bus, physical visual/lifecycle, kernel-wakeup or wall-power qualification.",
+      "observed_s": 10.0,
+      "owner_lifetime_changed": false,
+      "owner_pids": [
+        1
+      ],
+      "partial_last_record": false,
+      "physical_visual_validation": false,
+      "read_errors": 0,
+      "recorded_stage_failures": {},
+      "reliability_events": {},
+      "rss_bytes": {
+        "first": 100,
+        "last": 100,
+        "max": 100,
+        "min": 100
+      },
+      "samples": 2,
+      "states": [
+        "ready"
+      ],
+      "verdict": "in_progress_or_incomplete"
+    },
+    "name": "missing-header",
+    "partial": false,
+    "records": [
+      {
+        "report": {
+          "counters": {
+            "overlay.frames_sent": 2
+          },
+          "elapsed_s": 100.0,
+          "owner": {
+            "media_playing": true,
+            "state": "ready"
+          },
+          "process": {
+            "cpu_s": 1.0,
+            "pid": 1,
+            "rss_bytes": 100
+          },
+          "stages": {
+            "usb": {
+              "failures": 0
+            }
+          }
+        },
+        "type": "sample"
+      },
+      {
+        "report": {
+          "counters": {
+            "overlay.frames_sent": 4
+          },
+          "elapsed_s": 110,
+          "owner": {
+            "media_playing": true,
+            "state": "ready"
+          },
+          "process": {
+            "cpu_s": 1.1,
+            "pid": 1,
+            "rss_bytes": 100
+          },
+          "stages": {
+            "usb": {
+              "failures": 0
+            }
+          }
+        },
+        "type": "sample"
+      },
+      {
+        "completed": true,
+        "elapsed_s": 10,
+        "type": "summary"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "all_media_playing": true,
+      "capture_summary": {
+        "completed": true,
+        "elapsed_s": 10,
+        "type": "summary"
+      },
+      "counter_deltas": {
+        "overlay.frames_sent": 2
+      },
+      "cpu_percent_one_core": 1.0000000000000009,
+      "failure_deltas": {
+        "usb": 0
+      },
+      "limits": "Sampled application telemetry only; no bus, physical visual/lifecycle, kernel-wakeup or wall-power qualification.",
+      "observed_s": 10.0,
+      "owner_lifetime_changed": false,
+      "owner_pids": [
+        1
+      ],
+      "partial_last_record": false,
+      "physical_visual_validation": false,
+      "read_errors": 0,
+      "recorded_stage_failures": {},
+      "reliability_events": {},
+      "rss_bytes": {
+        "first": 100,
+        "last": 100,
+        "max": 100,
+        "min": 100
+      },
+      "samples": 2,
+      "states": [
+        "ready"
+      ],
+      "verdict": "completed_without_recorded_application_failures"
+    },
+    "name": "missing-rss",
+    "partial": false,
+    "records": [
+      {
+        "duration_s": 10,
+        "type": "header"
+      },
+      {
+        "report": {
+          "counters": {
+            "overlay.frames_sent": 2
+          },
+          "elapsed_s": 100.0,
+          "owner": {
+            "media_playing": true,
+            "state": "ready"
+          },
+          "process": {
+            "cpu_s": 1.0,
+            "pid": 1,
+            "rss_bytes": 100
+          },
+          "stages": {
+            "usb": {
+              "failures": 0
+            }
+          }
+        },
+        "type": "sample"
+      },
+      {
+        "report": {
+          "counters": {
+            "overlay.frames_sent": 4
+          },
+          "elapsed_s": 110,
+          "owner": {
+            "media_playing": true,
+            "state": "ready"
+          },
+          "process": {
+            "cpu_s": 1.1,
+            "pid": 1,
+            "rss_bytes": null
+          },
+          "stages": {
+            "usb": {
+              "failures": 0
+            }
+          }
+        },
+        "type": "sample"
+      },
+      {
+        "completed": true,
+        "elapsed_s": 10,
+        "type": "summary"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "all_media_playing": true,
+      "capture_summary": {
+        "completed": true,
+        "elapsed_s": 10,
+        "type": "summary"
+      },
+      "counter_deltas": {},
+      "failure_deltas": {},
+      "limits": "Sampled application telemetry only; no bus, physical visual/lifecycle, kernel-wakeup or wall-power qualification.",
+      "owner_lifetime_changed": true,
+      "owner_pids": [
+        1,
+        2
+      ],
+      "partial_last_record": false,
+      "physical_visual_validation": false,
+      "read_errors": 0,
+      "recorded_stage_failures": {},
+      "reliability_events": {},
+      "rss_bytes": {
+        "first": 100,
+        "last": 100,
+        "max": 100,
+        "min": 100
+      },
+      "samples": 2,
+      "states": [
+        "ready"
+      ],
+      "verdict": "needs_review"
+    },
+    "name": "owner",
+    "partial": false,
+    "records": [
+      {
+        "duration_s": 10,
+        "type": "header"
+      },
+      {
+        "report": {
+          "counters": {
+            "overlay.frames_sent": 2
+          },
+          "elapsed_s": 100.0,
+          "owner": {
+            "media_playing": true,
+            "state": "ready"
+          },
+          "process": {
+            "cpu_s": 1.0,
+            "pid": 1,
+            "rss_bytes": 100
+          },
+          "stages": {
+            "usb": {
+              "failures": 0
+            }
+          }
+        },
+        "type": "sample"
+      },
+      {
+        "report": {
+          "counters": {
+            "overlay.frames_sent": 4
+          },
+          "elapsed_s": 110,
+          "owner": {
+            "media_playing": true,
+            "state": "ready"
+          },
+          "process": {
+            "cpu_s": 1.1,
+            "pid": 2,
+            "rss_bytes": 100
+          },
+          "stages": {
+            "usb": {
+              "failures": 0
+            }
+          }
+        },
+        "type": "sample"
+      },
+      {
+        "completed": true,
+        "elapsed_s": 10,
+        "type": "summary"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "all_media_playing": true,
+      "capture_summary": {
+        "completed": true,
+        "elapsed_s": 10,
+        "type": "summary"
+      },
+      "counter_deltas": {
+        "overlay.frames_sent": 2
+      },
+      "cpu_percent_one_core": 1.0000000000000009,
+      "failure_deltas": {
+        "usb": 0
+      },
+      "limits": "Sampled application telemetry only; no bus, physical visual/lifecycle, kernel-wakeup or wall-power qualification.",
+      "observed_s": 10.0,
+      "owner_lifetime_changed": false,
+      "owner_pids": [
+        1
+      ],
+      "partial_last_record": true,
+      "physical_visual_validation": false,
+      "read_errors": 0,
+      "recorded_stage_failures": {},
+      "reliability_events": {},
+      "rss_bytes": {
+        "first": 100,
+        "last": 100,
+        "max": 100,
+        "min": 100
+      },
+      "samples": 2,
+      "states": [
+        "ready"
+      ],
+      "verdict": "in_progress_or_incomplete"
+    },
+    "name": "partial",
+    "partial": true,
+    "records": [
+      {
+        "duration_s": 10,
+        "type": "header"
+      },
+      {
+        "report": {
+          "counters": {
+            "overlay.frames_sent": 2
+          },
+          "elapsed_s": 100.0,
+          "owner": {
+            "media_playing": true,
+            "state": "ready"
+          },
+          "process": {
+            "cpu_s": 1.0,
+            "pid": 1,
+            "rss_bytes": 100
+          },
+          "stages": {
+            "usb": {
+              "failures": 0
+            }
+          }
+        },
+        "type": "sample"
+      },
+      {
+        "report": {
+          "counters": {
+            "overlay.frames_sent": 4
+          },
+          "elapsed_s": 110,
+          "owner": {
+            "media_playing": true,
+            "state": "ready"
+          },
+          "process": {
+            "cpu_s": 1.1,
+            "pid": 1,
+            "rss_bytes": 100
+          },
+          "stages": {
+            "usb": {
+              "failures": 0
+            }
+          }
+        },
+        "type": "sample"
+      },
+      {
+        "completed": true,
+        "elapsed_s": 10,
+        "type": "summary"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "all_media_playing": false,
+      "capture_summary": {
+        "completed": true,
+        "elapsed_s": 10,
+        "type": "summary"
+      },
+      "counter_deltas": {
+        "overlay.frames_sent": 2
+      },
+      "cpu_percent_one_core": 1.0000000000000009,
+      "failure_deltas": {
+        "usb": 0
+      },
+      "limits": "Sampled application telemetry only; no bus, physical visual/lifecycle, kernel-wakeup or wall-power qualification.",
+      "observed_s": 10.0,
+      "owner_lifetime_changed": false,
+      "owner_pids": [
+        1
+      ],
+      "partial_last_record": false,
+      "physical_visual_validation": false,
+      "read_errors": 0,
+      "recorded_stage_failures": {},
+      "reliability_events": {},
+      "rss_bytes": {
+        "first": 100,
+        "last": 100,
+        "max": 100,
+        "min": 100
+      },
+      "samples": 2,
+      "states": [
+        "ready"
+      ],
+      "verdict": "needs_review"
+    },
+    "name": "paused",
+    "partial": false,
+    "records": [
+      {
+        "duration_s": 10,
+        "type": "header"
+      },
+      {
+        "report": {
+          "counters": {
+            "overlay.frames_sent": 2
+          },
+          "elapsed_s": 100.0,
+          "owner": {
+            "media_playing": true,
+            "state": "ready"
+          },
+          "process": {
+            "cpu_s": 1.0,
+            "pid": 1,
+            "rss_bytes": 100
+          },
+          "stages": {
+            "usb": {
+              "failures": 0
+            }
+          }
+        },
+        "type": "sample"
+      },
+      {
+        "report": {
+          "counters": {
+            "overlay.frames_sent": 4
+          },
+          "elapsed_s": 110,
+          "owner": {
+            "media_playing": false,
+            "state": "ready"
+          },
+          "process": {
+            "cpu_s": 1.1,
+            "pid": 1,
+            "rss_bytes": 100
+          },
+          "stages": {
+            "usb": {
+              "failures": 0
+            }
+          }
+        },
+        "type": "sample"
+      },
+      {
+        "completed": true,
+        "elapsed_s": 10,
+        "type": "summary"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "all_media_playing": true,
+      "capture_summary": {
+        "completed": true,
+        "elapsed_s": 10,
+        "type": "summary"
+      },
+      "counter_deltas": {
+        "overlay.frames_sent": 2,
+        "overlay.send_failures": 1
+      },
+      "cpu_percent_one_core": 1.0000000000000009,
+      "failure_deltas": {
+        "usb": 0
+      },
+      "limits": "Sampled application telemetry only; no bus, physical visual/lifecycle, kernel-wakeup or wall-power qualification.",
+      "observed_s": 10.0,
+      "owner_lifetime_changed": false,
+      "owner_pids": [
+        1
+      ],
+      "partial_last_record": false,
+      "physical_visual_validation": false,
+      "read_errors": 0,
+      "recorded_stage_failures": {},
+      "reliability_events": {
+        "overlay.send_failures": 1
+      },
+      "rss_bytes": {
+        "first": 100,
+        "last": 100,
+        "max": 100,
+        "min": 100
+      },
+      "samples": 2,
+      "states": [
+        "ready"
+      ],
+      "verdict": "needs_review"
+    },
+    "name": "send-failure",
+    "partial": false,
+    "records": [
+      {
+        "duration_s": 10,
+        "type": "header"
+      },
+      {
+        "report": {
+          "counters": {
+            "overlay.frames_sent": 2
+          },
+          "elapsed_s": 100.0,
+          "owner": {
+            "media_playing": true,
+            "state": "ready"
+          },
+          "process": {
+            "cpu_s": 1.0,
+            "pid": 1,
+            "rss_bytes": 100
+          },
+          "stages": {
+            "usb": {
+              "failures": 0
+            }
+          }
+        },
+        "type": "sample"
+      },
+      {
+        "report": {
+          "counters": {
+            "overlay.frames_sent": 4,
+            "overlay.send_failures": 1
+          },
+          "elapsed_s": 110,
+          "owner": {
+            "media_playing": true,
+            "state": "ready"
+          },
+          "process": {
+            "cpu_s": 1.1,
+            "pid": 1,
+            "rss_bytes": 100
+          },
+          "stages": {
+            "usb": {
+              "failures": 0
+            }
+          }
+        },
+        "type": "sample"
+      },
+      {
+        "completed": true,
+        "elapsed_s": 10,
+        "type": "summary"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "all_media_playing": true,
+      "capture_summary": {
+        "completed": true,
+        "elapsed_s": 9,
+        "type": "summary"
+      },
+      "counter_deltas": {
+        "overlay.frames_sent": 2
+      },
+      "cpu_percent_one_core": 1.0000000000000009,
+      "failure_deltas": {
+        "usb": 0
+      },
+      "limits": "Sampled application telemetry only; no bus, physical visual/lifecycle, kernel-wakeup or wall-power qualification.",
+      "observed_s": 10.0,
+      "owner_lifetime_changed": false,
+      "owner_pids": [
+        1
+      ],
+      "partial_last_record": false,
+      "physical_visual_validation": false,
+      "read_errors": 0,
+      "recorded_stage_failures": {},
+      "reliability_events": {},
+      "rss_bytes": {
+        "first": 100,
+        "last": 100,
+        "max": 100,
+        "min": 100
+      },
+      "samples": 2,
+      "states": [
+        "ready"
+      ],
+      "verdict": "in_progress_or_incomplete"
+    },
+    "name": "short-duration",
+    "partial": false,
+    "records": [
+      {
+        "duration_s": 10,
+        "type": "header"
+      },
+      {
+        "report": {
+          "counters": {
+            "overlay.frames_sent": 2
+          },
+          "elapsed_s": 100.0,
+          "owner": {
+            "media_playing": true,
+            "state": "ready"
+          },
+          "process": {
+            "cpu_s": 1.0,
+            "pid": 1,
+            "rss_bytes": 100
+          },
+          "stages": {
+            "usb": {
+              "failures": 0
+            }
+          }
+        },
+        "type": "sample"
+      },
+      {
+        "report": {
+          "counters": {
+            "overlay.frames_sent": 4
+          },
+          "elapsed_s": 110,
+          "owner": {
+            "media_playing": true,
+            "state": "ready"
+          },
+          "process": {
+            "cpu_s": 1.1,
+            "pid": 1,
+            "rss_bytes": 100
+          },
+          "stages": {
+            "usb": {
+              "failures": 0
+            }
+          }
+        },
+        "type": "sample"
+      },
+      {
+        "completed": true,
+        "elapsed_s": 9,
+        "type": "summary"
+      }
+    ]
+  }
+]

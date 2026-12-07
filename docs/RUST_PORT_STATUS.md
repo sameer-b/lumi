@@ -7,6 +7,28 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Native `lumi soak-report INPUT [--output OUTPUT]` replaces the read-only
+  Python soak summarizer. It bounds input to 64 MiB / 10,000 JSONL records,
+  treats a truncated final record as incomplete, rejects malformed complete
+  records and avoids comparing counters across owner lifetimes. Twelve complete
+  synthetic reports match the independent stable Python oracle except for the
+  current check timestamp. Committed expected data is in
+  `rust/app/fixtures/soak-reference.json`, captured from
+  `tools/summarize_soak.py` at `57257e6` (source SHA-256
+  `47d74fa48f6ed5ea8f8f99fa13e4a1be954439979b67bd5feb92b106c4381405`).
+  Tests cover partial files, malformed records, failures and process changes;
+  targeted strict Clippy and Rust 1.88 checks pass. Reports explicitly retain
+  the physical-validation limitation.
+
+- Alpha 11 pins `a59e90e`: 428 clean-chroot tests, the native catalog check,
+  34 exact default renders and 8,160 exact variants pass. The extracted package
+  passes empty-PATH CLI and offline staging/rollback checks. No Python artifacts,
+  C codec linkage or ELF RPATH/RUNPATH were found; 338 notices plus manifest
+  remain. Pinned-SPDX namcap reports no E records. The later soak-report change
+  is separately qualified. Read-only production telemetry retained the same
+  owner PID and recorded ten successful overlay frames with zero new send
+  failures during this work; this does not establish physical visual output.
+
 - Native maintenance now includes offline community catalog generation and
   checking (`lumi-build catalog [--check]`), with filename/Face identity checks,
   bundle/asset validation, normal/extreme render-budget checks and atomic index

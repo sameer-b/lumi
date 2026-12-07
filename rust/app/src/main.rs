@@ -3,6 +3,7 @@
 mod install_runtime;
 mod measurement;
 mod overlay;
+mod soak_report;
 
 use clap::{Parser, Subcommand};
 use lumi_face_core::library::FaceLibrary;
@@ -44,6 +45,12 @@ struct Args {
 
 #[derive(Subcommand, Debug)]
 enum Command {
+    /// Summarize a finite telemetry capture without connecting to a panel.
+    SoakReport {
+        input: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     /// Launch the native desktop gallery and editor.
     Gui,
     /// Inspect the installation without opening a panel or starting a service.
@@ -401,6 +408,15 @@ fn text<'a>(value: &'a Value, key: &str) -> &'a str {
 #[allow(clippy::too_many_lines, clippy::needless_pass_by_value)] // Own parsed arguments for this process; keep reference CLI mapping together.
 fn run(args: Args) -> Result<std::process::ExitCode> {
     match &args.command {
+        Command::SoakReport { input, output } => {
+            let report = soak_report::read_report(input)?;
+            let encoded = serde_json::to_string_pretty(&report)?;
+            if let Some(output) = output {
+                soak_report::write_report(output, encoded.as_bytes())?;
+            } else {
+                println!("{encoded}");
+            }
+        }
         Command::Doctor {
             json,
             desktop,

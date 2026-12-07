@@ -348,3 +348,35 @@ Evidence under `/home/sam/dev/lumi-qualification-20261207/mpeg4/`:
 `alpha10-payload.txt`, `alpha10-elf-dynamic.txt`, `alpha10-pinned-spdx-namcap.log`,
 `alpha10-staging-test.log`, extracted CLI logs and
 `matroska-clean-export-tests.log`. Corresponding path files retain locations.
+
+## Native alpha 11: Xvid boundary fix and maintenance tools
+
+- Source: `a59e90e032f2b25c67472529066ba16d2b9a1a37`; archive SHA-256:
+  `b6005196193187e2476ddc7ecddf0df5c2feeca7f974784fcd54555a91f6faa8`.
+  Recipe: `packaging/arch/PKGBUILD.rust`; native installation document unchanged.
+- Package: `lumi-rust-0.3.0alpha11.ga59e90e-1-x86_64.pkg.tar.zst`,
+  10,491,939 bytes; SHA-256
+  `e1605f10198ff6b3b0639086d08be34855795e41c41d96e63177ebd89803c2e4`.
+  Built in `/home/sam/dev/lumi-arch-alpha11.a0DiD8Zb` against the isolated
+  official core/extra clean chroot. This does not install on the host.
+- All 428 workspace tests, the new native community catalog check, 34 default
+  render comparisons and 8,160 font/unit/clock/metric pixel/wire comparisons pass.
+- Extracted `--help`, `fonts`, `face list` and desktop system-only doctor pass
+  with an empty PATH and private HOME. The explicit ignored release test passes
+  offline staging, verification and rollback without starting a service.
+- Payload contains no Python source/bytecode/wheels or interpreter environment.
+  Dependency notices remain 338 files plus manifest. ELF needs only the declared
+  text/runtime libraries; no C codec linkage, RPATH or RUNPATH is present.
+- Ordinary namcap still encounters the host's stale SPDX identifier database.
+  The same read-only pinned official SPDX 3.27.0 namespace reports no E records;
+  documented loader/dlopen warnings remain. No host SPDX data was changed.
+  Checkpkg has no official repository baseline for this qualification package.
+- Later native soak-report work is not included in this pinned artifact.
+  Full-port, native physical playback/recovery/soak, broader parity and final
+  Python-source-removal gates remain open. The stable installed owner is unchanged.
+
+Private evidence: `/home/sam/dev/lumi-qualification-20261207/mpeg4/alpha11-*`,
+including `alpha11-build.log`, `alpha11-buildinfo.txt`, `alpha11-payload.txt`,
+`alpha11-elf.txt`, `alpha11-namcap-pinned-spdx.log`, `alpha11-staging-tests.log`
+and extracted CLI outputs. Reproducible bytes and official repository acceptance
+are not established by this build.
