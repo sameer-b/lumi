@@ -316,3 +316,35 @@ Evidence under `/home/sam/dev/lumi-qualification-20261207/mpeg4/`:
 `alpha9-payload.txt`, `alpha9-elf-dynamic.txt`, `alpha9-pinned-spdx-namcap.log`,
 `alpha9-staging-test.log`, extracted CLI logs and `avi-clean-export-tests.log`.
 Build/export locations are recorded in their corresponding path files.
+
+
+## Alpha 10: MPEG-4 container checkpoint (2026-12-07 UTC)
+
+- Pinned source `a05c602246ee482e871825df66dd8801b94d3575`; archive SHA-256
+  `5398d6929f139506434649ccf15349ed5aef4dafadb81f0d6cb833c255853103`.
+  Includes qualified MPEG-4 AVI/MOV/MP4/Matroska decoding, timing, previews,
+  positioning and native cached uploads. Later qpel investigations are separate.
+- Official core/extra clean-chroot build passes all 419 workspace tests,
+  34 exact default renders and 8,160 exact pixel/wire comparisons. An exact
+  clean Git export also passes all 419 tests locked/offline.
+- Package `lumi-rust-0.3.0alpha10.ga05c602-1-x86_64.pkg.tar.zst`, **10,492,455 bytes**,
+  SHA-256 `e94c56215a0cf45cd208187eabbc618534e9a718dd5905447f90826055c214f8`.
+  Payload has no Python files/runtime trees; notices contain 338 dependency
+  files plus manifest, including the native transform's attribution/license.
+- Extracted help, fonts, Face listing and desktop/system-only diagnostics pass
+  with private HOME/XDG paths and PATH=/nonexistent. Explicit optimized offline
+  staging verification passes without starting a service. ELF has no C codec
+  dependency or RPATH/RUNPATH; system text/runtime libraries remain required.
+- Pinned-SPDX namcap has no E records in the private read-only namespace.
+  Existing loader/dlopen warnings and the absent official checkpkg baseline
+  remain; host SPDX data is unchanged. This remains an isolated qualification
+  artifact, not a host installation or official Arch repository acceptance.
+- The installed stable owner and personal setup are unchanged. Whole-port,
+  remaining media/desktop/performance parity, physical native playback and
+  final Python-source removal gates remain open.
+
+Evidence under `/home/sam/dev/lumi-qualification-20261207/mpeg4/`:
+`alpha10-clean-chroot-build.log`, `alpha10-package.json`, `alpha10-buildinfo.txt`,
+`alpha10-payload.txt`, `alpha10-elf-dynamic.txt`, `alpha10-pinned-spdx-namcap.log`,
+`alpha10-staging-test.log`, extracted CLI logs and
+`matroska-clean-export-tests.log`. Corresponding path files retain locations.
