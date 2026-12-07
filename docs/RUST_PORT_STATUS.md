@@ -7,28 +7,18 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
-- Native MPEG-4 Part 2 MOV/MP4 now preserves reordered container timestamps,
-  edits and qualified best-effort Xvid timing. Thirty-eight sources pass 190
-  complete independent comparisons, including VFR, crop/qpel, trims, leading
-  delay, audio-first tracks and six actual display matrices. Eight native
-  preview/cache/encode/decode combinations and an inspected rotated desktop
-  capture pass. Full workspace: 416 tests; strict Clippy, Rust 1.88, headless
-  checks and 34 exact default renders pass. Native dependency versions/notices
-  are unchanged. Matroska MPEG-4, broader parity and physical native validation
-  remain unfinished; the stable host owner and personal setup are unchanged.
+- Native MPEG-4 Part 2 now runs through AVI, MOV/MP4 and Matroska preview,
+  conversion, positioning and cached native H.264 uploads. Seventy-two container
+  inputs pass 360 independent complete comparisons: 17 AVI / 85, 38 MOV/MP4 /
+  190 and 17 Matroska / 85. Twenty native preview/cache/encode/decode combinations
+  and isolated inspected desktop captures pass, including real display matrices.
+  The decoder foundation adds 12 independent elementary sources (286 frames)
+  and 1,292 passing upstream unit tests. Full workspace: 419 tests; strict Clippy,
+  Rust 1.88 and headless checks pass. Native notices remain 338 files. Xvid qpel,
+  missing Matroska duration inference, broader parity and physical native
+  qualification remain gates. The stable production owner is unchanged.
 
-
-- Native MPEG-4 Part 2 AVI now runs through preview, shared preparation,
-  positioning and cached H.264 output. Seventeen sources pass 85 independent
-  complete comparisons, including packed Xvid, delayed single frames,
-  fractional timing and global setup. Five preview/cache/encode/decode
-  combinations and an isolated inspected desktop capture pass. Full workspace:
-  412 tests; strict Clippy, Rust 1.88 and headless checks pass. Notices collect
-  338 files. MPEG-4 MP4/Matroska, Xvid qpel, remaining parity and physical native
-  qualification remain unfinished. The production Python owner is unchanged.
-
-
-- Latest JPEG movie checkpoint: 403 passing workspace tests, strict Clippy,
+- Earlier JPEG movie checkpoint: 403 passing workspace tests, strict Clippy,
   Rust 1.88, headless checks and a clean locked/offline Git export. Alpha 8
   builds successfully in the Arch clean chroot; 34 default renders and 8,160
   pixel/wire comparisons remain exact. Extracted CLI and offline staging pass.
@@ -48,7 +38,7 @@ only qualified application and the panel's only production owner.
   path as HEVC Main10. Twenty-one IVF/WebM/Matroska/MP4 inputs pass 126 complete
   independent comparisons, including hidden/show-existing frames, film grain,
   VFR, lossless gradients and a true display matrix. Native preview/cache
-  preparation and an isolated idle-window capture pass. Full workspace: 377
+  preparation and an isolated idle-window capture pass. At that checkpoint: 377
   tests; strict Clippy, Rust 1.88 and headless checks pass. The dependency
   versions are unchanged and notice collection remains 334 files.
 

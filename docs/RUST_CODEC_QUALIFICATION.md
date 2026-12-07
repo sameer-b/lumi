@@ -5,24 +5,16 @@ for the installed app's complete media conversion pipeline.
 
 ## Current implementation
 
-- MPEG-4 Part 2 now also accepts bounded MOV/MP4 esds setup and retains
-  container PTS through B-frame reordering. Thirty-eight sources pass 190
-  complete comparisons: FFmpeg/Xvid, quantization, crop/qpel, VFR, edit trim,
-  leading delay, audio-first tracks and six verified display matrices. Eight
-  native preview/cache/encode/decode combinations and an inspected rotated
-  window capture pass. Repeated terminal timestamps preserve overlay framesync
-  behavior. Cache revision 13 separates this checkpoint. Other profiles/tools,
-  Matroska, exact RGB preview and physical playback remain gates.
-
-
-- MPEG-4 Part 2 AVI now integrates through shared native decoding, CFR,
-  positioning, preview and cache preparation. Seventeen sources pass 85 complete
-  reference comparisons; five combinations also pass native H.264 preparation,
-  cached reuse and decode. Packed Xvid, B-frame AVI timing, explicit zero-clock
-  leading holds and FFmpeg's fractional timestamp bias are qualified separately
-  from elementary-stream timing. Cache revision 12 excludes earlier outputs.
-  MP4/Matroska MPEG-4, Xvid quarter-pixel and other tools remain gates.
-
+- Native MPEG-4 Part 2 covers qualified AVI, MOV/MP4 and Matroska sources.
+  Seventy-two container inputs pass 360 complete comparisons, including packed
+  Xvid, bad timestamps, quantization, VFR, edit trim, delayed starts, qpel/four-
+  vector FFmpeg crops and real display matrices. Twenty preview/cache/native
+  encode/decode combinations and inspected isolated desktop captures pass.
+  Matroska preserves the reference's backward PTS instead of applying AVI/MOV
+  correction; positioned framesync follows exact background-tick event ordering.
+  Cache revision 14 separates this checkpoint. Xvid qpel, missing Matroska
+  durations, broader profiles/metadata, exact RGB preview and hardware remain
+  gates. See the MPEG-4 sections below for capture provenance and limits.
 
 - AV1 main-profile ten-bit input now preserves u16 source planes through the
   shared scheduler and transforms. Twenty-one IVF/WebM/Matroska/MP4 sources
@@ -371,3 +363,29 @@ other profiles/tools and full color/metadata coverage remain gates.
 Fixture provenance and exact capture commands are in
 `rust/media/fixtures/mpeg4-movie/REFERENCE.md`. Native dependency versions and
 license graph are unchanged from the AVI checkpoint (338 notice files).
+
+
+## MPEG-4 Matroska integration (2026-12-07 UTC)
+
+Seventeen synthetic inputs pass 85 complete pixel/timing and prepared-output
+comparisons. Seven combinations pass first/animated preview, cached normal and
+positioned H.264 preparation, reuse and decode; an isolated window capture was
+inspected. Codec IDs SP/ASP/AP route to bounded native setup/packet decoding;
+unqualified coding tools are still rejected by the adapter. WebM still rejects
+MPEG-4, and a declared nonzero Matroska duration is required for this checkpoint.
+
+MPEG-4 preserves actual Matroska track PTS, including positive start times.
+Existing other-codec timeline normalization is unchanged. With no decode-clock
+fallback, backward Xvid timestamps remain intact for the qualified CFR and
+framesync paths. At an exact background tick, positioning presents the reached
+picture before consuming a following regression; between ticks both events
+occur before the next output. Per-frame independent composition hashes verify
+that ordering without substituting a sorted or sanitized timeline.
+
+AVI and timestamped-container scheduling are separate helpers. Matroska decoder
+configuration is dispatched separately from the bounded cluster/index walk.
+The existing MPEG-4 AVI and MOV/MP4 comparisons remain green. Full workspace:
+419 tests; strict all-target/all-feature Clippy, Rust 1.88 and headless checks
+pass. Dependency versions/notices are unchanged (338 files plus manifest).
+Evidence is under `/home/sam/dev/lumi-qualification-20261207/mpeg4/` and capture
+commands/limits are in `rust/media/fixtures/mpeg4-matroska/REFERENCE.md`.

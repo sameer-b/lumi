@@ -133,6 +133,21 @@ impl<R: Read + Seek> Positioned<R> {
             } else {
                 (i128::from(current.pts) - i128::from(self.base)) * 24 / scale + 1
             };
+            let end = if self
+                .next
+                .as_ref()
+                .is_some_and(|next| next.pts < current.pts)
+                && (i128::from(current.pts) - i128::from(self.base)) * 24 % scale == 0
+            {
+                // At an exact background tick, framesync presents this picture
+                // before consuming a following timestamp regression. Between
+                // ticks both input events happen before the next output.
+                let start =
+                    ((i128::from(current.pts) - i128::from(self.base)) * 24 + scale - 1) / scale;
+                end.max(start + 1)
+            } else {
+                end
+            };
             let end = u64::try_from(end).map_err(io::Error::other)?;
             self.remaining = end.saturating_sub(self.tick);
             if self.remaining == 0 {

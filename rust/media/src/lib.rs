@@ -37,3 +37,6 @@ mod mpeg4_qualification;
 
 #[cfg(test)]
 mod mpeg4_movie_qualification;
+
+#[cfg(test)]
+mod mpeg4_matroska_qualification;
