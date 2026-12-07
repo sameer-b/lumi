@@ -3,6 +3,41 @@
 Do not mark hardware checks complete based only on logs or mocked tests.
 Keep the original author and vendored transport attribution intact.
 
+## Rust port development tools
+
+The `port/full-rust` branch is not yet qualified for production replacement.
+Its native tools run without a Python interpreter:
+
+```
+cargo run --locked -p lumi-build-tools -- source-audit --root .
+cargo run --locked -p lumi-build-tools -- check
+cargo run --locked -p lumi-build-tools -- catalog --check
+cargo run --locked -p lumi-build-tools -- preview-manifest \
+  --version 0.3.0-alpha.1 --commit EXACT_40_CHARACTER_COMMIT \
+  --checks-url https://github.com/sameer-b/lumi/actions/runs/RUN_ID \
+  --output /new/evidence-directory /path/to/native-artifact.tar.gz
+```
+
+Source audit currently fails because the reference application and remaining
+Python tools/tests are still tracked. Build products and Git internals are
+excluded; symlinks are rejected rather than followed. Run the same audit on a
+clean source export before claiming source removal is complete.
+
+Preview manifests require a numbered SemVer alpha/beta/rc version, exact commit,
+HTTPS evidence URL and nonempty regular artifact files with unique safe names.
+They stream SHA-256 checksums, record byte lengths and keep physical validation
+marked pending. Use a new output directory; existing evidence is never replaced.
+This command only records artifacts: archive content, dependency/license audit,
+runtime/version agreement, installed-build checks and hardware qualification
+remain separate mandatory gates. It does not publish anything. The existing
+Python release workflow below still needs replacement before native publication.
+
+The source bootstrap now calls the Rust installer through Cargo, or through an
+absolute executable supplied in `LUMI_NATIVE_RELEASE`. Installation performs
+native staging and verification before activation. Test only isolated profiles
+until the port's migration and physical qualification gates pass; keep package
+manager installations managed by their package manager.
+
 ## Automated checks
 
 - [ ] CI is green for the exact release commit, including required GUI jobs.

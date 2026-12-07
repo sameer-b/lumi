@@ -1,0 +1,39 @@
+{
+  "faces": {
+    "color-confetti": "567a1617f15b75778f53c23ccd053576e9cad63d96e889094d6638c40269a5c2",
+    "color-lagoon": "706d7ca3518580b870af37ee8b1148d0571b55282846c39701bf0d8875106828",
+    "color-sunrise": "ebafe1726f10b4ec98d589ae484eebfbd334e9b38575d26a8ece44c62ab5ca2d",
+    "compact-stats": "b835e6f5fc55b0095fc0de21df45f463774e20d403d9acb155f6e7ef703731be",
+    "default-performance": "f20bb74e782d9bcc8d90a644f033a9b4124e5d083a5baaa804531830a58a36ea",
+    "glass-glacier": "a3144f3b8ab89e85a19d3c884fbe60bd6765fcbafa4b434d2bac22a54baade74",
+    "glass-midnight": "e2b3b047d9f5f763fab15bba399f0c3cc7dddd75c97fdec72802f938fe1e01d2",
+    "glass-orchid": "0e356679cf043584cb06ecae92a60831dae4beb30ccfac1be1c99fd5f129a68f",
+    "maximal-command": "0c88670f601e3fcc06f4033a6132f85799eb9057efb886511744ed84c08db83e",
+    "maximal-festival": "5a4c0cd0f62b32c6a1d63194a2b04e3d72e296fa10f596385296cf9cfe653836",
+    "minimal-clock": "c5084c4fad167a56855500848ecf48229a5e5b1b11abd273bb4964f7665299a2",
+    "minimal-focus": "7f5dd1c50b0c44df321b65768ba1e71546ddc83df363dabe98abc79d92ac17ac",
+    "minimal-paper": "f8ed23e03d70309b950a768e5e77d850797814e7aa6c554c606effe2491130f3",
+    "rgb-arcade": "1116a1f5e7f97481558cb33a6663f7d9182a2ac7bb4c79c7cae59ecb6195d333",
+    "rgb-pulse": "8e28530b678e2d2500bfc06fa995c75f0efc8211a3358d5307bfd90d67845ccf",
+    "rgb-spectrum": "93a5946d5cd8a6458a3364f189abdda08bae43c8f6288e7f35b5671b97f19b38",
+    "telemetry": "08e2bc37b626d845306b92826a05aadc0bd862df9ba48831e3d34c6124de3764"
+  },
+  "fonts": {
+    "atkinsonhyperlegible": "7fb917c89019896d0b52ee84b7cbb3304c18cb90b19a62f5e32712bd23e97669",
+    "firacode": "9335b082b3c7850d98a64b584f3417f65355f3471278bb5eeb8c6c0e8657aeeb",
+    "ibmplexmono": "6a3412f058c7d8dfd9170c41e85ade48e5156ecb89356110ca57a0a27734af46",
+    "inter": "29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031",
+    "jetbrainsmono": "48715a42ec242c21e9f02692891e147d022299a52e48d5e413e1a942193ffeda",
+    "opensans": "36643644f318a812aab2d2ed3bb98f8cf0872527f835fe9398d95fe6b9adb878",
+    "orbitron": "f42db2dd16e642258e35782916eceb1dcdbea06fb958d77ad71dc5963587e8fd",
+    "oxanium": "2ce01d946e1e1ffc8d7eecfffbda8623bedd63eaf811a20488c4b69af45babb0",
+    "roboto": "d7598e12c5dbef095ff8272cfc55da0250bd07fbdecbac8a530b9b277872a134",
+    "robotomono": "66a80e79d17e4c7cabd162e2916578a4cc08fd19eef6e2a643305eae9c567b2b",
+    "sourcecodepro": "b400fc584e10aff25d0e775ce181b4fc1c5ea1b5dc37b81aeb2084375b945790",
+    "spacegrotesk": "acad6de1fc93436f5c0f1f4137751ef04f1aea3063e7036535970ffcfbd79f72"
+  },
+  "schema_version": 1,
+  "cases": 8160,
+  "pillow": "13.0.0",
+  "captured": "2026-12-05"
+}

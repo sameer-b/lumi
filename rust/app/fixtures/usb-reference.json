@@ -1,0 +1,1558 @@
+[
+  {
+    "expected": {
+      "capture": {
+        "completed": true,
+        "dropped_events": 0,
+        "type": "summary"
+      },
+      "complete_color_cycles": 1,
+      "completion_counts": [
+        {
+          "count": 3,
+          "endpoint": 1,
+          "status": 0,
+          "transfer": 3
+        },
+        {
+          "count": 1,
+          "endpoint": 129,
+          "status": 0,
+          "transfer": 3
+        }
+      ],
+      "cycles": [
+        {
+          "ack_times_s": [
+            5.0
+          ],
+          "bulk_out_errors": [],
+          "completed_bytes": 762,
+          "first_color_data_time_s": 3.0,
+          "last_color_completion_time_s": 4.0,
+          "mask_time_s": 6.0,
+          "other_bulk_in": 0,
+          "start_time_s": 1.0,
+          "submitted_bytes": 762
+        }
+      ],
+      "cycles_with_ack": 1,
+      "cycles_without_ack": 0,
+      "header": {
+        "source": "synthetic filtered capture",
+        "type": "header"
+      },
+      "limits": "ACK payload observations are prefixes only. HCD-level evidence, not physical-wire proof. Drop-free capture is required before interpreting absent ACKs; edge cycles are excluded.",
+      "partial_color_cycles": 0,
+      "trace_complete_without_drops": true
+    },
+    "name": "baseline",
+    "records": [
+      {
+        "source": "synthetic filtered capture",
+        "type": "header"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 250,
+        "overlay_command": 202,
+        "status": -115,
+        "time_s": 1.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 250,
+        "status": 0,
+        "time_s": 2.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 512,
+        "status": -115,
+        "time_s": 3.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 512,
+        "status": 0,
+        "time_s": 4.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 129,
+        "event": "C",
+        "in_prefix_hex": "7365715f706e675f696e69745f73756365737300200d0a",
+        "length": 24,
+        "status": 0,
+        "time_s": 5.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 250,
+        "overlay_command": 208,
+        "status": -115,
+        "time_s": 6.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 250,
+        "status": 0,
+        "time_s": 7.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "completed": true,
+        "dropped_events": 0,
+        "type": "summary"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "capture": {
+        "completed": true,
+        "dropped_events": 0,
+        "type": "summary"
+      },
+      "complete_color_cycles": 1,
+      "completion_counts": [
+        {
+          "count": 3,
+          "endpoint": 1,
+          "status": 0,
+          "transfer": 3
+        },
+        {
+          "count": 1,
+          "endpoint": 129,
+          "status": 0,
+          "transfer": 3
+        }
+      ],
+      "cycles": [
+        {
+          "ack_times_s": [
+            5.0
+          ],
+          "bulk_out_errors": [],
+          "completed_bytes": 762,
+          "first_color_data_time_s": 3.0,
+          "last_color_completion_time_s": 4.0,
+          "mask_time_s": 6.0,
+          "other_bulk_in": 0,
+          "start_time_s": 1.0,
+          "submitted_bytes": 762
+        }
+      ],
+      "cycles_with_ack": 1,
+      "cycles_without_ack": 0,
+      "header": null,
+      "limits": "ACK payload observations are prefixes only. HCD-level evidence, not physical-wire proof. Drop-free capture is required before interpreting absent ACKs; edge cycles are excluded.",
+      "partial_color_cycles": 0,
+      "trace_complete_without_drops": true
+    },
+    "name": "no-header",
+    "records": [
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 250,
+        "overlay_command": 202,
+        "status": -115,
+        "time_s": 1.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 250,
+        "status": 0,
+        "time_s": 2.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 512,
+        "status": -115,
+        "time_s": 3.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 512,
+        "status": 0,
+        "time_s": 4.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 129,
+        "event": "C",
+        "in_prefix_hex": "7365715f706e675f696e69745f73756365737300200d0a",
+        "length": 24,
+        "status": 0,
+        "time_s": 5.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 250,
+        "overlay_command": 208,
+        "status": -115,
+        "time_s": 6.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 250,
+        "status": 0,
+        "time_s": 7.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "completed": true,
+        "dropped_events": 0,
+        "type": "summary"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "capture": null,
+      "complete_color_cycles": 1,
+      "completion_counts": [
+        {
+          "count": 3,
+          "endpoint": 1,
+          "status": 0,
+          "transfer": 3
+        },
+        {
+          "count": 1,
+          "endpoint": 129,
+          "status": 0,
+          "transfer": 3
+        }
+      ],
+      "cycles": [
+        {
+          "ack_times_s": [
+            5.0
+          ],
+          "bulk_out_errors": [],
+          "completed_bytes": 762,
+          "first_color_data_time_s": 3.0,
+          "last_color_completion_time_s": 4.0,
+          "mask_time_s": 6.0,
+          "other_bulk_in": 0,
+          "start_time_s": 1.0,
+          "submitted_bytes": 762
+        }
+      ],
+      "cycles_with_ack": 1,
+      "cycles_without_ack": 0,
+      "header": {
+        "source": "synthetic filtered capture",
+        "type": "header"
+      },
+      "limits": "ACK payload observations are prefixes only. HCD-level evidence, not physical-wire proof. Drop-free capture is required before interpreting absent ACKs; edge cycles are excluded.",
+      "partial_color_cycles": 0,
+      "trace_complete_without_drops": false
+    },
+    "name": "missing-summary",
+    "records": [
+      {
+        "source": "synthetic filtered capture",
+        "type": "header"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 250,
+        "overlay_command": 202,
+        "status": -115,
+        "time_s": 1.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 250,
+        "status": 0,
+        "time_s": 2.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 512,
+        "status": -115,
+        "time_s": 3.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 512,
+        "status": 0,
+        "time_s": 4.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 129,
+        "event": "C",
+        "in_prefix_hex": "7365715f706e675f696e69745f73756365737300200d0a",
+        "length": 24,
+        "status": 0,
+        "time_s": 5.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 250,
+        "overlay_command": 208,
+        "status": -115,
+        "time_s": 6.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 250,
+        "status": 0,
+        "time_s": 7.0,
+        "transfer": 3,
+        "type": "event"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "capture": null,
+      "complete_color_cycles": 0,
+      "completion_counts": [],
+      "cycles": [],
+      "cycles_with_ack": 0,
+      "cycles_without_ack": 0,
+      "header": null,
+      "limits": "ACK payload observations are prefixes only. HCD-level evidence, not physical-wire proof. Drop-free capture is required before interpreting absent ACKs; edge cycles are excluded.",
+      "partial_color_cycles": 0,
+      "trace_complete_without_drops": false
+    },
+    "name": "empty",
+    "records": []
+  },
+  {
+    "expected": {
+      "capture": {
+        "completed": true,
+        "dropped_events": 2,
+        "type": "summary"
+      },
+      "complete_color_cycles": 1,
+      "completion_counts": [
+        {
+          "count": 3,
+          "endpoint": 1,
+          "status": 0,
+          "transfer": 3
+        },
+        {
+          "count": 1,
+          "endpoint": 129,
+          "status": 0,
+          "transfer": 3
+        }
+      ],
+      "cycles": [
+        {
+          "ack_times_s": [
+            5.0
+          ],
+          "bulk_out_errors": [],
+          "completed_bytes": 762,
+          "first_color_data_time_s": 3.0,
+          "last_color_completion_time_s": 4.0,
+          "mask_time_s": 6.0,
+          "other_bulk_in": 0,
+          "start_time_s": 1.0,
+          "submitted_bytes": 762
+        }
+      ],
+      "cycles_with_ack": 1,
+      "cycles_without_ack": 0,
+      "header": {
+        "source": "synthetic filtered capture",
+        "type": "header"
+      },
+      "limits": "ACK payload observations are prefixes only. HCD-level evidence, not physical-wire proof. Drop-free capture is required before interpreting absent ACKs; edge cycles are excluded.",
+      "partial_color_cycles": 0,
+      "trace_complete_without_drops": false
+    },
+    "name": "capture-loss",
+    "records": [
+      {
+        "source": "synthetic filtered capture",
+        "type": "header"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 250,
+        "overlay_command": 202,
+        "status": -115,
+        "time_s": 1.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 250,
+        "status": 0,
+        "time_s": 2.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 512,
+        "status": -115,
+        "time_s": 3.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 512,
+        "status": 0,
+        "time_s": 4.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 129,
+        "event": "C",
+        "in_prefix_hex": "7365715f706e675f696e69745f73756365737300200d0a",
+        "length": 24,
+        "status": 0,
+        "time_s": 5.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 250,
+        "overlay_command": 208,
+        "status": -115,
+        "time_s": 6.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 250,
+        "status": 0,
+        "time_s": 7.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "completed": true,
+        "dropped_events": 2,
+        "type": "summary"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "capture": {
+        "completed": false,
+        "dropped_events": 0,
+        "type": "summary"
+      },
+      "complete_color_cycles": 1,
+      "completion_counts": [
+        {
+          "count": 3,
+          "endpoint": 1,
+          "status": 0,
+          "transfer": 3
+        },
+        {
+          "count": 1,
+          "endpoint": 129,
+          "status": 0,
+          "transfer": 3
+        }
+      ],
+      "cycles": [
+        {
+          "ack_times_s": [
+            5.0
+          ],
+          "bulk_out_errors": [],
+          "completed_bytes": 762,
+          "first_color_data_time_s": 3.0,
+          "last_color_completion_time_s": 4.0,
+          "mask_time_s": 6.0,
+          "other_bulk_in": 0,
+          "start_time_s": 1.0,
+          "submitted_bytes": 762
+        }
+      ],
+      "cycles_with_ack": 1,
+      "cycles_without_ack": 0,
+      "header": {
+        "source": "synthetic filtered capture",
+        "type": "header"
+      },
+      "limits": "ACK payload observations are prefixes only. HCD-level evidence, not physical-wire proof. Drop-free capture is required before interpreting absent ACKs; edge cycles are excluded.",
+      "partial_color_cycles": 0,
+      "trace_complete_without_drops": false
+    },
+    "name": "incomplete-capture",
+    "records": [
+      {
+        "source": "synthetic filtered capture",
+        "type": "header"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 250,
+        "overlay_command": 202,
+        "status": -115,
+        "time_s": 1.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 250,
+        "status": 0,
+        "time_s": 2.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 512,
+        "status": -115,
+        "time_s": 3.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 512,
+        "status": 0,
+        "time_s": 4.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 129,
+        "event": "C",
+        "in_prefix_hex": "7365715f706e675f696e69745f73756365737300200d0a",
+        "length": 24,
+        "status": 0,
+        "time_s": 5.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 250,
+        "overlay_command": 208,
+        "status": -115,
+        "time_s": 6.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 250,
+        "status": 0,
+        "time_s": 7.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "completed": false,
+        "dropped_events": 0,
+        "type": "summary"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "capture": {
+        "completed": true,
+        "dropped_events": 0,
+        "type": "summary"
+      },
+      "complete_color_cycles": 1,
+      "completion_counts": [
+        {
+          "count": 3,
+          "endpoint": 1,
+          "status": 0,
+          "transfer": 3
+        },
+        {
+          "count": 1,
+          "endpoint": 129,
+          "status": 0,
+          "transfer": 3
+        }
+      ],
+      "cycles": [
+        {
+          "ack_times_s": [],
+          "bulk_out_errors": [],
+          "completed_bytes": 762,
+          "first_color_data_time_s": 3.0,
+          "last_color_completion_time_s": 4.0,
+          "mask_time_s": 6.0,
+          "other_bulk_in": 1,
+          "start_time_s": 1.0,
+          "submitted_bytes": 762
+        }
+      ],
+      "cycles_with_ack": 0,
+      "cycles_without_ack": 1,
+      "header": {
+        "source": "synthetic filtered capture",
+        "type": "header"
+      },
+      "limits": "ACK payload observations are prefixes only. HCD-level evidence, not physical-wire proof. Drop-free capture is required before interpreting absent ACKs; edge cycles are excluded.",
+      "partial_color_cycles": 0,
+      "trace_complete_without_drops": true
+    },
+    "name": "other-input",
+    "records": [
+      {
+        "source": "synthetic filtered capture",
+        "type": "header"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 250,
+        "overlay_command": 202,
+        "status": -115,
+        "time_s": 1.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 250,
+        "status": 0,
+        "time_s": 2.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 512,
+        "status": -115,
+        "time_s": 3.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 512,
+        "status": 0,
+        "time_s": 4.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 129,
+        "event": "C",
+        "in_prefix_hex": "6f7468657200",
+        "length": 24,
+        "status": 0,
+        "time_s": 5.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 250,
+        "overlay_command": 208,
+        "status": -115,
+        "time_s": 6.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 250,
+        "status": 0,
+        "time_s": 7.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "completed": true,
+        "dropped_events": 0,
+        "type": "summary"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "capture": {
+        "completed": true,
+        "dropped_events": 0,
+        "type": "summary"
+      },
+      "complete_color_cycles": 1,
+      "completion_counts": [
+        {
+          "count": 3,
+          "endpoint": 1,
+          "status": 0,
+          "transfer": 3
+        },
+        {
+          "count": 1,
+          "endpoint": 129,
+          "status": 0,
+          "transfer": 3
+        }
+      ],
+      "cycles": [
+        {
+          "ack_times_s": [],
+          "bulk_out_errors": [],
+          "completed_bytes": 762,
+          "first_color_data_time_s": 3.0,
+          "last_color_completion_time_s": 4.0,
+          "mask_time_s": 6.0,
+          "other_bulk_in": 1,
+          "start_time_s": 1.0,
+          "submitted_bytes": 762
+        }
+      ],
+      "cycles_with_ack": 0,
+      "cycles_without_ack": 1,
+      "header": {
+        "source": "synthetic filtered capture",
+        "type": "header"
+      },
+      "limits": "ACK payload observations are prefixes only. HCD-level evidence, not physical-wire proof. Drop-free capture is required before interpreting absent ACKs; edge cycles are excluded.",
+      "partial_color_cycles": 0,
+      "trace_complete_without_drops": true
+    },
+    "name": "missing-prefix",
+    "records": [
+      {
+        "source": "synthetic filtered capture",
+        "type": "header"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 250,
+        "overlay_command": 202,
+        "status": -115,
+        "time_s": 1.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 250,
+        "status": 0,
+        "time_s": 2.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 512,
+        "status": -115,
+        "time_s": 3.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 512,
+        "status": 0,
+        "time_s": 4.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 129,
+        "event": "C",
+        "length": 24,
+        "status": 0,
+        "time_s": 5.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 250,
+        "overlay_command": 208,
+        "status": -115,
+        "time_s": 6.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 250,
+        "status": 0,
+        "time_s": 7.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "completed": true,
+        "dropped_events": 0,
+        "type": "summary"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "capture": {
+        "completed": true,
+        "dropped_events": 0,
+        "type": "summary"
+      },
+      "complete_color_cycles": 1,
+      "completion_counts": [
+        {
+          "count": 1,
+          "endpoint": 1,
+          "status": -32,
+          "transfer": 3
+        },
+        {
+          "count": 2,
+          "endpoint": 1,
+          "status": 0,
+          "transfer": 3
+        },
+        {
+          "count": 1,
+          "endpoint": 129,
+          "status": 0,
+          "transfer": 3
+        }
+      ],
+      "cycles": [
+        {
+          "ack_times_s": [
+            5.0
+          ],
+          "bulk_out_errors": [
+            -32
+          ],
+          "completed_bytes": 762,
+          "first_color_data_time_s": 3.0,
+          "last_color_completion_time_s": 4.0,
+          "mask_time_s": 6.0,
+          "other_bulk_in": 0,
+          "start_time_s": 1.0,
+          "submitted_bytes": 762
+        }
+      ],
+      "cycles_with_ack": 1,
+      "cycles_without_ack": 0,
+      "header": {
+        "source": "synthetic filtered capture",
+        "type": "header"
+      },
+      "limits": "ACK payload observations are prefixes only. HCD-level evidence, not physical-wire proof. Drop-free capture is required before interpreting absent ACKs; edge cycles are excluded.",
+      "partial_color_cycles": 0,
+      "trace_complete_without_drops": true
+    },
+    "name": "output-error",
+    "records": [
+      {
+        "source": "synthetic filtered capture",
+        "type": "header"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 250,
+        "overlay_command": 202,
+        "status": -115,
+        "time_s": 1.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 250,
+        "status": 0,
+        "time_s": 2.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 512,
+        "status": -115,
+        "time_s": 3.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 512,
+        "status": -32,
+        "time_s": 4.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 129,
+        "event": "C",
+        "in_prefix_hex": "7365715f706e675f696e69745f73756365737300200d0a",
+        "length": 24,
+        "status": 0,
+        "time_s": 5.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 250,
+        "overlay_command": 208,
+        "status": -115,
+        "time_s": 6.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 250,
+        "status": 0,
+        "time_s": 7.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "completed": true,
+        "dropped_events": 0,
+        "type": "summary"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "capture": {
+        "completed": true,
+        "dropped_events": 0,
+        "type": "summary"
+      },
+      "complete_color_cycles": 1,
+      "completion_counts": [
+        {
+          "count": 3,
+          "endpoint": 1,
+          "status": 0,
+          "transfer": 3
+        },
+        {
+          "count": 1,
+          "endpoint": 129,
+          "status": 0,
+          "transfer": 3
+        }
+      ],
+      "cycles": [
+        {
+          "ack_times_s": [
+            5.0
+          ],
+          "bulk_out_errors": [],
+          "completed_bytes": 762,
+          "first_color_data_time_s": 3.0,
+          "last_color_completion_time_s": 4.0,
+          "mask_time_s": 6.0,
+          "other_bulk_in": 0,
+          "start_time_s": 1.0,
+          "submitted_bytes": 762
+        }
+      ],
+      "cycles_with_ack": 1,
+      "cycles_without_ack": 0,
+      "header": {
+        "source": "synthetic filtered capture",
+        "type": "header"
+      },
+      "limits": "ACK payload observations are prefixes only. HCD-level evidence, not physical-wire proof. Drop-free capture is required before interpreting absent ACKs; edge cycles are excluded.",
+      "partial_color_cycles": 1,
+      "trace_complete_without_drops": true
+    },
+    "name": "partial-tail",
+    "records": [
+      {
+        "source": "synthetic filtered capture",
+        "type": "header"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 250,
+        "overlay_command": 202,
+        "status": -115,
+        "time_s": 1.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 250,
+        "status": 0,
+        "time_s": 2.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 512,
+        "status": -115,
+        "time_s": 3.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 512,
+        "status": 0,
+        "time_s": 4.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 129,
+        "event": "C",
+        "in_prefix_hex": "7365715f706e675f696e69745f73756365737300200d0a",
+        "length": 24,
+        "status": 0,
+        "time_s": 5.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 250,
+        "overlay_command": 208,
+        "status": -115,
+        "time_s": 6.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 250,
+        "status": 0,
+        "time_s": 7.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 250,
+        "overlay_command": 202,
+        "status": -115,
+        "time_s": 9.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "completed": true,
+        "dropped_events": 0,
+        "type": "summary"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "capture": {
+        "completed": true,
+        "dropped_events": 0,
+        "type": "summary"
+      },
+      "complete_color_cycles": 1,
+      "completion_counts": [
+        {
+          "count": 3,
+          "endpoint": 1,
+          "status": 0,
+          "transfer": 3
+        },
+        {
+          "count": 2,
+          "endpoint": 129,
+          "status": 0,
+          "transfer": 3
+        }
+      ],
+      "cycles": [
+        {
+          "ack_times_s": [
+            5.0
+          ],
+          "bulk_out_errors": [],
+          "completed_bytes": 762,
+          "first_color_data_time_s": 3.0,
+          "last_color_completion_time_s": 4.0,
+          "mask_time_s": 6.0,
+          "other_bulk_in": 0,
+          "start_time_s": 1.0,
+          "submitted_bytes": 762
+        }
+      ],
+      "cycles_with_ack": 1,
+      "cycles_without_ack": 0,
+      "header": {
+        "source": "synthetic filtered capture",
+        "type": "header"
+      },
+      "limits": "ACK payload observations are prefixes only. HCD-level evidence, not physical-wire proof. Drop-free capture is required before interpreting absent ACKs; edge cycles are excluded.",
+      "partial_color_cycles": 0,
+      "trace_complete_without_drops": true
+    },
+    "name": "opening-edge",
+    "records": [
+      {
+        "endpoint": 129,
+        "event": "C",
+        "in_prefix_hex": "7365715f706e675f696e69745f737563657373",
+        "length": 24,
+        "status": 0,
+        "time_s": 0.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "source": "synthetic filtered capture",
+        "type": "header"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 250,
+        "overlay_command": 202,
+        "status": -115,
+        "time_s": 1.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 250,
+        "status": 0,
+        "time_s": 2.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 512,
+        "status": -115,
+        "time_s": 3.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 512,
+        "status": 0,
+        "time_s": 4.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 129,
+        "event": "C",
+        "in_prefix_hex": "7365715f706e675f696e69745f73756365737300200d0a",
+        "length": 24,
+        "status": 0,
+        "time_s": 5.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 250,
+        "overlay_command": 208,
+        "status": -115,
+        "time_s": 6.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 250,
+        "status": 0,
+        "time_s": 7.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "completed": true,
+        "dropped_events": 0,
+        "type": "summary"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "capture": {
+        "completed": true,
+        "dropped_events": 0,
+        "type": "summary"
+      },
+      "complete_color_cycles": 1,
+      "completion_counts": [
+        {
+          "count": 3,
+          "endpoint": 1,
+          "status": 0,
+          "transfer": 3
+        },
+        {
+          "count": 2,
+          "endpoint": 129,
+          "status": 0,
+          "transfer": 3
+        }
+      ],
+      "cycles": [
+        {
+          "ack_times_s": [
+            5.0,
+            5.5
+          ],
+          "bulk_out_errors": [],
+          "completed_bytes": 762,
+          "first_color_data_time_s": 3.0,
+          "last_color_completion_time_s": 4.0,
+          "mask_time_s": 6.0,
+          "other_bulk_in": 0,
+          "start_time_s": 1.0,
+          "submitted_bytes": 762
+        }
+      ],
+      "cycles_with_ack": 1,
+      "cycles_without_ack": 0,
+      "header": {
+        "source": "synthetic filtered capture",
+        "type": "header"
+      },
+      "limits": "ACK payload observations are prefixes only. HCD-level evidence, not physical-wire proof. Drop-free capture is required before interpreting absent ACKs; edge cycles are excluded.",
+      "partial_color_cycles": 0,
+      "trace_complete_without_drops": true
+    },
+    "name": "repeated-ack",
+    "records": [
+      {
+        "source": "synthetic filtered capture",
+        "type": "header"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 250,
+        "overlay_command": 202,
+        "status": -115,
+        "time_s": 1.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 250,
+        "status": 0,
+        "time_s": 2.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 512,
+        "status": -115,
+        "time_s": 3.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 512,
+        "status": 0,
+        "time_s": 4.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 129,
+        "event": "C",
+        "in_prefix_hex": "7365715f706e675f696e69745f73756365737300200d0a",
+        "length": 24,
+        "status": 0,
+        "time_s": 5.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 129,
+        "event": "C",
+        "in_prefix_hex": "7365715f706e675f696e69745f737563657373",
+        "length": 24,
+        "status": 0,
+        "time_s": 5.5,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 250,
+        "overlay_command": 208,
+        "status": -115,
+        "time_s": 6.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 250,
+        "status": 0,
+        "time_s": 7.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "completed": true,
+        "dropped_events": 0,
+        "type": "summary"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "capture": {
+        "completed": true,
+        "dropped_events": 0,
+        "type": "summary"
+      },
+      "complete_color_cycles": 1,
+      "completion_counts": [
+        {
+          "count": 3,
+          "endpoint": 1,
+          "status": 0,
+          "transfer": 3
+        },
+        {
+          "count": 2,
+          "endpoint": 129,
+          "status": 0,
+          "transfer": 3
+        }
+      ],
+      "cycles": [
+        {
+          "ack_times_s": [
+            5.0
+          ],
+          "bulk_out_errors": [],
+          "completed_bytes": 762,
+          "first_color_data_time_s": 3.0,
+          "last_color_completion_time_s": 4.0,
+          "mask_time_s": 6.0,
+          "other_bulk_in": 0,
+          "start_time_s": 1.0,
+          "submitted_bytes": 762
+        }
+      ],
+      "cycles_with_ack": 1,
+      "cycles_without_ack": 0,
+      "header": {
+        "source": "synthetic filtered capture",
+        "type": "header"
+      },
+      "limits": "ACK payload observations are prefixes only. HCD-level evidence, not physical-wire proof. Drop-free capture is required before interpreting absent ACKs; edge cycles are excluded.",
+      "partial_color_cycles": 0,
+      "trace_complete_without_drops": true
+    },
+    "name": "post-mask-ack-excluded",
+    "records": [
+      {
+        "source": "synthetic filtered capture",
+        "type": "header"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 250,
+        "overlay_command": 202,
+        "status": -115,
+        "time_s": 1.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 250,
+        "status": 0,
+        "time_s": 2.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 512,
+        "status": -115,
+        "time_s": 3.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 512,
+        "status": 0,
+        "time_s": 4.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 129,
+        "event": "C",
+        "in_prefix_hex": "7365715f706e675f696e69745f73756365737300200d0a",
+        "length": 24,
+        "status": 0,
+        "time_s": 5.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "S",
+        "length": 250,
+        "overlay_command": 208,
+        "status": -115,
+        "time_s": 6.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 1,
+        "event": "C",
+        "length": 250,
+        "status": 0,
+        "time_s": 7.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "endpoint": 129,
+        "event": "C",
+        "in_prefix_hex": "7365715f706e675f696e69745f737563657373",
+        "length": 24,
+        "status": 0,
+        "time_s": 8.0,
+        "transfer": 3,
+        "type": "event"
+      },
+      {
+        "completed": true,
+        "dropped_events": 0,
+        "type": "summary"
+      }
+    ]
+  }
+]

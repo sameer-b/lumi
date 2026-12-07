@@ -180,6 +180,18 @@ or CLI path is omitted or replaced with “coming soon.”
 
 ### 6. Remove Python and complete packaging
 
+Current maintenance migration checkpoints (Dec 7):
+
+- [x] Native source audit, dependency notices and preview checksum/provenance tooling.
+- [x] Native formatting/static-check runner and offline community catalog generation.
+- [x] Native setup backup/restore, private installation and rollback; source bootstrap delegates to Rust.
+- [x] Native finite-soak report and streaming filtered-USB report analysis with independent complete-reference fixtures.
+- [x] Isolated Arch alpha 11 build: 428 tests, exact renderer gates and offline staging/rollback.
+- [ ] Port remaining capture/benchmark/theme-authoring/plotting maintenance tools; retain their bounded behavior and validation limits.
+- [ ] Finish native uninstallation and release artifact/content/workflow migration.
+- [ ] Remove Python source/metadata/tests/tooling and pass the source audit on an exact clean export.
+- [ ] Qualify clean-system installation and native hardware/lifecycle behavior before production cutover.
+
 - Port release preparation, static checks, backup/restore, tests and maintenance
   scripts to Rust or shell only where shell is the appropriate OS boundary.
 - Remove `pyproject.toml`, Python package metadata, Python runtime dependencies,

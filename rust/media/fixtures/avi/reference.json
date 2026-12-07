@@ -1,0 +1,614 @@
+[
+  {
+    "file": "vp8-basic.avi",
+    "codec": "vp8",
+    "width": 64,
+    "height": 48,
+    "source_sha256": "280e73f0e3a2b803e65de2857ce3bd0b8334f407b28be4cb433e3eb746756281",
+    "decoded_sha256": "6abf82ba16c9969a443d1442b45081177476ec5893dba475f86df34bff55b9cb",
+    "time_base": "1/6",
+    "pts": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "durations": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "8fd82f7ee56a511f691932991df722f586d10af5a568a03b774013c90c06cdf9"
+      },
+      "preview": {
+        "bytes": 46080,
+        "sha256": "3725e1070d3fd0897e5e29ee837211fd35a0526e1d9bfc49ae03e085d3f88f01"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "192be1bc8bc1108501e744f9046f963dac768bad265d9d833ad496905fbc41ae"
+      }
+    }
+  },
+  {
+    "file": "vp8-audio.avi",
+    "codec": "vp8",
+    "width": 64,
+    "height": 48,
+    "source_sha256": "10751f1b16869a961242fc38622ffc0028f6cfa5cb998bbec1ec0642951132c0",
+    "decoded_sha256": "6abf82ba16c9969a443d1442b45081177476ec5893dba475f86df34bff55b9cb",
+    "time_base": "1/6",
+    "pts": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "durations": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "8fd82f7ee56a511f691932991df722f586d10af5a568a03b774013c90c06cdf9"
+      },
+      "preview": {
+        "bytes": 46080,
+        "sha256": "3725e1070d3fd0897e5e29ee837211fd35a0526e1d9bfc49ae03e085d3f88f01"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "192be1bc8bc1108501e744f9046f963dac768bad265d9d833ad496905fbc41ae"
+      }
+    }
+  },
+  {
+    "file": "vp8-fractional.avi",
+    "codec": "vp8",
+    "width": 64,
+    "height": 48,
+    "source_sha256": "df7a4682ee410de32b327f9857ac05e38eb072195d1dd18965a0c81c33600816",
+    "decoded_sha256": "f1417506994e9815912180c440e02ee1b889d89555ccb49db587d5a9f30ffa8b",
+    "time_base": "1001/30000",
+    "pts": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29
+    ],
+    "durations": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "prepared": {
+      "cfr": {
+        "bytes": 119808,
+        "sha256": "cf44c7cf2a28672f43ee3d653b601f5c3868ad621cdcd66ed1c1cd9f719b94ca"
+      },
+      "preview": {
+        "bytes": 55296,
+        "sha256": "0bc76db4c3e30f427ddff05c8d5af0e898a9392c5490c4f4d65a101690be0bfc"
+      },
+      "scaled": {
+        "bytes": 59904,
+        "sha256": "f1912e287720258ea9f907427f3ff3f14ae18102853f9026f7860404f646cf2c"
+      }
+    }
+  },
+  {
+    "file": "vp9-basic.avi",
+    "codec": "vp9",
+    "width": 64,
+    "height": 48,
+    "source_sha256": "f68360aea37c8d0c59683d6cd064fce95d3d75023aca62d773e3dcb6318d6927",
+    "decoded_sha256": "b474a36a922090a5df2a004f722fc9d960eae42f3eeadc95ee8d949a498b06bd",
+    "time_base": "1/6",
+    "pts": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "durations": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "346f663c0b72a6897fb8f227981003800a3a0f5eeeb1eb25b5e3ee2b99f5c1f0"
+      },
+      "preview": {
+        "bytes": 46080,
+        "sha256": "559c4b0d22ea9109bedd8b1795440e0582b8fbb0329e984a66e7a214e3fb0394"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "ad8e2900e5a632a940f2d178195ae9faac605a76f611b6acb3e76b14bd6a50cb"
+      }
+    }
+  },
+  {
+    "file": "vp9-audio.avi",
+    "codec": "vp9",
+    "width": 64,
+    "height": 48,
+    "source_sha256": "bd9bbf997aaa99e0f734adbffd1c26d03827045c483b3662f4c8fc1990d992df",
+    "decoded_sha256": "b474a36a922090a5df2a004f722fc9d960eae42f3eeadc95ee8d949a498b06bd",
+    "time_base": "1/6",
+    "pts": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "durations": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "346f663c0b72a6897fb8f227981003800a3a0f5eeeb1eb25b5e3ee2b99f5c1f0"
+      },
+      "preview": {
+        "bytes": 46080,
+        "sha256": "559c4b0d22ea9109bedd8b1795440e0582b8fbb0329e984a66e7a214e3fb0394"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "ad8e2900e5a632a940f2d178195ae9faac605a76f611b6acb3e76b14bd6a50cb"
+      }
+    }
+  },
+  {
+    "file": "vp9-fractional.avi",
+    "codec": "vp9",
+    "width": 64,
+    "height": 48,
+    "source_sha256": "feec3d442e3e5d0b9f5d66ff7c5377f559d18c5519ef2ea2ed08c9c6a90bb67b",
+    "decoded_sha256": "839c296ac97b2f1cbc31383969d6f9591d8efa4fb2163780429e4404d0f59fd8",
+    "time_base": "1001/30000",
+    "pts": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29
+    ],
+    "durations": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "prepared": {
+      "cfr": {
+        "bytes": 119808,
+        "sha256": "d5e378b2bad3fa7b116875b14409a154240aad7a9f324cd0ce312b598b4085bf"
+      },
+      "preview": {
+        "bytes": 55296,
+        "sha256": "d99d1a5f4de60a51ad194fa13769a2fc5441fa469e35a55f32f255de04c8bc8b"
+      },
+      "scaled": {
+        "bytes": 59904,
+        "sha256": "6b0ecf0c2b5158d5b5cf9898abe718a3ab7100e02c7ce815a00aaceb81487e6a"
+      }
+    }
+  },
+  {
+    "file": "av1-basic.avi",
+    "codec": "av1",
+    "width": 64,
+    "height": 48,
+    "source_sha256": "ed77382a94b9d4341fe9331d753d64eb2c00a31b90f5078835a30eb8e1ee890b",
+    "decoded_sha256": "1c2b5376cb888be1b9bf386f077e7ebf3919371b577a8bcb13ae957fbc0aee66",
+    "time_base": "1/6",
+    "pts": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "durations": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "77ed4bfe6de1145e5dc8e3e3dd105dcd9f85e4f36354fe4f925e100acabb649b"
+      },
+      "preview": {
+        "bytes": 46080,
+        "sha256": "e20ba4aac91a0b77bc680003f325052a003c2007167f99ae3595d84bae6e0389"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "92044303ba15b6578450aba2fb143caa82278f69863cb64c6347b0516d9e3356"
+      }
+    }
+  },
+  {
+    "file": "av1-audio.avi",
+    "codec": "av1",
+    "width": 64,
+    "height": 48,
+    "source_sha256": "97439e1cd385cb5f731b3c956589a2804e6134717d230da0e0a5391278685a30",
+    "decoded_sha256": "1c2b5376cb888be1b9bf386f077e7ebf3919371b577a8bcb13ae957fbc0aee66",
+    "time_base": "1/6",
+    "pts": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "durations": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "77ed4bfe6de1145e5dc8e3e3dd105dcd9f85e4f36354fe4f925e100acabb649b"
+      },
+      "preview": {
+        "bytes": 46080,
+        "sha256": "e20ba4aac91a0b77bc680003f325052a003c2007167f99ae3595d84bae6e0389"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "92044303ba15b6578450aba2fb143caa82278f69863cb64c6347b0516d9e3356"
+      }
+    }
+  },
+  {
+    "file": "av1-fractional.avi",
+    "codec": "av1",
+    "width": 64,
+    "height": 48,
+    "source_sha256": "34e605ad249798c8caa262140417f5dda94ee78db24cb583780bcefe1045b8ca",
+    "decoded_sha256": "5ff78feae8ffda59ea600ff72346c79631e5784bc0873751224432c18b187cf2",
+    "time_base": "1001/30000",
+    "pts": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29
+    ],
+    "durations": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "prepared": {
+      "cfr": {
+        "bytes": 119808,
+        "sha256": "317a6a75d16f0866cb57d8b2246bfd5e67a1cace53d90ec90d7f39b17eb21512"
+      },
+      "preview": {
+        "bytes": 55296,
+        "sha256": "7cccd084d327b97b5f04c07cc850f37421207ed7b88c08aa113254bb41db75a3"
+      },
+      "scaled": {
+        "bytes": 59904,
+        "sha256": "d3db39973b4a215817e1191e580ec1aa5e627834b3d092de4b328d3dcaa71328"
+      }
+    }
+  },
+  {
+    "file": "vp8-no-index.avi",
+    "codec": "vp8",
+    "width": 64,
+    "height": 48,
+    "source_sha256": "cbe2ac2460d3be946c11879201e0b4a0150cacc508b1316fc876ff8815a6d7d6",
+    "decoded_sha256": "6abf82ba16c9969a443d1442b45081177476ec5893dba475f86df34bff55b9cb",
+    "time_base": "1/6",
+    "pts": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "durations": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "8fd82f7ee56a511f691932991df722f586d10af5a568a03b774013c90c06cdf9"
+      },
+      "preview": {
+        "bytes": 46080,
+        "sha256": "3725e1070d3fd0897e5e29ee837211fd35a0526e1d9bfc49ae03e085d3f88f01"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "192be1bc8bc1108501e744f9046f963dac768bad265d9d833ad496905fbc41ae"
+      }
+    }
+  },
+  {
+    "file": "vp8-records-padding.avi",
+    "codec": "vp8",
+    "width": 64,
+    "height": 48,
+    "source_sha256": "dd280d7bad38d059fd9e9f1b63ceeb15139697c5ff6cfae1bf1bf881b844bd31",
+    "decoded_sha256": "6abf82ba16c9969a443d1442b45081177476ec5893dba475f86df34bff55b9cb",
+    "time_base": "1/6",
+    "pts": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "durations": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "8fd82f7ee56a511f691932991df722f586d10af5a568a03b774013c90c06cdf9"
+      },
+      "preview": {
+        "bytes": 46080,
+        "sha256": "3725e1070d3fd0897e5e29ee837211fd35a0526e1d9bfc49ae03e085d3f88f01"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "192be1bc8bc1108501e744f9046f963dac768bad265d9d833ad496905fbc41ae"
+      }
+    }
+  },
+  {
+    "file": "vp8-opendml.avi",
+    "codec": "vp8",
+    "width": 64,
+    "height": 48,
+    "source_sha256": "57e5f4c91502fb504721c010765024f974b4777906857e8d9ed13345496ecac0",
+    "decoded_sha256": "6abf82ba16c9969a443d1442b45081177476ec5893dba475f86df34bff55b9cb",
+    "time_base": "1/6",
+    "pts": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "durations": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "8fd82f7ee56a511f691932991df722f586d10af5a568a03b774013c90c06cdf9"
+      },
+      "preview": {
+        "bytes": 46080,
+        "sha256": "3725e1070d3fd0897e5e29ee837211fd35a0526e1d9bfc49ae03e085d3f88f01"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "192be1bc8bc1108501e744f9046f963dac768bad265d9d833ad496905fbc41ae"
+      }
+    }
+  }
+]
