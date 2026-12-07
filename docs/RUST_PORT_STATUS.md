@@ -1110,3 +1110,29 @@ vulnerabilities and the same six unmaintained notices. Twenty-four additional
 independent stored-image pipeline captures match decode/rotation/thumbnail/final
 JPEG bytes end to end. Conversion cache revision 8 invalidates older prepared
 outputs, including image positioning affected by JPEG pixel corrections.
+
+## AVI native-container checkpoint (2026-12-07 UTC)
+
+The native dispatcher now recognizes RIFF AVI and indexes VP8, VP9 profile-zero
+and eight-bit AV1 packets without a helper process. Packet data stays on the
+pinned seekable descriptor; input size, chunk/stream/packet counts, packet sizes,
+record nesting, metadata allocations, geometry and timestamps are bounded.
+Optional indexes are not followed; index-defined ordering and unqualified codecs
+fail explicitly. The first video stream is selected while audio/other streams
+are skipped. OpenDML AVIX sections and rec lists retain physical packet order.
+
+Twelve independent FFmpeg sources match complete decoded YUV, timestamps and
+durations, including audio-first stream numbering, fractional frame rates,
+no-index files, nested records/odd padding and a split AVI/AVIX sequence. Another
+36 complete output comparisons match CFR, preview frame selection and resized/
+rotated preparation. Three sources pass native animated-preview and leased
+H.264 encode/decode integration. Adversarial tests cover truncation, dimensions,
+time bases, index ordering and excessive nesting. Fractional timestamps are
+compared exactly as rationals rather than requiring identical tick numerators.
+MJPEG, MPEG-4 Part 2, AVI H.264/HEVC and other unqualified variants remain gates;
+this checkpoint does not imply support for every codec an AVI file can contain.
+
+Full workspace: 388 tests pass, one explicit release-staging test ignored.
+Strict all-target/all-feature Clippy, Rust 1.88 and headless checks pass.
+No dependency changes were required for AVI; the preceding JPEG audit/notices
+remain current. The installed production owner and user settings were untouched.

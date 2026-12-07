@@ -2,6 +2,7 @@
 //! connected to the installed application or panel owner yet.
 
 mod av1;
+mod avi;
 pub mod cache;
 mod cfr;
 pub mod decode;

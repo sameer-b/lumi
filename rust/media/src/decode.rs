@@ -87,6 +87,8 @@ impl<R: Read + Seek> Frames<R> {
         } else {
             let movie = if signature[..4] == [0x1a, 0x45, 0xdf, 0xa3] {
                 crate::matroska::inspect(&mut source)?
+            } else if &signature[..4] == b"RIFF" && &signature[8..12] == b"AVI " {
+                crate::avi::inspect(&mut source)?
             } else {
                 mp4_source::inspect(&mut source)?
             };
