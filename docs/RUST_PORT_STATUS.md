@@ -19,8 +19,9 @@ only qualified application and the panel's only production owner.
   installed stable rc20 owner reports ready for ROM 89 / 480×480 and continues
   sending overlay frames with some color replies. The native client reads the
   same ready state without starting an owner. Visible output remains unverified.
-  A private bounded eight-hour read-only observation is running; initial two
-  samples are ready with no monitor errors, not a completed soak. Earlier
+  The private eight-hour read-only observation completed: 481 ready samples,
+  zero monitoring errors over 28,800.006 seconds. This observes the stable
+  Python owner and does not prove visible output or native playback. Earlier
   freeze/connecting-only statements below are historical observations.
 
 - Native HEVC Main10 now preserves ten-bit planes through scheduling,
@@ -1070,3 +1071,14 @@ GL panic-source paths explain the srcdir warning and are not runtime dependencie
 See RUST_PACKAGE_QUALIFICATION.md for artifact hash, environment and limits.
 The host stable package/owner were not replaced. This is not full-port,
 physical-playback, reproducible-byte or official-repository acceptance evidence.
+
+## Completed existing-owner observation (2026-12-07 UTC)
+
+The private eight-hour native read-only monitor finished with completed=true,
+481 samples, all owner states ready, zero monitoring errors and elapsed
+28,800.006 seconds. The installed Python rc20 owner still reports ready in a
+fresh status check. This establishes the recorded existing-owner status/API
+behavior over that interval, not visible clock/video updates, a cause/fix for
+the earlier freeze, or Rust production-owner playback. Raw JSONL retains private
+Face metadata and is not committed; only these aggregates are public. Current
+physical/visual gates remain in HARDWARE_VALIDATION.md.

@@ -11,9 +11,10 @@ Rust client independently reads the same ready state from the existing owner;
 it did not launch or replace a service. The earlier transport failure is no
 longer the observed current state. Visible clock/video updates remain unverified;
 these replies are not a firmware acknowledgement of visible output. Do not
-repeat recovery/power actions while the owner is operating. A new bounded,
-private eight-hour read-only performance observation has started; its initial
-two samples report ready with no monitoring errors, not a completed soak.
+repeat recovery/power actions while the owner is operating. The bounded,
+private eight-hour read-only observation has now completed: 481 samples, all
+ready, zero monitoring errors, elapsed 28,800.006 seconds. This observes the
+installed Python owner; it does not prove visible updates or native playback.
 
 The Dec 5 read-only native monitor completed two hours with 121 successful
 status samples and zero monitoring errors. The installed owner was recovering

@@ -14,9 +14,11 @@ appear in the journal. A native client reads the existing owner's ready state
 without launching another owner. This supersedes the earlier connecting/
 recovering-only observations for current transport state, while leaving the
 cause and visible-output recovery unproven. Do not interrupt the operating
-owner to repeat the prior recovery sequence. A fresh bounded eight-hour
-read-only observation is running; initial samples are ready and do not establish
-completed soak, visible playback, or native production-owner qualification.
+owner to repeat the prior recovery sequence. The bounded eight-hour
+read-only observation completed with 481 ready samples and zero monitoring
+errors over 28,800.006 seconds. This is completed existing-owner protocol/status
+observation; visible playback and native production-owner qualification remain
+unverified.
 
 ## Current scope
 
