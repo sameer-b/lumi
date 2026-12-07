@@ -162,4 +162,44 @@ mod tests {
         ));
         assert!(run(&[artifact]).is_err());
     }
+    #[cfg(unix)]
+    #[test]
+    fn invalid_artifacts_and_provenance_fail_before_creating_evidence() {
+        let root = tempfile::tempdir().unwrap();
+        let artifact = root.path().join("artifact");
+        fs::write(&artifact, b"native candidate").unwrap();
+        let link = root.path().join("linked-artifact");
+        std::os::unix::fs::symlink(&artifact, &link).unwrap();
+        let output = root.path().join("evidence");
+        let commit = "a".repeat(40);
+        for (version, revision, url, files) in [
+            (
+                "0.3.0",
+                commit.as_str(),
+                "https://example.com/checks",
+                vec![artifact.clone()],
+            ),
+            (
+                "0.3.0-alpha.1",
+                "main",
+                "https://example.com/checks",
+                vec![artifact.clone()],
+            ),
+            (
+                "0.3.0-alpha.1",
+                commit.as_str(),
+                "http://example.com/checks",
+                vec![artifact],
+            ),
+            (
+                "0.3.0-alpha.1",
+                commit.as_str(),
+                "https://example.com/checks",
+                vec![link],
+            ),
+        ] {
+            assert!(write_manifest(version, revision, url, &output, &files).is_err());
+            assert!(!output.exists());
+        }
+    }
 }

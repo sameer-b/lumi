@@ -26,7 +26,9 @@ only qualified application and the panel's only production owner.
   Cargo or an explicit absolute `LUMI_NATIVE_RELEASE` executable. It preserves
   daemon/no-daemon/rollback choices. Stub-executable tests check argument
   forwarding and paths with spaces without touching a service or installation;
-  all nine build-tool tests pass on stable and Rust 1.88. The old uninstaller
+  all nine initial build-tool tests pass on stable and Rust 1.88, and a tenth
+  test rejects invalid provenance and symlink artifacts before evidence writes.
+  The old uninstaller
   and release workflows still require migration. This development bootstrap
   does not make the rewrite qualified for production replacement.
 
