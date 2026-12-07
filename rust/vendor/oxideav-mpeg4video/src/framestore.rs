@@ -120,9 +120,20 @@ pub struct DecodedFrame {
     layer: (u8, u8),
     /// See [`DecodedFrame::concealed_macroblocks`].
     concealed_macroblocks: u32,
+    motion_bounds: Option<[i32; 2]>,
 }
 
 impl DecodedFrame {
+    // Vector-origin limits differ from the padded sample rectangle.
+    pub(crate) fn set_motion_bounds(&mut self, width: usize, height: usize) {
+        self.motion_bounds = match (i32::try_from(width), i32::try_from(height)) {
+            (Ok(w), Ok(h)) if w > 0 && h > 0 && width <= self.width && height <= self.height => {
+                Some([w, h])
+            }
+            _ => None,
+        };
+    }
+
     /// Allocate a mid-grey 8-bit frame of `width × height` luma samples
     /// (chroma `width/2 × height/2`), tagged with its `coding_type`.
     ///
@@ -187,6 +198,7 @@ impl DecodedFrame {
             pts_ticks: None,
             layer: (0, 0),
             concealed_macroblocks: 0,
+            motion_bounds: None,
         })
     }
 
@@ -398,7 +410,8 @@ impl DecodedFrame {
     pub fn references_as<S: Sample>(&self) -> Option<[ReferenceVop<'_, S>; 3]> {
         let (cw, ch) = (self.width / 2, self.height / 2);
         Some([
-            ReferenceVop::new(self.plane_as::<S>(0)?, self.width, self.height)?,
+            ReferenceVop::new(self.plane_as::<S>(0)?, self.width, self.height)?
+                .with_motion_bounds(self.motion_bounds),
             ReferenceVop::new(self.plane_as::<S>(1)?, cw, ch)?,
             ReferenceVop::new(self.plane_as::<S>(2)?, cw, ch)?,
         ])
@@ -417,6 +430,7 @@ impl DecodedFrame {
         // dimensions validated in `new`, so the view is always Some.
         ReferenceVop::new(self.narrow_plane(0), self.width, self.height)
             .expect("luma dimensions validated at construction")
+            .with_motion_bounds(self.motion_bounds)
     }
 
     /// A [`ReferenceVop`] view over the Cb plane (8-bit store; panics

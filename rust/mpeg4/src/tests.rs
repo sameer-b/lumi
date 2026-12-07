@@ -92,13 +92,25 @@ fn malformed_input_latches_and_expired_streams_fail() {
     );
 }
 #[test]
-fn xvid_quarter_pixel_is_rejected_until_qualified() {
+fn xvid_quarter_pixel_keeps_container_and_intrinsic_clocks_separate() {
     let mut decoder = Decoder::new();
-    let error = decoder
-        .push(include_bytes!("../fixtures/libxvid-b0-h263-qpel-crop.m4v"))
-        .unwrap_err();
-    assert!(error.to_string().contains("quarter-pixel"));
-    assert!(decoder.finish().is_err());
+    let mut frames = decoder
+        .push_with_pts(
+            include_bytes!("../fixtures/libxvid-b0-h263-qpel-crop.m4v"),
+            Some(123),
+        )
+        .unwrap();
+    frames.extend(decoder.finish().unwrap());
+    assert_eq!(frames.len(), 24);
+    assert!(
+        frames.iter().all(
+            |frame| frame.container_pts == Some(123) && [frame.width, frame.height] == [98, 82]
+        )
+    );
+    assert_eq!(
+        frames.iter().map(|frame| frame.pts).collect::<Vec<_>>(),
+        (0..24).collect::<Vec<_>>()
+    );
 }
 
 #[test]

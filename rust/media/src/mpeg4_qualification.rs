@@ -155,6 +155,7 @@ fn mpeg4_avi_previews_and_cached_native_uploads_work_without_external_codecs() {
     let cache = crate::cache::ConversionCache::new(directory.path().join("cache"));
     let records = cases();
     for name in [
+        "xvid-qpel-b0-q0.avi",
         "libxvid-b2-q0.avi",
         "mpeg4-b2-q1-qpel-crop.avi",
         "global-header.avi",

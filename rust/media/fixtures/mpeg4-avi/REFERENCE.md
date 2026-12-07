@@ -1,6 +1,6 @@
 # MPEG-4 Part 2 AVI integration references
 
-Seventeen synthetic testsrc2 sources, independently captured with FFmpeg and
+Twenty-one synthetic testsrc2 sources, independently captured with FFmpeg and
 ffprobe. No personal media. Source SHA-256, complete visible plane bytes,
 best-effort presentation timestamps and preparation hashes are in reference.json.
 
@@ -37,3 +37,7 @@ holds and packed Xvid's deferred picture queue. A packed packet's second VOP is
 not decoded until a later AVI slot; a queued tail with no remaining slot is
 omitted before the final held anchor is flushed. Elementary stream handling
 retains its separate semantics and references in rust/mpeg4/fixtures.
+
+Four Xvid qpel/four-vector 98x82 cases cover the visible-origin boundary fix,
+including both B-frame choices and quantizers. The expanded corpus has 105
+complete raw/prepared comparisons and six native preview/cache combinations.

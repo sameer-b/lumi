@@ -64,9 +64,14 @@ pub struct SequenceDecoder {
     /// VOP; the anchor chain itself is untouched, so the B-VOPs around
     /// it keep their display-order anchors.
     reference_override: Option<DecodedFrame>,
+    motion_bounds: Option<(usize, usize)>,
 }
 
 impl SequenceDecoder {
+    pub(crate) fn set_motion_bounds(&mut self, width: usize, height: usize) {
+        self.motion_bounds = Some((width, height));
+    }
+
     /// A fresh decoder with an empty chain and no pending anchor.
     pub fn new() -> Self {
         Self::default()
@@ -319,9 +324,12 @@ impl SequenceDecoder {
     /// Common anchor-handling: the new anchor displaces the held one
     /// (which becomes displayable) and is itself pushed into the chain as
     /// the new reference *and* held back for the §6.1.3.8 one-slot delay.
-    fn accept_anchor(&mut self, frame: DecodedFrame) -> Vec<DecodedFrame> {
+    fn accept_anchor(&mut self, mut frame: DecodedFrame) -> Vec<DecodedFrame> {
         // Push into the reference chain so subsequent VOPs can reference
         // it (this is decode-order state, independent of display delay).
+        if let Some((width, height)) = self.motion_bounds {
+            frame.set_motion_bounds(width, height);
+        }
         self.store.push_anchor(frame.clone());
         if self.coded_order {
             return vec![frame];

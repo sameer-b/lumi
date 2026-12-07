@@ -26,16 +26,27 @@ fn transform(v: [i64; 8], round: i64, shift: u32) -> [i64; 8] {
     .map(|x| i64::from((x as i32) >> shift))
 }
 pub(crate) fn simple_raw(coefficients: &[[i32; 8]; 8]) -> [[i32; 8]; 8] {
-    let mut block: [[i16; 8]; 8] = std::array::from_fn(|y| std::array::from_fn(|x| coefficients[y][x] as i16));
+    let mut block: [[i16; 8]; 8] =
+        std::array::from_fn(|y| std::array::from_fn(|x| coefficients[y][x] as i16));
     for row in &mut block {
         let input = row.map(i64::from);
-        let values = if input[1..].iter().all(|&v| v == 0) { [input[0]*8; 8] } else { transform(input, 1024, 11) };
+        let values = if input[1..].iter().all(|&v| v == 0) {
+            [input[0] * 8; 8]
+        } else {
+            transform(input, 1024, 11)
+        };
         *row = values.map(|v| v as i16);
     }
     let mut out = [[0; 8]; 8];
     for x in 0..8 {
-        let values = transform(std::array::from_fn(|y| i64::from(block[y][x])), 16383*32, 20);
-        for y in 0..8 { out[y][x] = values[y] as i32; }
+        let values = transform(
+            std::array::from_fn(|y| i64::from(block[y][x])),
+            16383 * 32,
+            20,
+        );
+        for y in 0..8 {
+            out[y][x] = values[y] as i32;
+        }
     }
     out
 }

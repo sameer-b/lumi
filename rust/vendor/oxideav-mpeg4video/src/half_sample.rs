@@ -206,9 +206,18 @@ pub struct ReferenceVop<'a, S: Sample = u8> {
     width: i32,
     height: i32,
     stride: i32,
+    motion_bounds: Option<[i32; 2]>,
 }
 
 impl<'a, S: Sample> ReferenceVop<'a, S> {
+    pub(crate) fn with_motion_bounds(mut self, bounds: Option<[i32; 2]>) -> Self {
+        self.motion_bounds = bounds;
+        self
+    }
+    pub(crate) fn motion_bounds(&self) -> Option<[i32; 2]> {
+        self.motion_bounds
+    }
+
     /// Create a reference plane with stride equal to width.
     ///
     /// Returns `None` if `width == 0`, `height == 0`, or
@@ -253,6 +262,7 @@ impl<'a, S: Sample> ReferenceVop<'a, S> {
             width: width as i32,
             height: height as i32,
             stride: stride as i32,
+            motion_bounds: None,
         })
     }
 

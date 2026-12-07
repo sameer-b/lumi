@@ -1,6 +1,6 @@
 # MPEG-4 Part 2 MOV/MP4 references
 
-Thirty-eight synthetic sources; no personal media. Independent FFmpeg/ffprobe
+Forty-six synthetic sources; no personal media. Independent FFmpeg/ffprobe
 records retain source SHA-256, all decoded visible Y/U/V bytes, best-effort
 presentation timestamps/durations and complete prepared-output hashes.
 
@@ -46,7 +46,13 @@ Some Xvid sources have malformed composition timestamps; the reference's
 best-effort output can repeat a final timestamp and rawvideo logs that warning.
 Those cases remain explicit, rather than silently sanitizing the input.
 
-These 190 pre-encode comparisons are separate from eight native first/animated
+These 230 pre-encode comparisons are separate from ten native first/animated
 preview and normal/positioned cache/encode/decode integration cases. Exact RGB
 preview conversion, other tools/profiles, Matroska and physical playback remain
 separate qualification gates.
+
+Eight additional Xvid qpel/four-vector 98x82 cases cover both containers,
+quantizers and B-frame choices. They exercise the visible-origin limit without
+replacing coded padding. Some final held anchors regress their container PTS;
+the reference passes those values through at flush, and they remain explicit in
+the corpus. CFR/framesync comparisons include that terminal ordering.

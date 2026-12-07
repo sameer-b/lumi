@@ -12,7 +12,7 @@ fn dimensions(case: &serde_json::Value) -> [u32; 2] {
 fn cases() -> Vec<serde_json::Value> {
     let cases: Vec<serde_json::Value> =
         serde_json::from_str(include_str!("../fixtures/mpeg4-matroska/reference.json")).unwrap();
-    assert_eq!(cases.len(), 17);
+    assert_eq!(cases.len(), 21);
     cases
 }
 #[test]
@@ -170,6 +170,7 @@ fn mpeg4_matroska_previews_and_cached_native_uploads_work_without_external_codec
     let cache = crate::cache::ConversionCache::new(directory.path().join("cache"));
     let records = cases();
     for name in [
+        "xvid-qpel-b0-q0.mkv",
         "libxvid-b2-q0.mkv",
         "qpel-crop-b2-q1.mkv",
         "vfr.mkv",

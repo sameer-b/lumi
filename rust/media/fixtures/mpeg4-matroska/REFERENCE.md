@@ -1,6 +1,6 @@
 # MPEG-4 Part 2 Matroska references
 
-Seventeen synthetic sources, independently captured with FFmpeg/ffprobe; no
+Twenty-one synthetic sources, independently captured with FFmpeg/ffprobe; no
 personal media. Source hashes, all decoded Y/U/V pixels, timestamps/durations
 and complete prepared hashes are retained in reference.json.
 
@@ -30,7 +30,7 @@ Prepared references reproduce the original app's output-rate conversion:
 
 Each prepared record includes its exact filter, dimensions, byte count and
 SHA-256; positioned records additionally retain per-frame hashes. These are
-85 complete pre-encode comparisons, separate from seven native preview/cache/
+105 complete pre-encode comparisons, separate from eight native preview/cache/
 encode/decode combinations. Exact RGB preview conversion remains a broader gate.
 
 The Xvid B-frame sources intentionally retain the reference's backwards PTS and
@@ -45,3 +45,7 @@ investigation/reproduction. Decode the raw frames, then feed them at 1 Hz throug
 the same positioning graph with rawvideo input and `-chroma_sample_location left`.
 This removes timestamp selection from composition without changing chroma phase.
 The primary reference hashes still come from the original Matroska source.
+
+Four additional Xvid qpel/four-vector 98x82 cases cover the visible-origin
+boundary fix under both quantizers and B-frame choices. Backward timestamps
+are retained for the same independent CFR/positioning comparisons.

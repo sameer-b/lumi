@@ -7,16 +7,17 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
-- Native MPEG-4 Part 2 now runs through AVI, MOV/MP4 and Matroska preview,
-  conversion, positioning and cached native H.264 uploads. Seventy-two container
-  inputs pass 360 independent complete comparisons: 17 AVI / 85, 38 MOV/MP4 /
-  190 and 17 Matroska / 85. Twenty native preview/cache/encode/decode combinations
-  and isolated inspected desktop captures pass, including real display matrices.
-  The decoder foundation adds 12 independent elementary sources (286 frames)
-  and 1,292 passing upstream unit tests. Full workspace: 419 tests; strict Clippy,
-  Rust 1.88 and headless checks pass. Native notices remain 338 files. Xvid qpel,
-  missing Matroska duration inference, broader parity and physical native
-  qualification remain gates. The stable production owner is unchanged.
+- Native MPEG-4 Part 2 covers qualified AVI, MOV/MP4 and Matroska paths,
+  including Xvid quarter-pixel prediction at visible boundaries. Eighty-eight
+  container inputs pass 440 complete independent comparisons: 21 AVI / 105,
+  46 MOV/MP4 / 230 and 21 Matroska / 105. Twenty-four native preview/cache/
+  encode/decode combinations and inspected isolated desktop captures pass.
+  The decoder foundation now covers 16 elementary sources / 378 frames; all
+  1,292 upstream unit tests pass. Full workspace: 419 tests; strict Clippy,
+  Rust 1.88 and headless checks pass. Notices remain 338 files with updated
+  compatibility attribution. Missing Matroska duration inference, broader
+  media/desktop/performance parity and native physical qualification remain
+  gates. The stable production owner is unchanged.
 
 - Earlier JPEG movie checkpoint: 403 passing workspace tests, strict Clippy,
   Rust 1.88, headless checks and a clean locked/offline Git export. Alpha 8
@@ -31,8 +32,8 @@ only qualified application and the panel's only production owner.
   Its documented vendored compatibility patch preserves upstream transforms
   and adds the reference's simple integer IDCT. All 1,292 upstream unit tests
   pass; the workspace passes 408 tests, strict Clippy and Rust 1.88 checks.
-  The Xvid qpel mismatch remains an explicit rejection gate; no approximate
-  fallback is enabled. Audit retains zero known vulnerabilities/six warnings.
+  Xvid qpel was rejected at that checkpoint; the later origin-bound fix
+  above resolves the measured mismatch without an approximate fallback. Audit retains zero known vulnerabilities/six warnings.
 
 - AV1 main-profile ten-bit preparation now uses the same precision-preserving
   path as HEVC Main10. Twenty-one IVF/WebM/Matroska/MP4 inputs pass 126 complete

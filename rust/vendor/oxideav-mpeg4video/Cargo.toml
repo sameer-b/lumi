@@ -50,10 +50,5 @@ nightly = []
 name = "oxideav_mpeg4video"
 path = "src/lib.rs"
 
-[[bench]]
-name = "throughput"
-path = "benches/throughput.rs"
-harness = false
-
 [dependencies.oxideav-core]
 version = "=0.1.41"

@@ -212,7 +212,9 @@ impl<R: Read + Seek> Frames<R> {
                 .last_output
                 .is_some_and(|last| match self.movie.container {
                     Container::Avi => last >= pts,
-                    Container::IsoBmff => last > pts,
+                    // A final held anchor can retain an older container PTS.
+                    // The reference passes it to CFR/framesync at decoder flush.
+                    Container::IsoBmff => last > pts && packet_dts.is_some(),
                     // Without a decode clock, Matroska retains regressing
                     // source PTS for the qualified CFR/framesync handling.
                     Container::Matroska => false,

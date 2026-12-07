@@ -195,9 +195,6 @@ impl Decoder {
                         .vol
                         .as_ref()
                         .ok_or_else(|| invalid("MPEG-4 VOP precedes its VOL."))?;
-                    if self.xvid && vol.quarter_sample {
-                        return Err(invalid("Xvid quarter-pixel streams are not yet qualified."));
-                    }
                     let header = VopHeader::from_vol(vol, unit).map_err(invalid)?;
                     if self.packed && !header.coded {
                         continue;

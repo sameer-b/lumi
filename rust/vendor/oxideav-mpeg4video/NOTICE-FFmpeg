@@ -511,3 +511,14 @@ necessary.  Here is a sample; alter the names:
   Ty Coon, President of Vice
 
 That's all there is to it!
+
+
+The added four-vector quarter-pel block-origin compatibility behavior also
+follows FFmpeg libavcodec/mpegvideo_motion.c at upstream commit
+74e4393595cf2b5857f0da925c4e0dd74ea306e5 (n9.1):
+https://github.com/FFmpeg/FFmpeg/blob/74e4393595cf2b5857f0da925c4e0dd74ea306e5/libavcodec/mpegvideo_motion.c
+Copyright (c) 2000,2001 Fabrice Bellard
+Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>
+That reference implementation is LGPL-2.1-or-later, whose complete license text
+is reproduced above. The Rust bounds metadata/clamp is used only in the
+compatibility path and does not add a C codec or runtime dependency.

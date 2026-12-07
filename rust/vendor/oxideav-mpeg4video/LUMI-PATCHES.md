@@ -7,6 +7,14 @@ This vendored copy retains upstream source and license. Local changes:
   and VariantRc behavior. The added transform is translated from FFmpeg and
   covered by NOTICE-FFmpeg (LGPL-2.1-or-later). Lumi selects it for qualified
   non-Xvid streams and retains VariantRc for qualified Xvid streams.
+- In ecosystem-compat mode, retain visible bounds as reference metadata and
+  clamp four-vector quarter-pel block origins to the reference behavior. Keep
+  padded coded pixels intact; at the visible maximum the fractional coordinate
+  is cleared. Other transforms/default decode behavior remain unchanged.
+  Reference: FFmpeg libavcodec/mpegvideo_motion.c at
+  74e4393595cf2b5857f0da925c4e0dd74ea306e5 (n9.1).
+- Omit the upstream benchmark target: this library-only copy does not vendor
+  its benchmark program. All shipped Rust files participate in formatting checks.
 - Forbid unsafe code in this compatibility copy.
 - Add a setter for the next VOP transform without discarding references.
 - Include the upstream registry test fixture omitted from the published crate:

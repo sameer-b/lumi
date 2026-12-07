@@ -988,8 +988,24 @@ pub fn interpolate_block_qpel_into_any<P: Sample>(
         block_w,
         block_h,
     );
-    let (mvx_int, qfx) = split_quarter_pel(mv_x);
-    let (mvy_int, qfy) = split_quarter_pel(mv_y);
+    let (mvx_int, mut qfx) = split_quarter_pel(mv_x);
+    let (mvy_int, mut qfy) = split_quarter_pel(mv_y);
+    let mut x0 = origin_x + mvx_int;
+    let mut y0 = origin_y + mvy_int;
+    // Four-vector compatibility clamps the source origin, not the sample
+    // rectangle: coded padding remains available to the interpolation taps.
+    if block_w == 8 && block_h == 8 {
+        if let Some([width, height]) = vop.motion_bounds() {
+            x0 = x0.clamp(-16, width);
+            y0 = y0.clamp(-16, height);
+            if x0 == width {
+                qfx = 0;
+            }
+            if y0 == height {
+                qfy = 0;
+            }
+        }
+    }
     let rc = vop_rounding_type & 1;
     // §7.6.2.2: read the (M+1)x(N+1) reference block (biased toward
     // the sub-pel direction — the split fraction is non-negative, so
@@ -998,8 +1014,8 @@ pub fn interpolate_block_qpel_into_any<P: Sample>(
     if (1..=CASCADE_MAX_SIDE).contains(&block_w) && (1..=CASCADE_MAX_SIDE).contains(&block_h) {
         cascade_block(
             vop,
-            origin_x + mvx_int,
-            origin_y + mvy_int,
+            x0,
+            y0,
             block_w,
             block_h,
             qfx,
@@ -1010,13 +1026,7 @@ pub fn interpolate_block_qpel_into_any<P: Sample>(
         );
         return;
     }
-    let block = MirroredRefBlock::read(
-        vop,
-        origin_x + mvx_int,
-        origin_y + mvy_int,
-        block_w + 1,
-        block_h + 1,
-    );
+    let block = MirroredRefBlock::read(vop, x0, y0, block_w + 1, block_h + 1);
     for j in 0..block_h {
         for i in 0..block_w {
             out[j * block_w + i] = interpolate_quarter_pixel_src(

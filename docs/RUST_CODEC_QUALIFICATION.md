@@ -5,16 +5,14 @@ for the installed app's complete media conversion pipeline.
 
 ## Current implementation
 
-- Native MPEG-4 Part 2 covers qualified AVI, MOV/MP4 and Matroska sources.
-  Seventy-two container inputs pass 360 complete comparisons, including packed
-  Xvid, bad timestamps, quantization, VFR, edit trim, delayed starts, qpel/four-
-  vector FFmpeg crops and real display matrices. Twenty preview/cache/native
-  encode/decode combinations and inspected isolated desktop captures pass.
-  Matroska preserves the reference's backward PTS instead of applying AVI/MOV
-  correction; positioned framesync follows exact background-tick event ordering.
-  Cache revision 14 separates this checkpoint. Xvid qpel, missing Matroska
-  durations, broader profiles/metadata, exact RGB preview and hardware remain
-  gates. See the MPEG-4 sections below for capture provenance and limits.
+- Native MPEG-4 Part 2 covers qualified AVI, MOV/MP4 and Matroska sources,
+  including Xvid qpel/four-vector boundary behavior. Eighty-eight inputs pass
+  440 complete comparisons and 24 native preview/cache/encode/decode combinations.
+  The core covers 16 elementary streams / 378 frames; all 1,292 upstream unit
+  tests pass. The added origin clamp keeps padded reference pixels intact and
+  preserves upstream defaults outside ecosystem compatibility. Cache revision 15
+  excludes older interpolation behavior. Missing Matroska durations, other tools/
+  profiles, exact RGB preview, broader metadata and hardware remain gates.
 
 - AV1 main-profile ten-bit input now preserves u16 source planes through the
   shared scheduler and transforms. Twenty-one IVF/WebM/Matroska/MP4 sources
@@ -290,7 +288,8 @@ uses one decoder thread, bounds packets (16 MiB), total input (512 MiB), units
 skipped before they can create duplicate frames or alter references. Visible
 planes are cropped from macroblock-padded buffers; timestamps must increase.
 
-Xvid quarter-pixel streams have an unresolved pixel mismatch and fail closed.
+At this earlier checkpoint, Xvid quarter-pixel streams failed closed. The
+later origin-bound qualification below resolves that measured mismatch.
 Interlacing, sprites/GMC, alternate precision, data partitioning, scalability,
 new prediction, changing geometry/timing and odd visible sizes are unqualified.
 Container edit lists, VFR remapping, CFR, scaling/positioning, desktop preview,
@@ -389,3 +388,36 @@ The existing MPEG-4 AVI and MOV/MP4 comparisons remain green. Full workspace:
 pass. Dependency versions/notices are unchanged (338 files plus manifest).
 Evidence is under `/home/sam/dev/lumi-qualification-20261207/mpeg4/` and capture
 commands/limits are in `rust/media/fixtures/mpeg4-matroska/REFERENCE.md`.
+
+
+## Xvid quarter-pixel boundary qualification (2026-12-07 UTC)
+
+The mismatch was localized to luma prediction: three one-level differences in
+one four-vector block propagated through P frames. Independent comparison of
+20,000 integer-IDCT blocks and 1,024,000 quarter-pixel interpolation bytes ruled
+out those numeric kernels. Replacing coded padding with visible-edge extension
+made the result worse and was discarded outside the repository.
+
+The reference clamps an 8x8 four-vector source origin to [-16, visible width/
+height] while retaining the padded sample rectangle. At the visible maximum it
+clears the fractional coordinate. Optional reference metadata now carries that
+bound in ecosystem-compat mode; upstream default decoding is unchanged. The
+behavior is recorded against FFmpeg commit
+74e4393595cf2b5857f0da925c4e0dd74ea306e5. Updated NOTICE-FFmpeg retains full
+attribution/license text; the 338-file notice collection includes the updated vendor attribution.
+
+The expanded core corpus has 16 sources / 378 complete independent frames.
+Four AVI, eight MOV/MP4 and four Matroska Xvid qpel/crop sources raise container
+coverage to 88 inputs / 440 complete pixel/timing/CFR/preview/scale/position
+comparisons. Twenty-four native first/animated-preview and normal/positioned
+cache/encode/decode combinations pass, as does an inspected isolated native
+window. Terminal regressing MOV/MP4 timestamps are preserved at decoder flush,
+matching the reference's CFR/framesync behavior rather than rewriting them.
+
+All 1,292 vendored decoder unit tests and 419 workspace tests pass. Strict
+Clippy, Rust 1.88 and headless checks pass; dependency versions are unchanged.
+Cache revision 15 invalidates older interpolation outputs. Validation helpers
+using reference C were private independent oracles, not product source, build
+requirements or runtime helpers. Runtime decoding and the fix remain Rust.
+Evidence: `/home/sam/dev/lumi-qualification-20261207/mpeg4/qpel-*` and the
+`xvid-qpel-*` investigation records.

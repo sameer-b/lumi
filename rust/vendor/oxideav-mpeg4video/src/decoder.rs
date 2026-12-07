@@ -845,6 +845,10 @@ impl Mpeg4VideoDecoder {
             }
         }
 
+        if self.options.ecosystem_compat {
+            self.sequence
+                .set_motion_bounds(usize::from(vol.width), usize::from(vol.height));
+        }
         match vop.coding_type {
             VopCodingType::I => {
                 // §6.2.5.3: a data_partitioned VOL rearranges the I-/P-
