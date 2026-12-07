@@ -7,6 +7,16 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Release-tool migration has started: `cargo run -p lumi-build-tools --
+  source-audit --root .` now rejects Python source, bytecode, wheels,
+  extensionless Python launchers and source symlinks. It excludes Git internals
+  and build output directories and limits traversal to 250,000 entries. Tests
+  cover interpreter launchers, bytecode, build exclusions and symlink escapes;
+  strict Clippy and Rust 1.88 checks pass. The current mixed source tree
+  intentionally fails this gate; Python removal and native release/bootstrap
+  replacements remain unfinished. A separate reference checkout preserves the
+  Python implementation for subsequent behavior comparisons.
+
 - Native MPEG-4 Part 2 covers qualified AVI, MOV/MP4 and Matroska paths,
   including Xvid quarter-pixel prediction at visible boundaries. Eighty-eight
   container inputs pass 440 complete independent comparisons: 21 AVI / 105,

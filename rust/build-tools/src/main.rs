@@ -1,4 +1,5 @@
 //! Release tools run without an interpreter or external license generator.
+mod source_audit;
 mod upstream;
 
 use clap::{Parser, Subcommand};
@@ -18,6 +19,11 @@ struct Args {
 }
 #[derive(Subcommand)]
 enum Command {
+    /// Reject Python source, bytecode, wheels and interpreter entry points.
+    SourceAudit {
+        #[arg(long, default_value = ".")]
+        root: PathBuf,
+    },
     /// Collect notices from the active Cargo graph and installed crate sources.
     Licenses {
         #[arg(long)]
@@ -305,6 +311,19 @@ fn notices(metadata: &Value, package: &str, tree: &str) -> io::Result<BTreeMap<S
 fn main() -> std::process::ExitCode {
     let result = (|| -> io::Result<()> {
         match Args::parse().command {
+            Command::SourceAudit { root } => {
+                let findings = source_audit::audit(&root)?;
+                if !findings.is_empty() {
+                    for finding in &findings {
+                        eprintln!("{}", finding.display());
+                    }
+                    return Err(invalid(format!(
+                        "{} Python artifacts remain in the source tree.",
+                        findings.len()
+                    )));
+                }
+                println!("Source tree contains no Python artifacts or interpreter entry points.");
+            }
             Command::Licenses {
                 metadata,
                 output,
