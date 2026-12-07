@@ -22,6 +22,25 @@ pub fn decode<R: Read + Seek>(source: R, limits: Limits) -> io::Result<DynamicIm
     reader.limits(limits);
     reader.decode().map_err(io::Error::other)
 }
+/// Decode for the stored-media and Face-renderer conversion semantics.
+/// The reference treats unsigned 16-bit grayscale as integer intensities and
+/// clips them to 255, whereas desktop image previews scale the full range.
+/// Other pixel types retain their existing conversion behavior.
+///
+/// # Errors
+/// Returns the same bounded decoding and I/O failures as [`decode`].
+pub fn decode_for_render<R: Read + Seek>(source: R, limits: Limits) -> io::Result<DynamicImage> {
+    Ok(match decode(source, limits)? {
+        DynamicImage::ImageLuma16(image) => {
+            let output = image::GrayImage::from_fn(image.width(), image.height(), |x, y| {
+                image::Luma([u8::try_from(image.get_pixel(x, y).0[0].min(255)).unwrap_or(255)])
+            });
+            DynamicImage::ImageLuma8(output)
+        }
+        image => image,
+    })
+}
+
 /// Encode standard 4:2:0 JPEG with reference integer DCT and marker defaults.
 ///
 /// # Errors

@@ -76,6 +76,19 @@ fn jpeg_widgets_match_pillow_through_asset_and_external_paths() {
     ))
     .unwrap();
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../image/fixtures/jpeg");
+    compare_captured_image_widgets(&root, &cases, 36);
+}
+#[test]
+fn grayscale16_widgets_match_pillow_through_asset_and_external_paths() {
+    let cases: Vec<Value> = serde_json::from_str(include_str!(
+        "../../image/fixtures/grayscale16/widget-reference.json"
+    ))
+    .unwrap();
+    let root =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../image/fixtures/grayscale16");
+    compare_captured_image_widgets(&root, &cases, 18);
+}
+fn compare_captured_image_widgets(root: &std::path::Path, cases: &[Value], expected: usize) {
     let mut renderer = FaceRenderer::default();
     let mut count = 0;
     for case in cases {
@@ -99,8 +112,8 @@ fn jpeg_widgets_match_pillow_through_asset_and_external_paths() {
                 widget["alpha_composite"] = json!(kind == "external-composite");
             }
             let face = CompiledFace {
-                id: "jpeg-reference".into(),
-                label: "JPEG".into(),
+                id: "image-reference".into(),
+                label: "Image".into(),
                 strict: true,
                 interval_seconds: 1.0,
                 widgets: vec![
@@ -119,5 +132,5 @@ fn jpeg_widgets_match_pillow_through_asset_and_external_paths() {
             count += 1;
         }
     }
-    assert_eq!(count, 36);
+    assert_eq!(count, expected);
 }

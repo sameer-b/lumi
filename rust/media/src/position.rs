@@ -234,7 +234,7 @@ impl ImageSource {
     /// # Errors
     /// Returns bounded native image decoder errors.
     pub fn read(source: impl Read + Seek) -> io::Result<Self> {
-        Ok(Self(crate::images::decode(source)?.into_rgba8()))
+        Ok(Self(crate::images::decode_preview(source)?.into_rgba8()))
     }
     /// Decode the first display frame of a native AVC movie for framing.
     /// GIF sources use the image decoder's first composited frame.

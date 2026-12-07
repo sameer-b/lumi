@@ -128,3 +128,40 @@ fn jpeg_geometry_and_output_errors_are_reported() {
     assert!(write_jpeg(&RgbImage::new(1, 1), Vec::new(), 101).is_err());
     assert!(write_jpeg(&RgbImage::new(16, 16), BrokenOutput, 92).is_err());
 }
+
+#[test]
+fn sixteen_bit_grayscale_render_conversion_preserves_distinct_reference_semantics() {
+    let cases: Vec<serde_json::Value> =
+        serde_json::from_str(include_str!("../fixtures/grayscale16/reference.json")).unwrap();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/grayscale16");
+    assert_eq!(cases.len(), 6);
+    for case in cases {
+        let source = std::fs::read(root.join(case["file"].as_str().unwrap())).unwrap();
+        assert_eq!(
+            format!("{:x}", Sha256::digest(&source)),
+            case["source_sha256"]
+        );
+        let rendered = decode_for_render(Cursor::new(&source), Limits::default()).unwrap();
+        assert_eq!(
+            format!("{:x}", Sha256::digest(rendered.to_rgb8().as_raw())),
+            case["rgb_sha256"],
+            "{}",
+            case["file"]
+        );
+        assert_eq!(
+            format!("{:x}", Sha256::digest(rendered.to_rgba8().as_raw())),
+            case["rgba_sha256"],
+            "{}",
+            case["file"]
+        );
+        if let Some(expected) = case.get("qt_rgba_sha256") {
+            let preview = decode(Cursor::new(&source), Limits::default()).unwrap();
+            assert_eq!(
+                format!("{:x}", Sha256::digest(preview.to_rgba8().as_raw())),
+                *expected,
+                "{} Qt",
+                case["file"]
+            );
+        }
+    }
+}

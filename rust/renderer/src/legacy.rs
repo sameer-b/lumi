@@ -63,7 +63,7 @@ pub(super) fn external_image(
         limits.max_image_width = Some(4096);
         limits.max_image_height = Some(4096);
         limits.max_alloc = Some(64 * 1024 * 1024);
-        let mut image = lumi_image::decode(std::io::Cursor::new(bytes), limits)
+        let mut image = lumi_image::decode_for_render(std::io::Cursor::new(bytes), limits)
             .map_err(|error| super::invalid(error.to_string()))?
             .into_rgba8();
         if u64::from(image.width()) * u64::from(image.height()) > 4 * 1024 * 1024 {

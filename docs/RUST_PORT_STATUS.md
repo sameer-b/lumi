@@ -1148,3 +1148,25 @@ linkage; 335 notices plus a manifest are included. Pinned-SPDX namcap has no
 error records; documented loader/dlopen and generated-GL source-path warnings
 remain. See RUST_PACKAGE_QUALIFICATION.md for exact hashes/environment. The host
 stable package/owner remain unchanged. Later grayscale changes are not in alpha7.
+
+## Unsigned grayscale conversion checkpoint (2026-12-07 UTC)
+
+Six independent opaque unsigned-16-bit PNG/TIFF sources demonstrated another
+conversion mismatch: Pillow clips grayscale integer intensities to 255 for
+render/upload conversion; Qt scales their full range for desktop previews.
+The shared loader now exposes an explicit render conversion and leaves generic
+preview decoding unchanged. Media preparation, positioned image output and
+both Face image paths use the render conversion; desktop ImageSource retains
+the original range scaling. This preserves the reference's distinct behaviors.
+
+All six complete RGB/RGBA and stored thumbnail/JPEG outputs match Pillow; both
+PNG previews match independent Qt 6.12.1 captures. Eighteen additional complete
+Face canvases match through bundled/external/paste/composite paths. Other pixel
+types retain their preceding conversion semantics. Signed/floating-point TIFF,
+16-bit transparency and broader format/tag behavior remain qualification gates.
+Cache revision 9 prevents reuse of images prepared before this correction.
+
+Full workspace passes 391 tests (one explicit release-staging test ignored),
+strict all-target/all-feature Clippy, Rust 1.88, headless and 34 exact default
+render/mask comparisons. Dependencies/audit findings are unchanged. The alpha7
+package qualifies its earlier JPEG/AVI commit and does not contain this change.

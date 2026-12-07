@@ -5,12 +5,18 @@ use std::io::{self, Read, Seek, Write};
 
 const MAX_DECODE_BYTES: u64 = 512 * 1024 * 1024;
 
-pub(crate) fn decode<R: Read + Seek>(source: R) -> io::Result<DynamicImage> {
+fn limits() -> Limits {
     let mut limits = Limits::default();
     limits.max_image_width = Some(65_535);
     limits.max_image_height = Some(65_535);
     limits.max_alloc = Some(MAX_DECODE_BYTES);
-    lumi_image::decode(source, limits)
+    limits
+}
+pub(crate) fn decode<R: Read + Seek>(source: R) -> io::Result<DynamicImage> {
+    lumi_image::decode_for_render(source, limits())
+}
+pub(crate) fn decode_preview<R: Read + Seek>(source: R) -> io::Result<DynamicImage> {
+    lumi_image::decode(source, limits())
 }
 
 fn rotate(image: DynamicImage, clockwise: u16) -> io::Result<DynamicImage> {
@@ -260,6 +266,43 @@ mod tests {
             }
         }
         assert_eq!(count, 24);
+    }
+
+    #[test]
+    fn grayscale16_stored_pipeline_matches_six_independent_captures() {
+        use sha2::{Digest, Sha256};
+        let cases: Vec<serde_json::Value> = serde_json::from_str(include_str!(
+            "../../image/fixtures/grayscale16/reference.json"
+        ))
+        .unwrap();
+        let root =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../image/fixtures/grayscale16");
+        for case in cases {
+            let source = std::fs::read(root.join(case["file"].as_str().unwrap())).unwrap();
+            let image = prepare_stored(Cursor::new(&source), 0).unwrap();
+            assert_eq!(
+                serde_json::json!([image.width(), image.height()]),
+                case["stored_size"]
+            );
+            assert_eq!(
+                format!("{:x}", Sha256::digest(image.as_raw())),
+                case["stored_rgb_sha256"],
+                "{}",
+                case["file"]
+            );
+            let mut bytes = Vec::new();
+            write_stored_jpeg(&image, &mut bytes).unwrap();
+            assert_eq!(
+                format!("{:x}", Sha256::digest(bytes)),
+                case["stored_jpeg_sha256"],
+                "{}",
+                case["file"]
+            );
+            if let Some(expected) = case.get("qt_rgba_sha256") {
+                let image = decode_preview(Cursor::new(&source)).unwrap().to_rgba8();
+                assert_eq!(format!("{:x}", Sha256::digest(image.as_raw())), *expected);
+            }
+        }
     }
 
     #[test]
