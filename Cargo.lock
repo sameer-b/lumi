@@ -1980,6 +1980,7 @@ name = "lumi-build-tools"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "lumi-community",
  "serde_json",
  "sha2",
  "tempfile",

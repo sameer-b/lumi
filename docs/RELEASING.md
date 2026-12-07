@@ -10,6 +10,8 @@ Its native tools run without a Python interpreter:
 
 ```
 cargo run --locked -p lumi-build-tools -- source-audit --root .
+cargo run --locked -p lumi-build-tools -- check
+cargo run --locked -p lumi-build-tools -- catalog --check
 cargo run --locked -p lumi-build-tools -- preview-manifest \
   --version 0.3.0-alpha.1 --commit EXACT_40_CHARACTER_COMMIT \
   --checks-url https://github.com/sameer-b/lumi/actions/runs/RUN_ID \

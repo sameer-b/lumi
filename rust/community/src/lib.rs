@@ -19,6 +19,7 @@ use std::{
 pub mod bundled;
 #[cfg(feature = "network")]
 pub mod https;
+pub mod maintenance;
 
 pub const REPOSITORY: &str = "sameer-b/lumi";
 pub const MAX_INDEX: usize = 256 * 1024;

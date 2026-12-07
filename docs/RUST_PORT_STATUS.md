@@ -7,6 +7,17 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Native maintenance now includes offline community catalog generation and
+  checking (`lumi-build catalog [--check]`), with filename/Face identity checks,
+  bundle/asset validation, normal/extreme render-budget checks and atomic index
+  replacement. The shipped catalog regenerates byte for byte, and a bad bundle
+  leaves the previous index intact. Rust CI now invokes this check. The native
+  `lumi-build check` command runs formatting and strict workspace Clippy without
+  a shell or Python; tests confirm it stops on the first failure. The older
+  Python generators remain reference sources pending release/source cleanup.
+  Exact committed export `fd8b383` passes all 424 workspace tests locked/offline;
+  subsequent maintenance additions have targeted regression checks.
+
 - Release-tool migration has started: `cargo run -p lumi-build-tools --
   source-audit --root .` now rejects Python source, bytecode, wheels,
   extensionless Python launchers and source symlinks. It excludes Git internals

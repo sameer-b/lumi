@@ -3,6 +3,7 @@
 mod bootstrap_tests;
 mod release;
 mod source_audit;
+mod static_checks;
 mod upstream;
 
 use clap::{Parser, Subcommand};
@@ -22,6 +23,20 @@ struct Args {
 }
 #[derive(Subcommand)]
 enum Command {
+    /// Run native formatting and static correctness checks without Python.
+    Check {
+        #[arg(long, default_value = ".")]
+        root: PathBuf,
+        #[arg(long, default_value = "cargo")]
+        cargo: PathBuf,
+    },
+    /// Regenerate or check the curated community Face index offline.
+    Catalog {
+        #[arg(long, default_value = ".")]
+        root: PathBuf,
+        #[arg(long)]
+        check: bool,
+    },
     /// Hash native preview artifacts and record exact source provenance.
     PreviewManifest {
         #[arg(long)]
@@ -327,6 +342,20 @@ fn notices(metadata: &Value, package: &str, tree: &str) -> io::Result<BTreeMap<S
 fn main() -> std::process::ExitCode {
     let result = (|| -> io::Result<()> {
         match Args::parse().command {
+            Command::Check { root, cargo } => static_checks::run(&root, &cargo)?,
+            Command::Catalog { root, check } => {
+                let target = root.join("community/catalog.json");
+                if check {
+                    let encoded = lumi_community::maintenance::build_index(&root)?;
+                    if read(&target, lumi_community::MAX_INDEX as u64)? != encoded {
+                        return Err(invalid("Catalog index is stale; run lumi-build catalog."));
+                    }
+                    println!("Curated catalog matches native bundle and rendering checks.");
+                } else {
+                    lumi_community::maintenance::update_index(&root)?;
+                    println!("Regenerated the curated community catalog.");
+                }
+            }
             Command::PreviewManifest {
                 version,
                 commit,

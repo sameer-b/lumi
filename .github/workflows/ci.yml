@@ -41,6 +41,8 @@ jobs:
         run: cargo +stable fmt --all --check
       - name: Test native workspace without panel access
         run: cargo +"$RUST_TOOLCHAIN" test --workspace --all-features --locked
+      - name: Check curated community catalog with native tooling
+        run: cargo +"$RUST_TOOLCHAIN" run --locked -p lumi-build-tools -- catalog --check
       - name: Exact Face pixel and panel-payload qualification
         if: matrix.toolchain == 'stable'
         run: |
