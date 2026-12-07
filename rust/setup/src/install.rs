@@ -256,6 +256,7 @@ impl<R: Runtime> Installation<R> {
         )
     }
     fn restore_snapshot(&mut self, snapshot: &Value) -> io::Result<()> {
+        self.ensure_recovery_owner(snapshot)?;
         let mut errors = Vec::new();
         if (snapshot["running"] == true || snapshot["start_requested"] == true)
             && let Err(error) = self.runtime.stop()
@@ -302,6 +303,35 @@ impl<R: Runtime> Installation<R> {
         } else {
             Err(io::Error::other(errors.join("; ")))
         }
+    }
+    fn ensure_recovery_owner(&mut self, snapshot: &Value) -> io::Result<()> {
+        if !self.runtime.running()? {
+            if self.runtime.manual_owner()? {
+                return Err(invalid(
+                    "A manually started owner blocks recovery; stop it before retrying.",
+                ));
+            }
+            return Ok(());
+        }
+        // An interrupted activation may still run the saved version or already
+        // run the selected candidate. Neither a journal nor a pointer alone is
+        // authority to stop an unrelated package/system owner.
+        let current = self.paths.current().canonicalize().ok();
+        for target in [
+            current.as_deref(),
+            snapshot["current"].as_str().map(Path::new),
+            snapshot["previous"].as_str().map(Path::new),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            if self.managed(target) && self.runtime.running_target(target).unwrap_or(false) {
+                return Ok(());
+            }
+        }
+        Err(invalid(
+            "The active service is outside this managed installation; recovery journal is retained.",
+        ))
     }
     fn validate_snapshot(&self, snapshot: &Value) -> io::Result<()> {
         if snapshot["schema_version"].as_u64() != Some(1)
@@ -651,6 +681,7 @@ mod tests {
         let mut manager = manager(home.path());
         let old = initial(&mut manager);
         manager.runtime.running = true;
+        let snapshot = manager.snapshot(true).unwrap();
         manager.runtime.foreign_owner = true;
         manager.runtime.calls.clear();
         let desktop = fs::read(&manager.paths.desktop).unwrap();
@@ -667,6 +698,25 @@ mod tests {
         assert_eq!(fs::read(&manager.paths.desktop).unwrap(), desktop);
         assert_eq!(fs::read_dir(manager.paths.versions()).unwrap().count(), 1);
         assert!(!manager.paths.journal().exists());
+        assert!(manager.runtime.running);
+        atomic_write(
+            &manager.paths.journal(),
+            &serde_json::to_vec(&snapshot).unwrap(),
+        )
+        .unwrap();
+        let journal = fs::read(manager.paths.journal()).unwrap();
+        manager.runtime.calls.clear();
+        assert!(
+            manager
+                .rollback()
+                .unwrap_err()
+                .to_string()
+                .contains("recovery journal is retained")
+        );
+        assert_eq!(manager.runtime.calls, Vec::<&str>::new());
+        assert_eq!(fs::read(manager.paths.journal()).unwrap(), journal);
+        assert_eq!(manager.paths.current().canonicalize().unwrap(), old);
+        assert_eq!(fs::read(&manager.paths.desktop).unwrap(), desktop);
         assert!(manager.runtime.running);
     }
     #[test]

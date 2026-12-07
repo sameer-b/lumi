@@ -16,6 +16,17 @@ only qualified application and the panel's only production owner.
   owner stays running, existing pointers/desktop stay intact, and no candidate
   or activation journal is created. Targeted app/setup regressions, strict
   Clippy and Rust 1.88 checks pass. Host installation/service state is unchanged.
+  The same identity requirement also protects interrupted-activation recovery:
+  a saved journal cannot authorize stopping a foreign service. Recovery accepts
+  a verified managed selected/saved target, refuses a manual owner, and leaves
+  the journal, pointers and desktop entry intact when ownership is unproven.
+  Existing failed-activation/restoration regressions continue to pass.
+  A real CLI check against the existing service's read-only PID identity also
+  rejects a private stale-pointer fixture before staging; the production PID,
+  fixture selection and desktop remain unchanged. Its empty candidate cannot
+  pass staging even if the guard fails, so this check cannot reach system
+  preparation. Latest full workspace run at the initial guard checkpoint:
+  436 tests, strict Clippy and headless checks pass.
 
 - Native `lumi usb-report INPUT [--output OUTPUT]` replaces offline USB ACK
   analysis. It streams filtered captures (65 MiB total, 128 KiB per record,
