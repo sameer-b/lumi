@@ -251,3 +251,35 @@ alpha7-clean-chroot-build.log, alpha7-buildinfo.txt, alpha7-payload.txt,
 alpha7-elf-dynamic.txt, alpha7-pinned-spdx-namcap.log, alpha7-staging-test.log,
 alpha7-help.log, alpha7-doctor.log, alpha7-fonts.log, alpha7-faces.log and
 jpeg-avi-clean-export-tests.log. Private profile directories are not published.
+
+
+## Alpha 8: grayscale and JPEG movie checkpoint (2026-12-07 UTC)
+
+- Pinned source `c3c8a279cbe6c2416e7aad767e9327dbf39dedd4`; archive SHA-256
+  `f7f9ff2b6d1f140c9f9c7764158fb224b32fd6a806e83f5111d6eb6c3a1d29c4`.
+  Includes render/preview grayscale separation and bounded AVI/MOV/MP4 JPEG
+  decoding, full-range preparation, rotations and AVC metadata preservation.
+- Official core/extra clean-chroot build completed successfully. Workspace
+  checks passed; all 34 default renders and 8,160 pixel/wire variants matched.
+  A separate exact-source clean Git export passes all 403 tests locked/offline.
+- Package `lumi-rust-0.3.0alpha8.gc3c8a27-1-x86_64.pkg.tar.zst`, **10,287,020 bytes**,
+  SHA-256 `300db90afbc098494836980f2d6ff56c26b89c79e43648e0b86cc6ae64d7bdea`.
+  Extracted help, fonts, Face listing and desktop/system-only diagnostics pass
+  with private HOME/XDG paths and PATH=/nonexistent. The optimized executable
+  passes the explicit offline staging test without starting a service.
+- Payload has no Python files/runtime trees. ELF needs HarfBuzz, FreeType,
+  libgcc, libc, libm and the loader; no FFmpeg/JPEG C codec linkage or
+  RPATH/RUNPATH. Native notices include the integer IDCT's upstream attribution.
+- Namcap reports no E records with pinned official SPDX 3.27.0 identifiers in
+  a private read-only namespace. The ordinary host database still rejects
+  Ubuntu-font-1.0; loader/dlopen warnings and missing official checkpkg baseline
+  remain as described for alpha 7. Host SPDX data is unchanged.
+- This is an isolated package qualification, not a host installation, full-port
+  completion, physical native playback qualification or official Arch acceptance.
+  The installed stable owner and personal setup were not replaced.
+
+Evidence: `/home/sam/dev/lumi-qualification-20261207/alpha8-package.json`,
+`alpha8-buildinfo.txt`, `alpha8-payload.txt`, `alpha8-elf-dynamic.txt`,
+`alpha8-pinned-spdx-namcap.log`, `alpha8-staging-test.log`, extracted CLI logs
+and `mjpeg-movie-clean-export-tests.log`. The build directory is recorded in
+`alpha8-build-path.txt`; the interactive chroot build completed with exit 0.

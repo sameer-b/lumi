@@ -7,6 +7,21 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Latest JPEG movie checkpoint: 403 passing workspace tests, strict Clippy,
+  Rust 1.88, headless checks and a clean locked/offline Git export. Alpha 8
+  builds successfully in the Arch clean chroot; 34 default renders and 8,160
+  pixel/wire comparisons remain exact. Extracted CLI and offline staging pass.
+  See RUST_PACKAGE_QUALIFICATION.md; the stable host application is unchanged.
+
+- MPEG-4 Part 2 is being qualified outside the workspace, not shipped yet.
+  The candidate's default/spec transform differs from the existing decoder.
+  An isolated simple-integer-transform experiment matches four FFmpeg-generated
+  I/P/B streams under H.263/MPEG quantization exactly. The upstream integer
+  variant matches two Xvid I/P cases; packed Xvid B streams expose extra
+  uncoded-placeholder frames and remain unresolved. Root dependencies and MSRV
+  are unchanged. No approximate decoder has been integrated.
+
+
 - AV1 main-profile ten-bit preparation now uses the same precision-preserving
   path as HEVC Main10. Twenty-one IVF/WebM/Matroska/MP4 inputs pass 126 complete
   independent comparisons, including hidden/show-existing frames, film grain,
