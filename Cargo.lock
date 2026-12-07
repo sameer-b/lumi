@@ -2056,6 +2056,7 @@ dependencies = [
  "image",
  "libc",
  "lumi-image",
+ "lumi-mpeg4",
  "lumi-resample",
  "mp4",
  "rusty_av1d",

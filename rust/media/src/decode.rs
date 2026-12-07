@@ -43,6 +43,9 @@ impl<R: Read + Seek> PrecisionFrames<R> {
     pub(crate) fn chroma_plane(&self) -> lumi_resample::VideoPlane {
         self.inner.chroma_plane()
     }
+    pub(crate) fn cfr_origin(&self) -> Option<(i64, u32)> {
+        self.inner.cfr_origin()
+    }
     pub(crate) fn full_range(&self) -> bool {
         self.inner.full_range()
     }
@@ -76,6 +79,7 @@ pub struct Frames<R> {
     driver: Driver<R>,
 }
 enum Driver<R> {
+    Mpeg4(Box<crate::mpeg4::Frames<R>>),
     Mjpeg(Box<crate::mjpeg::Frames<R>>),
     Av1(Box<crate::av1::Frames<R>>),
     Avc(Box<AvcFrames<R>>),
@@ -105,6 +109,9 @@ impl<R: Read + Seek> Frames<R> {
                 mp4_source::inspect(&mut source)?
             };
             match movie.codec {
+                mp4_source::VideoCodec::Mpeg4 => {
+                    Driver::Mpeg4(Box::new(crate::mpeg4::Frames::from_movie(source, movie)?))
+                }
                 mp4_source::VideoCodec::Mjpeg => {
                     Driver::Mjpeg(Box::new(crate::mjpeg::Frames::from_movie(source, movie)?))
                 }
@@ -126,6 +133,9 @@ impl<R: Read + Seek> Frames<R> {
             }
         };
         Ok(Self { driver })
+    }
+    pub(crate) fn cfr_origin(&self) -> Option<(i64, u32)> {
+        matches!(&self.driver, Driver::Mpeg4(_)).then_some((0, self.movie().timescale))
     }
     pub(crate) fn full_range(&self) -> bool {
         match &self.driver {
@@ -173,7 +183,9 @@ impl<R: Read + Seek> Frames<R> {
             {
                 lumi_resample::VideoPlane::ChromaCenter
             }
-            Driver::Avc(_) | Driver::Hevc(_) => lumi_resample::VideoPlane::ChromaLeft,
+            Driver::Mpeg4(_) | Driver::Avc(_) | Driver::Hevc(_) => {
+                lumi_resample::VideoPlane::ChromaLeft
+            }
             Driver::Av1(_) | Driver::Vp8(_) | Driver::Vp9(_) => {
                 lumi_resample::VideoPlane::ChromaCenter
             }
@@ -182,6 +194,7 @@ impl<R: Read + Seek> Frames<R> {
     #[must_use]
     pub fn movie(&self) -> &Movie {
         match &self.driver {
+            Driver::Mpeg4(frames) => frames.movie(),
             Driver::Mjpeg(frames) => frames.movie(),
             Driver::Av1(frames) => frames.movie(),
             Driver::Avc(frames) => frames.movie(),
@@ -195,6 +208,7 @@ impl<R: Read + Seek> Iterator for Frames<R> {
     type Item = io::Result<Frame>;
     fn next(&mut self) -> Option<Self::Item> {
         match &mut self.driver {
+            Driver::Mpeg4(frames) => frames.next(),
             Driver::Mjpeg(frames) => frames.next(),
             Driver::Av1(frames) => frames.next(),
             Driver::Avc(frames) => frames.next(),

@@ -74,14 +74,34 @@ impl<R: Read + Seek> Positioned<R> {
         let mut source = PrecisionFrames::open(source)?;
         let container_rotation = source.movie().rotation_cw;
         let next = source.next().transpose()?;
-        let base = next.as_ref().map_or(0, |frame| frame.pts);
+        let base = source.cfr_origin().map_or_else(
+            || next.as_ref().map_or(0, |frame| frame.pts),
+            |(pts, _)| pts,
+        );
+        let remaining = if let Some(frame) = &next {
+            if frame.timescale == 0 {
+                return Err(invalid("Invalid source timescale."));
+            }
+            let scale = i128::from(frame.timescale);
+            u64::try_from(
+                ((i128::from(frame.pts) - i128::from(base)) * 24 + scale - 1).max(0) / scale,
+            )
+            .map_err(io::Error::other)?
+        } else {
+            0
+        };
+        let current = (remaining > 0).then(|| {
+            let mut black = YuvFrame::black(usize::from(panel), usize::from(panel));
+            black.y.fill(16);
+            black
+        });
         Ok(Self {
             source,
             next,
             base,
             tick: 0,
-            current: None,
-            remaining: 0,
+            current,
+            remaining,
             geometry,
             panel,
             rotation,

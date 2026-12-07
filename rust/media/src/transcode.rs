@@ -44,6 +44,7 @@ impl<R: Read + Seek> Prepared<R> {
         }
         let source = PrecisionFrames::open(source)?;
         let container_rotation = source.movie().rotation_cw;
+        let origin = source.cfr_origin();
         let signal = crate::color::Signal {
             present: source.explicit_signal(),
             full_range: source.full_range(),
@@ -57,7 +58,7 @@ impl<R: Read + Seek> Prepared<R> {
         });
         Ok(Self {
             signal,
-            source: crate::cfr::Resampled::new(source, 24, map),
+            source: crate::cfr::Resampled::new(source, 24, map).with_origin(origin),
         })
     }
 }

@@ -5,6 +5,15 @@ for the installed app's complete media conversion pipeline.
 
 ## Current implementation
 
+- MPEG-4 Part 2 AVI now integrates through shared native decoding, CFR,
+  positioning, preview and cache preparation. Seventeen sources pass 85 complete
+  reference comparisons; five combinations also pass native H.264 preparation,
+  cached reuse and decode. Packed Xvid, B-frame AVI timing, explicit zero-clock
+  leading holds and FFmpeg's fractional timestamp bias are qualified separately
+  from elementary-stream timing. Cache revision 12 excludes earlier outputs.
+  MP4/Matroska MPEG-4, Xvid quarter-pixel and other tools remain gates.
+
+
 - AV1 main-profile ten-bit input now preserves u16 source planes through the
   shared scheduler and transforms. Twenty-one IVF/WebM/Matroska/MP4 sources
   pass 126 complete independent decoded/timing/preparation comparisons,
@@ -290,3 +299,36 @@ Workspace checks: 408 tests, strict all-target/all-feature Clippy, Rust 1.88.
 Independent evidence: `/home/sam/dev/lumi-qualification-20261207/mpeg4/` contains
 reference captures, adapter/upstream test logs, workspace checks and audit.
 The existing application media dispatch and production owner are unchanged.
+
+
+## MPEG-4 AVI integration (2026-12-07 UTC)
+
+The decoder foundation above is now connected to bounded AVI indexing and the
+shared media dispatcher. Seventeen synthetic sources cover FFmpeg/Xvid I/P/B,
+H.263/MPEG quantization, four-vector/qpel FFmpeg crops, global codec setup,
+fractional rate, single delayed frames and an audio-first stream. Seventeen raw
+pixel/timing and 68 CFR/preview/scaled/positioned captures match completely.
+Native first/animated previews and normal/positioned H.264 cache output pass
+for five representative combinations. An isolated real-window Xvid capture was
+inspected; it shows the synthetic video and overlay controls without starting a
+panel owner. Missing-socket status is expected in that isolated profile.
+
+AVI keeps a bounded packed-picture queue (four packets / 32 MiB), consumes one
+coded picture per AVI slot, drops exhausted packed tails and releases the held
+anchor. MPEG-4's explicit low-delay metadata selects AVI timestamp handling;
+streams without it fail closed. Global setup is read after the 40-byte AVI
+bitmap header even when biSize includes codec data. Other AVI paths retain their
+existing behavior. Mislabeled VP8-as-Xvid packets fail once without replay.
+
+AVI's clock starts at zero even when its first B-frame presentation is delayed.
+CFR reproduces the reference's fixed-point PTS rescale and off-integer bias;
+leading holds use the first picture. Positioning emits limited-range black
+before the first visible picture. Existing relative-origin codec scheduling is
+preserved. Capture commands use the original app's output -r conversion;
+substituting an fps filter produces a different oracle and was corrected during
+qualification. See fixtures/mpeg4-avi/REFERENCE.md for reproducible commands.
+
+The app dependency notices now collect 338 files plus manifest, including the
+vendored decoder's MIT notice and the added IDCT's full LGPL attribution.
+MP4/Matroska MPEG-4, broader tools/profiles, exact RGB preview, physical playback,
+controlled performance and final Python removal remain unfinished gates.

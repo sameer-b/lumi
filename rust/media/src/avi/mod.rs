@@ -79,6 +79,7 @@ struct Track {
     height: u16,
     rate: u32,
     scale: u32,
+    configuration: Vec<Vec<u8>>,
 }
 fn track<R: Read + Seek>(
     source: &mut R,
@@ -127,6 +128,7 @@ fn track<R: Read + Seek>(
         return Err(invalid("Unsupported AVI video dimensions."));
     }
     let codec = match format.get(16..20) {
+        Some(b"XVID" | b"xvid" | b"DIVX" | b"DX50" | b"FMP4" | b"MP4V") => VideoCodec::Mpeg4,
         Some(b"VP80") => VideoCodec::Vp8,
         Some(b"VP90") => VideoCodec::Vp9,
         Some(b"AV01") => VideoCodec::Av1,
@@ -143,6 +145,13 @@ fn track<R: Read + Seek>(
         height: u16::try_from(height).map_err(invalid)?,
         rate,
         scale,
+        // MPEG-4 AVI stores codec setup after the 40-byte bitmap header;
+        // FFmpeg includes that setup in biSize rather than separating it.
+        configuration: if codec == VideoCodec::Mpeg4 && format.len() > 40 {
+            vec![format[40..].to_vec()]
+        } else {
+            Vec::new()
+        },
     }))
 }
 fn headers<R: Read + Seek>(source: &mut R, list: &Chunk, count: &mut usize) -> io::Result<Track> {
@@ -287,7 +296,7 @@ pub(crate) fn inspect<R: Read + Seek>(source: &mut R) -> io::Result<Movie> {
         height: track.height,
         timescale: track.rate,
         samples,
-        sequence_parameters: Vec::new(),
+        sequence_parameters: track.configuration,
         picture_parameters: Vec::new(),
         length_size: 0,
         rotation_cw: 0,

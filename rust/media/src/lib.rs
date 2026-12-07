@@ -16,6 +16,7 @@ pub mod images;
 pub mod matroska;
 mod mjpeg;
 pub mod mp4_source;
+mod mpeg4;
 pub mod position;
 pub mod position_video;
 mod precision;
@@ -31,3 +32,5 @@ mod vp9;
 mod mjpeg_movie_qualification;
 #[cfg(test)]
 mod mjpeg_qualification;
+#[cfg(test)]
+mod mpeg4_qualification;

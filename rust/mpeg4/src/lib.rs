@@ -97,6 +97,29 @@ impl Decoder {
             .map_err(|_| invalid("MPEG-4 decoder panicked."))?;
         self.convert(frames)
     }
+    /// Whether the stream declares packed `DivX` picture packets.
+    #[must_use]
+    pub fn is_packed(&self) -> bool {
+        self.packed
+    }
+    /// Recognize a bounded uncoded packed placeholder without reconstructing it.
+    #[must_use]
+    pub fn is_packed_placeholder(&self, packet: &[u8]) -> bool {
+        self.packed
+            && packet.len() <= MAX_PACKET
+            && packet.starts_with(&[0, 0, 1, 0xb6])
+            && packet[4..].windows(3).all(|word| word != [0, 0, 1])
+            && self.vol.as_ref().is_some_and(|vol| {
+                VopHeader::from_vol(vol, packet).is_ok_and(|header| !header.coded)
+            })
+    }
+    /// Declared absence of B-VOPs, when the VOL carries control parameters.
+    #[must_use]
+    pub fn low_delay(&self) -> Option<bool> {
+        self.vol
+            .as_ref()
+            .and_then(|vol| vol.vol_control.map(|control| control.low_delay))
+    }
     fn check_deadline(&self) -> io::Result<()> {
         if Instant::now() >= self.deadline {
             return Err(io::Error::new(

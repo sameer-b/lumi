@@ -10,6 +10,7 @@ struct Schedule {
     rate: u32,
     tick: u64,
     origin: Option<(i64, u32)>,
+    fixed_point_pts: bool,
     history: [u64; 3],
 }
 impl Schedule {
@@ -22,9 +23,29 @@ impl Schedule {
         if origin_scale != frame.timescale {
             return Err(invalid("Changing source timescales are not qualified."));
         }
-        let mut drift = (i128::from(frame.pts) - i128::from(origin)) * i128::from(self.rate)
-            - i128::from(self.tick) * scale;
-        let delta = drift + i128::from(frame.duration) * i128::from(self.rate);
+        let source_pts = (i128::from(frame.pts) - i128::from(origin)) * i128::from(self.rate);
+        let (mut drift, delta, scale) = if self.fixed_point_pts {
+            // FFmpeg n9.1 adjust_frame_pts_to_encoder_tb: a 16-bit
+            // sub-tick rescale plus a signed 1/2^17 bias off integer ticks.
+            // Preserve that rounding for AVI's explicit zero clock.
+            let fine = source_pts * 65_536;
+            let fine = ((fine.abs() + scale / 2) / scale) * fine.signum();
+            let bias = if fine % 65_536 == 0 { 0 } else { fine.signum() };
+            let units = 131_072;
+            let drift = (fine * 2 + bias) * scale - i128::from(self.tick) * scale * units;
+            (
+                drift,
+                drift + i128::from(frame.duration) * i128::from(self.rate) * units,
+                scale * units,
+            )
+        } else {
+            let drift = source_pts - i128::from(self.tick) * scale;
+            (
+                drift,
+                drift + i128::from(frame.duration) * i128::from(self.rate),
+                scale,
+            )
+        };
         if drift < 0 && delta > 0 {
             drift = 0;
         }
@@ -114,6 +135,11 @@ where
             done: false,
         }
     }
+    pub(crate) fn with_origin(mut self, origin: Option<(i64, u32)>) -> Self {
+        self.schedule.origin = origin;
+        self.schedule.fixed_point_pts = origin.is_some();
+        self
+    }
     fn frame(&mut self) -> io::Result<Option<Arc<T>>> {
         loop {
             if self.previous_left > 0 {
@@ -145,8 +171,15 @@ where
                     raw: Some(frame.pixels),
                     mapped: None,
                 });
-                self.previous_left = previous;
-                self.current_left = current;
+                if self.previous.is_none() {
+                    // A container may begin after its zero clock origin. The
+                    // first picture supplies its own leading holds.
+                    self.previous_left = 0;
+                    self.current_left = previous + current;
+                } else {
+                    self.previous_left = previous;
+                    self.current_left = current;
+                }
             } else {
                 self.ended = true;
                 self.current_left = self.schedule.finish();

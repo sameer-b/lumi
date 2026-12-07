@@ -7,6 +7,16 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Native MPEG-4 Part 2 AVI now runs through preview, shared preparation,
+  positioning and cached H.264 output. Seventeen sources pass 85 independent
+  complete comparisons, including packed Xvid, delayed single frames,
+  fractional timing and global setup. Five preview/cache/encode/decode
+  combinations and an isolated inspected desktop capture pass. Full workspace:
+  412 tests; strict Clippy, Rust 1.88 and headless checks pass. Notices collect
+  338 files. MPEG-4 MP4/Matroska, Xvid qpel, remaining parity and physical native
+  qualification remain unfinished. The production Python owner is unchanged.
+
+
 - Latest JPEG movie checkpoint: 403 passing workspace tests, strict Clippy,
   Rust 1.88, headless checks and a clean locked/offline Git export. Alpha 8
   builds successfully in the Arch clean chroot; 34 default renders and 8,160
@@ -16,7 +26,7 @@ only qualified application and the panel's only production owner.
 - Native MPEG-4 Part 2 decoder foundation now passes 12 independent complete
   pixel/timestamp comparisons (286 frames), including I/P/B, packed Xvid,
   H.263/MPEG quantization and cropped FFmpeg qpel/four-vector streams. The
-  bounded adapter is a workspace crate; container/app integration remains next.
+  bounded adapter became a workspace crate before the AVI integration above.
   Its documented vendored compatibility patch preserves upstream transforms
   and adds the reference's simple integer IDCT. All 1,292 upstream unit tests
   pass; the workspace passes 408 tests, strict Clippy and Rust 1.88 checks.

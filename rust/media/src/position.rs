@@ -336,12 +336,14 @@ impl ImageSource {
         if matches!(rotation, 90 | 270) {
             dimensions.swap(0, 1);
         }
+        let origin = decoder.cfr_origin();
         let resampled = crate::cfr::Resampled::new(decoder, 10, move |pixels| {
             let pixels = pixels.rotate(rotation)?;
             let size = pixels.dimensions()?;
             let image = Self::from_yuv(&pixels.resize_eight(size, chroma)?, full_range)?;
             Ok(Self::preview_rgba(image.0))
-        });
+        })
+        .with_origin(origin);
         let mut frames = Vec::new();
         for frame in resampled {
             if cancelled() {

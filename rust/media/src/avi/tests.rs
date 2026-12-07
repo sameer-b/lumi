@@ -74,7 +74,7 @@ fn avi_rejects_truncation_invalid_bounds_and_unqualified_headers() {
         invalid[format + offset..format + offset + 4].copy_from_slice(&u32::MAX.to_le_bytes());
         assert!(inspect(&mut Cursor::new(invalid)).is_err());
     }
-    source[format + 16..format + 20].copy_from_slice(b"XVID");
+    source[format + 16..format + 20].copy_from_slice(b"MP43");
     assert!(inspect(&mut Cursor::new(source)).is_err());
 }
 
