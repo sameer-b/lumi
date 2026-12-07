@@ -22,6 +22,13 @@ only qualified application and the panel's only production owner.
   evidence directory are required. This records pending physical qualification;
   it does not certify archive contents or enable stable publication. Workflow
   integration and replacement of the old wheel/source audit remain pending.
+  The source `install.sh` now delegates to the native Rust installer, using
+  Cargo or an explicit absolute `LUMI_NATIVE_RELEASE` executable. It preserves
+  daemon/no-daemon/rollback choices. Stub-executable tests check argument
+  forwarding and paths with spaces without touching a service or installation;
+  all nine build-tool tests pass on stable and Rust 1.88. The old uninstaller
+  and release workflows still require migration. This development bootstrap
+  does not make the rewrite qualified for production replacement.
 
 - Native MPEG-4 Part 2 covers qualified AVI, MOV/MP4 and Matroska paths,
   including Xvid quarter-pixel prediction at visible boundaries. Eighty-eight

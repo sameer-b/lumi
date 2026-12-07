@@ -1,4 +1,6 @@
 //! Release tools run without an interpreter or external license generator.
+#[cfg(all(test, unix))]
+mod bootstrap_tests;
 mod release;
 mod source_audit;
 mod upstream;

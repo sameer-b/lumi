@@ -1,10 +1,25 @@
 #!/usr/bin/env bash
-# Stage and validate a new Lumi environment before switching the launcher.
-# ./install.sh [--no-daemon] [--rollback]
-set -e
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-if ! command -v python3 >/dev/null 2>&1; then
-  echo "Python 3.9 or newer is required, including venv support." >&2
+# Native bootstrap; installation and rollback live in Rust.
+set -euo pipefail
+HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+
+daemon_args=(--daemon)
+for argument in "$@"; do
+  case "$argument" in
+    --no-daemon|--daemon|--rollback) daemon_args=() ;;
+  esac
+done
+
+if [[ -n "${LUMI_NATIVE_RELEASE:-}" ]]; then
+  if [[ "$LUMI_NATIVE_RELEASE" != /* || ! -f "$LUMI_NATIVE_RELEASE" || ! -x "$LUMI_NATIVE_RELEASE" ]]; then
+    echo 'LUMI_NATIVE_RELEASE must name an executable native release using an absolute path.' >&2
+    exit 1
+  fi
+  exec "$LUMI_NATIVE_RELEASE" install "${daemon_args[@]}" "$@"
+fi
+
+if ! command -v cargo >/dev/null 2>&1; then
+  echo 'Source installation requires Rust/Cargo. Alternatively set LUMI_NATIVE_RELEASE to a verified native executable.' >&2
   exit 1
 fi
-exec python3 "$HERE/src/lumi/installer.py" "$@"
+exec cargo run --release --locked --manifest-path "$HERE/Cargo.toml" -p lumi-app -- install "${daemon_args[@]}" "$@"
