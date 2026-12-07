@@ -283,3 +283,36 @@ Evidence: `/home/sam/dev/lumi-qualification-20261207/alpha8-package.json`,
 `alpha8-pinned-spdx-namcap.log`, `alpha8-staging-test.log`, extracted CLI logs
 and `mjpeg-movie-clean-export-tests.log`. The build directory is recorded in
 `alpha8-build-path.txt`; the interactive chroot build completed with exit 0.
+
+
+## Alpha 9: MPEG-4 AVI checkpoint (2026-12-07 UTC)
+
+- Pinned source `a3b38ca350d03cedc06cf8eedb09416beaff41db`; archive SHA-256
+  `02bb67ed6b5608592d3ad0cc2f1aedf6325753f784325b4d05e9d7d7ade86361`.
+  Includes bounded MPEG-4 AVI decoding, packed picture timing, zero-clock CFR,
+  preview/positioning and native cached uploads. Later MOV/MP4 work is separate.
+- Official core/extra clean-chroot build succeeds with 412 workspace tests,
+  34 exact default renders and 8,160 exact pixel/wire cases. The exact source
+  also passes all 412 tests from a clean Git export locked/offline.
+- Package `lumi-rust-0.3.0alpha9.ga3b38ca-1-x86_64.pkg.tar.zst`, **10,481,449 bytes**,
+  SHA-256 `456058daa1127a5cc7664fe1eaec252e75d39b4cf810956bc6f2e02bef5f0005`.
+  Payload has no Python files/runtime trees. Native dependency notices now
+  contain 338 files plus manifest, including the added decoder's MIT license
+  and compatibility transform's complete LGPL attribution.
+- Extracted help, fonts, Face listing and desktop/system-only diagnostics pass
+  with private HOME/XDG paths and PATH=/nonexistent. The optimized binary passes
+  explicit offline staging verification without starting a service. ELF needs
+  system text/runtime libraries, no FFmpeg/JPEG/MPEG C codec linkage, and has no
+  RPATH/RUNPATH. The new codec and transform are native Rust.
+- Namcap has no E records with the pinned official SPDX 3.27.0 identifier list
+  mounted read-only in an isolated namespace. Existing host SPDX, loader/dlopen
+  warnings and absent official checkpkg baseline are unchanged.
+- This qualifies an isolated artifact, not a host installation, full-port
+  completion, physical native playback or acceptance into official Arch repos.
+  The stable production owner and personal setup were not replaced.
+
+Evidence under `/home/sam/dev/lumi-qualification-20261207/mpeg4/`:
+`alpha9-clean-chroot-build.log`, `alpha9-package.json`, `alpha9-buildinfo.txt`,
+`alpha9-payload.txt`, `alpha9-elf-dynamic.txt`, `alpha9-pinned-spdx-namcap.log`,
+`alpha9-staging-test.log`, extracted CLI logs and `avi-clean-export-tests.log`.
+Build/export locations are recorded in their corresponding path files.
