@@ -291,6 +291,7 @@ pub(crate) fn inspect<R: Read + Seek>(source: &mut R) -> io::Result<Movie> {
         return Err(invalid("AVI has no video packets."));
     }
     Ok(Movie {
+        container: crate::mp4_source::Container::Avi,
         codec: track.codec,
         width: track.width,
         height: track.height,

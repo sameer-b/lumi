@@ -157,6 +157,7 @@ fn inspect<R: Read + Seek>(source: &mut R) -> io::Result<(Movie, Vec<bool>)> {
     }
     Ok((
         Movie {
+            container: crate::mp4_source::Container::Ivf,
             codec: VideoCodec::Vp8,
             width,
             height,

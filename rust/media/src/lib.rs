@@ -34,3 +34,6 @@ mod mjpeg_movie_qualification;
 mod mjpeg_qualification;
 #[cfg(test)]
 mod mpeg4_qualification;
+
+#[cfg(test)]
+mod mpeg4_movie_qualification;

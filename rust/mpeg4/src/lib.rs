@@ -26,6 +26,8 @@ pub struct Frame {
     pub height: usize,
     /// Presentation timestamp in units of `1 / timescale`.
     pub pts: i64,
+    /// Original packet presentation timestamp, retained across B-frame reorder.
+    pub container_pts: Option<i64>,
     pub timescale: u32,
     pub planes: [Vec<u8>; 3],
 }
@@ -74,10 +76,17 @@ impl Decoder {
     /// # Errors
     /// Rejects malformed, unqualified, oversized, expired or closed streams.
     pub fn push(&mut self, packet: &[u8]) -> io::Result<Vec<Frame>> {
+        self.push_with_pts(packet, None)
+    }
+    /// Decode a complete packet while preserving its container timestamp.
+    ///
+    /// # Errors
+    /// Returns the same bounded, closed-stream or codec errors as `push`.
+    pub fn push_with_pts(&mut self, packet: &[u8], pts: Option<i64>) -> io::Result<Vec<Frame>> {
         if self.closed {
             return Err(invalid("MPEG-4 decoder is closed."));
         }
-        let result = self.packet(packet);
+        let result = self.packet(packet, pts);
         if result.is_err() {
             self.closed = true;
         }
@@ -129,7 +138,7 @@ impl Decoder {
         }
         Ok(())
     }
-    fn packet(&mut self, packet: &[u8]) -> io::Result<Vec<Frame>> {
+    fn packet(&mut self, packet: &[u8], pts: Option<i64>) -> io::Result<Vec<Frame>> {
         self.check_deadline()?;
         if packet.len() < 4 || packet.len() > MAX_PACKET || !packet.starts_with(&[0, 0, 1]) {
             return Err(invalid(
@@ -205,7 +214,7 @@ impl Decoder {
             };
             // The decoder keeps references; only its next VOP options change.
             self.codec.set_inverse_transform(mode);
-            let decoded = catch_unwind(AssertUnwindSafe(|| self.codec.decode(unit)))
+            let decoded = catch_unwind(AssertUnwindSafe(|| self.codec.decode_with_pts(unit, pts)))
                 .map_err(|_| invalid("MPEG-4 decoder panicked."))?
                 .map_err(invalid)?;
             output.extend(self.convert(decoded)?);
@@ -294,6 +303,7 @@ impl Decoder {
                 width,
                 height,
                 pts,
+                container_pts: frame.pts(),
                 timescale: u32::from(vol.time_increment_resolution),
                 planes,
             });

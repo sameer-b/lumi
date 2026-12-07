@@ -135,7 +135,9 @@ impl<R: Read + Seek> Frames<R> {
         Ok(Self { driver })
     }
     pub(crate) fn cfr_origin(&self) -> Option<(i64, u32)> {
-        matches!(&self.driver, Driver::Mpeg4(_)).then_some((0, self.movie().timescale))
+        (matches!(&self.driver, Driver::Mpeg4(_))
+            && self.movie().container == mp4_source::Container::Avi)
+            .then_some((0, self.movie().timescale))
     }
     pub(crate) fn full_range(&self) -> bool {
         match &self.driver {

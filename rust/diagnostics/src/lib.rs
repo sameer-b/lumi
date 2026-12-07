@@ -183,7 +183,7 @@ pub fn collect(options: &Options) -> Report {
         Check::new(
             "media",
             Status::Ok,
-            "Native images/GIF, JPEG AVI/MOV/MP4, MPEG-4 Part 2 AVI, AVC/HEVC Main/Main10 MP4/Matroska, AV1 Main 8/10-bit IVF/WebM/Matroska/MP4/AVI and VP8/VP9 profile-zero IVF/WebM/Matroska/AVI conversion are built in.",
+            "Native images/GIF, JPEG AVI/MOV/MP4, MPEG-4 Part 2 AVI/MOV/MP4, AVC/HEVC Main/Main10 MP4/Matroska, AV1 Main 8/10-bit IVF/WebM/Matroska/MP4/AVI and VP8/VP9 profile-zero IVF/WebM/Matroska/AVI conversion are built in.",
             "",
         ),
     ];

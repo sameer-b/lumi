@@ -31,8 +31,17 @@ pub enum VideoCodec {
     Vp9,
     Hevc,
 }
+/// Container timing semantics used by the shared native media pipeline.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Container {
+    Avi,
+    IsoBmff,
+    Matroska,
+    Ivf,
+}
 #[derive(Clone, Debug)]
 pub struct Movie {
+    pub container: Container,
     pub codec: VideoCodec,
     pub width: u16,
     pub height: u16,
@@ -142,8 +151,20 @@ fn decoder_configuration(
     Ok(match &kind {
         b"jpeg" => (VideoCodec::Mjpeg, (0, Vec::new(), Vec::new())),
         b"mp4v" => {
-            jpeg::configuration(required(extensions, b"esds")?.data)?;
-            (VideoCodec::Mjpeg, (0, Vec::new(), Vec::new()))
+            let bytes = required(extensions, b"esds")?.data;
+            let (object_type, setup) = jpeg::description(bytes)?;
+            match object_type {
+                0x6c => {
+                    jpeg::configuration(bytes)?;
+                    (VideoCodec::Mjpeg, (0, Vec::new(), Vec::new()))
+                }
+                0x20 if !setup.is_empty() => (VideoCodec::Mpeg4, (0, vec![setup], Vec::new())),
+                _ => {
+                    return Err(invalid(
+                        "Unsupported MP4 video object type or decoder setup.",
+                    ));
+                }
+            }
         }
         b"av01" => (
             VideoCodec::Av1,
@@ -275,6 +296,7 @@ fn parse_track(
     }
     let rotation_cw = rotation(required(atoms, b"tkhd")?.data)?;
     Ok(Movie {
+        container: Container::IsoBmff,
         codec,
         width,
         height,

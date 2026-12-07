@@ -115,6 +115,15 @@ impl<R: Read + Seek> Positioned<R> {
                 return Ok(None);
             };
             self.next = self.source.next().transpose()?;
+            // Overlay framesync retains the first picture at a repeated time.
+            // Some MPEG-4 movies repeat the terminal presentation timestamp.
+            while self
+                .next
+                .as_ref()
+                .is_some_and(|next| next.pts == current.pts && next.timescale == current.timescale)
+            {
+                self.next = self.source.next().transpose()?;
+            }
             let scale = i128::from(current.timescale);
             if scale == 0 {
                 return Err(invalid("Invalid source timescale."));

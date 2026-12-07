@@ -200,6 +200,7 @@ fn finish(
         }
     }
     Ok(Movie {
+        container: crate::mp4_source::Container::Matroska,
         codec: track.codec,
         width: track.width,
         height: track.height,

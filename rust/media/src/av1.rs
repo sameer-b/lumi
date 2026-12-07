@@ -160,6 +160,7 @@ fn inspect(source: &mut (impl Read + Seek)) -> io::Result<Movie> {
         return Err(invalid("IVF packet count does not match its source."));
     }
     Ok(Movie {
+        container: crate::mp4_source::Container::Ivf,
         codec: VideoCodec::Av1,
         width,
         height,

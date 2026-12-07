@@ -20,12 +20,22 @@ fn descriptor(bytes: &[u8]) -> io::Result<(u8, &[u8], &[u8])> {
     Err(invalid("MPEG-4 descriptor length exceeds four bytes."))
 }
 pub(super) fn configuration(bytes: &[u8]) -> io::Result<()> {
+    let (object_type, setup) = description(bytes)?;
+    if object_type != 0x6c {
+        return Err(invalid("MP4 sample is not ISO JPEG."));
+    }
+    if !setup.is_empty() {
+        return Err(invalid("External JPEG decoder tables are not qualified."));
+    }
+    Ok(())
+}
+pub(super) fn description(bytes: &[u8]) -> io::Result<(u8, Vec<u8>)> {
     if field(bytes, 0, 4)? != [0, 0, 0, 0] {
-        return Err(invalid("Unsupported JPEG esds version/flags."));
+        return Err(invalid("Unsupported esds version/flags."));
     }
     let (tag, es, rest) = descriptor(&bytes[4..])?;
     if tag != 3 || !rest.is_empty() {
-        return Err(invalid("JPEG esds needs one ES descriptor."));
+        return Err(invalid("esds needs one ES descriptor."));
     }
     let flags = field(es, 2, 1)?[0];
     let mut at = 3;
@@ -43,45 +53,42 @@ pub(super) fn configuration(bytes: &[u8]) -> io::Result<()> {
         at += 2;
     }
     let mut children = &es[at..];
-    let mut found = false;
+    let mut found = None;
     for _ in 0..64 {
         if children.is_empty() {
-            return if found {
-                Ok(())
-            } else {
-                Err(invalid("JPEG esds has no decoder configuration."))
-            };
+            return found.ok_or_else(|| invalid("esds has no decoder configuration."));
         }
         let (tag, body, rest) = descriptor(children)?;
         children = rest;
         if tag != 4 {
             continue;
         }
-        if found {
+        if found.is_some() {
             return Err(invalid("Duplicate MPEG-4 decoder configuration."));
         }
-        // MP4 ObjectTypeIndication 0x6c is ISO/IEC 10918-1 JPEG; 0x20 is
-        // MPEG-4 Part 2 and must never be passed to the JPEG decoder.
-        if field(body, 0, 13)?[0] != 0x6c || body[1] >> 2 != 4 || body[1] & 3 != 1 {
-            return Err(invalid(
-                "This MP4 uses a video codec the native converter does not support yet.",
-            ));
+        field(body, 0, 13)?;
+        if body[1] >> 2 != 4 || body[1] & 3 != 1 {
+            return Err(invalid("esds does not declare a video stream."));
         }
         let mut extra = &body[13..];
+        let mut setup = None;
         for _ in 0..64 {
             if extra.is_empty() {
                 break;
             }
             let (tag, data, rest) = descriptor(extra)?;
             extra = rest;
-            if tag == 5 && !data.is_empty() {
-                return Err(invalid("External JPEG decoder tables are not qualified."));
+            if tag == 5 {
+                if setup.is_some() || data.len() > 65_536 {
+                    return Err(invalid("Duplicate or oversized MPEG-4 decoder setup."));
+                }
+                setup = Some(data.to_vec());
             }
         }
         if !extra.is_empty() {
             return Err(invalid("Too many MPEG-4 decoder descriptors."));
         }
-        found = true;
+        found = Some((body[0], setup.unwrap_or_default()));
     }
     Err(invalid("Too many MPEG-4 ES descriptors."))
 }
@@ -140,5 +147,51 @@ mod tests {
         for length in 0..bytes.len() {
             assert!(configuration(&bytes[..length]).is_err());
         }
+    }
+}
+
+#[cfg(test)]
+mod descriptor_setup_tests {
+    use super::*;
+    fn wrap(tag: u8, bytes: &[u8]) -> Vec<u8> {
+        let mut out = vec![tag];
+        let size = bytes.len();
+        let mut begun = false;
+        for shift in [21, 14, 7, 0] {
+            let value = u8::try_from((size >> shift) & 127).unwrap();
+            if begun || value != 0 || shift == 0 {
+                begun = true;
+                out.push(value | if shift == 0 { 0 } else { 128 });
+            }
+        }
+        out.extend(bytes);
+        out
+    }
+    fn esds(setups: &[&[u8]]) -> Vec<u8> {
+        let mut config = vec![0x20, 0x11, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        for setup in setups {
+            config.extend(wrap(5, setup));
+        }
+        let mut es = vec![0, 1, 0];
+        es.extend(wrap(4, &config));
+        let mut bytes = vec![0, 0, 0, 0];
+        bytes.extend(wrap(3, &es));
+        bytes
+    }
+    #[test]
+    fn setup_classification_is_bounded_and_does_not_confuse_jpeg_and_part_two() {
+        let setup = [0, 0, 1, 0x20];
+        let valid = esds(&[&setup]);
+        assert_eq!(description(&valid).unwrap(), (0x20, setup.to_vec()));
+        assert!(configuration(&valid).is_err());
+        for length in 0..valid.len() {
+            assert!(description(&valid[..length]).is_err());
+        }
+        assert!(description(&esds(&[&setup, &setup])).is_err());
+        assert!(description(&esds(&[&vec![0; 65_537]])).is_err());
+        assert_eq!(
+            description(&esds(&[&vec![0; 65_536]])).unwrap().1.len(),
+            65_536
+        );
     }
 }

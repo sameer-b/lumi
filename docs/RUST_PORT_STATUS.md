@@ -7,6 +7,17 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Native MPEG-4 Part 2 MOV/MP4 now preserves reordered container timestamps,
+  edits and qualified best-effort Xvid timing. Thirty-eight sources pass 190
+  complete independent comparisons, including VFR, crop/qpel, trims, leading
+  delay, audio-first tracks and six actual display matrices. Eight native
+  preview/cache/encode/decode combinations and an inspected rotated desktop
+  capture pass. Full workspace: 416 tests; strict Clippy, Rust 1.88, headless
+  checks and 34 exact default renders pass. Native dependency versions/notices
+  are unchanged. Matroska MPEG-4, broader parity and physical native validation
+  remain unfinished; the stable host owner and personal setup are unchanged.
+
+
 - Native MPEG-4 Part 2 AVI now runs through preview, shared preparation,
   positioning and cached H.264 output. Seventeen sources pass 85 independent
   complete comparisons, including packed Xvid, delayed single frames,

@@ -5,6 +5,16 @@ for the installed app's complete media conversion pipeline.
 
 ## Current implementation
 
+- MPEG-4 Part 2 now also accepts bounded MOV/MP4 esds setup and retains
+  container PTS through B-frame reordering. Thirty-eight sources pass 190
+  complete comparisons: FFmpeg/Xvid, quantization, crop/qpel, VFR, edit trim,
+  leading delay, audio-first tracks and six verified display matrices. Eight
+  native preview/cache/encode/decode combinations and an inspected rotated
+  window capture pass. Repeated terminal timestamps preserve overlay framesync
+  behavior. Cache revision 13 separates this checkpoint. Other profiles/tools,
+  Matroska, exact RGB preview and physical playback remain gates.
+
+
 - MPEG-4 Part 2 AVI now integrates through shared native decoding, CFR,
   positioning, preview and cache preparation. Seventeen sources pass 85 complete
   reference comparisons; five combinations also pass native H.264 preparation,
@@ -332,3 +342,32 @@ The app dependency notices now collect 338 files plus manifest, including the
 vendored decoder's MIT notice and the added IDCT's full LGPL attribution.
 MP4/Matroska MPEG-4, broader tools/profiles, exact RGB preview, physical playback,
 controlled performance and final Python removal remain unfinished gates.
+
+
+## MPEG-4 MOV/MP4 integration (2026-12-07 UTC)
+
+Container identity is explicit in the shared movie metadata, so AVI zero-clock
+handling stays separate from ISO BMFF composition timestamps. B-frame container
+PTS survives decoder reordering; source metadata supplies duration/visibility and
+edit clipping. The bounded esds parser distinguishes JPEG object type 0x6c from
+MPEG-4 Visual 0x20, requires self-contained setup for the latter and bounds setup
+to 64 KiB. Duplicate setup, malformed lengths and classification have tests.
+
+Thirty-eight independent sources pass 38 complete decoded pixel/timing and 152
+CFR/preview/scaled/positioned comparisons. Eight combinations additionally pass
+first/animated preview, normal/positioned native H.264 preparation, cache reuse
+and decode. Explicit matrices rotate the actual coded video; the initial nominal
+rotate-tag fixtures were found to have identity matrices during window review
+and replaced before qualification. The final isolated capture shows rotated
+video with upright overlays and does not start a panel owner.
+
+The Xvid corpus also exercises faulty composition timestamps. The qualified
+best-effort selection tracks timestamp regressions and preserves repeated
+terminal times; positioned framesync keeps the first picture at the repeated
+time. Those records are retained with their decoder warnings, not rewritten
+into artificially conforming streams. General malformed-input equivalence,
+other profiles/tools and full color/metadata coverage remain gates.
+
+Fixture provenance and exact capture commands are in
+`rust/media/fixtures/mpeg4-movie/REFERENCE.md`. Native dependency versions and
+license graph are unchanged from the AVI checkpoint (338 notice files).
