@@ -251,3 +251,42 @@ The driver qualifies only bounded fixed-size 8-bit 4:2:0 base-layer Main input.
 Main10/HDR, non-output/multilayer pictures, other formats/scaling/metadata,
 fragmented/raw input and physical playback remain gates. Evidence and exact
 resource limits: `rust/media/fixtures/hevc/REFERENCE.md`.
+
+
+## MPEG-4 Part 2 decoder foundation (2026-12-07 UTC)
+
+`lumi-mpeg4` supplies a bounded elementary-packet decoder. It is not yet wired
+into the app's container/CFR/preview paths. Twelve independent reference sources
+compare all visible Y/U/V bytes and presentation timestamps exactly: 286 frames
+cover FFmpeg and Xvid I/P/B, H.263/MPEG quantization, packed DivX placeholders,
+and FFmpeg quarter-pixel/four-vector streams with macroblock-padding crop.
+Fixtures and capture commands are in `rust/mpeg4/fixtures/REFERENCE.md`.
+
+The upstream decoder's default mathematical IDCT differs from the reference.
+A documented local compatibility copy adds the simple integer transform for
+non-Xvid streams, while retaining upstream's integer VariantRc for Xvid.
+Upstream defaults remain unchanged. The added transform retains FFmpeg's
+LGPL attribution/full license; the original decoder retains MIT attribution.
+The source-only vendor dependency pins oxideav-core 0.1.41 and is checked on
+Rust 1.88; the project minimum is unchanged. All 1,292 upstream library tests
+pass, including the fixture omitted from its crates.io archive and restored
+from the matching upstream tag. See the vendor's LUMI-PATCHES.md for provenance.
+
+The adapter preflights configuration dimensions/tools before reconstruction,
+uses one decoder thread, bounds packets (16 MiB), total input (512 MiB), units
+(one million), output frames (200,000), packet output (64 MiB) and elapsed time
+(600 seconds). Errors close the instance. Packed uncoded placeholders are
+skipped before they can create duplicate frames or alter references. Visible
+planes are cropped from macroblock-padded buffers; timestamps must increase.
+
+Xvid quarter-pixel streams have an unresolved pixel mismatch and fail closed.
+Interlacing, sprites/GMC, alternate precision, data partitioning, scalability,
+new prediction, changing geometry/timing and odd visible sizes are unqualified.
+Container edit lists, VFR remapping, CFR, scaling/positioning, desktop preview,
+media-cache integration, physical playback and performance remain separate
+integration gates. This checkpoint does not claim full MPEG-4 support.
+
+Workspace checks: 408 tests, strict all-target/all-feature Clippy, Rust 1.88.
+Independent evidence: `/home/sam/dev/lumi-qualification-20261207/mpeg4/` contains
+reference captures, adapter/upstream test logs, workspace checks and audit.
+The existing application media dispatch and production owner are unchanged.

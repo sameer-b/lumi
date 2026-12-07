@@ -2071,6 +2071,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumi-mpeg4"
+version = "0.1.0"
+dependencies = [
+ "oxideav-mpeg4video",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "lumi-platform"
 version = "0.1.0"
 dependencies = [
@@ -2735,6 +2744,24 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "36820e9051aca1014ddc75770aab4d68bc1e9e632f0f5627c4086bc216fb583b"
 dependencies = [
  "ttf-parser",
+]
+
+[[package]]
+name = "oxideav-core"
+version = "0.1.41"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3be7e0bb531e2acacae221b386a6a2892a5dce4ef1ce6b58e48888c568e9139f"
+dependencies = [
+ "bytemuck",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "oxideav-mpeg4video"
+version = "0.1.11"
+dependencies = [
+ "oxideav-core",
 ]
 
 [[package]]

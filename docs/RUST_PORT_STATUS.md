@@ -13,14 +13,15 @@ only qualified application and the panel's only production owner.
   pixel/wire comparisons remain exact. Extracted CLI and offline staging pass.
   See RUST_PACKAGE_QUALIFICATION.md; the stable host application is unchanged.
 
-- MPEG-4 Part 2 is being qualified outside the workspace, not shipped yet.
-  The candidate's default/spec transform differs from the existing decoder.
-  An isolated simple-integer-transform experiment matches four FFmpeg-generated
-  I/P/B streams under H.263/MPEG quantization exactly. The upstream integer
-  variant matches two Xvid I/P cases; packed Xvid B streams expose extra
-  uncoded-placeholder frames and remain unresolved. Root dependencies and MSRV
-  are unchanged. No approximate decoder has been integrated.
-
+- Native MPEG-4 Part 2 decoder foundation now passes 12 independent complete
+  pixel/timestamp comparisons (286 frames), including I/P/B, packed Xvid,
+  H.263/MPEG quantization and cropped FFmpeg qpel/four-vector streams. The
+  bounded adapter is a workspace crate; container/app integration remains next.
+  Its documented vendored compatibility patch preserves upstream transforms
+  and adds the reference's simple integer IDCT. All 1,292 upstream unit tests
+  pass; the workspace passes 408 tests, strict Clippy and Rust 1.88 checks.
+  The Xvid qpel mismatch remains an explicit rejection gate; no approximate
+  fallback is enabled. Audit retains zero known vulnerabilities/six warnings.
 
 - AV1 main-profile ten-bit preparation now uses the same precision-preserving
   path as HEVC Main10. Twenty-one IVF/WebM/Matroska/MP4 inputs pass 126 complete
