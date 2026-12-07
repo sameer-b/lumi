@@ -16,6 +16,12 @@ only qualified application and the panel's only production owner.
   intentionally fails this gate; Python removal and native release/bootstrap
   replacements remain unfinished. A separate reference checkout preserves the
   Python implementation for subsequent behavior comparisons.
+  `lumi-build preview-manifest` also replaces preview artifact hashing and
+  provenance generation in Rust: numbered SemVer previews, exact commit,
+  HTTPS checks URL, bounded regular artifacts, unique safe names and a new
+  evidence directory are required. This records pending physical qualification;
+  it does not certify archive contents or enable stable publication. Workflow
+  integration and replacement of the old wheel/source audit remain pending.
 
 - Native MPEG-4 Part 2 covers qualified AVI, MOV/MP4 and Matroska paths,
   including Xvid quarter-pixel prediction at visible boundaries. Eighty-eight

@@ -1,4 +1,5 @@
 //! Release tools run without an interpreter or external license generator.
+mod release;
 mod source_audit;
 mod upstream;
 
@@ -19,6 +20,19 @@ struct Args {
 }
 #[derive(Subcommand)]
 enum Command {
+    /// Hash native preview artifacts and record exact source provenance.
+    PreviewManifest {
+        #[arg(long)]
+        version: String,
+        #[arg(long)]
+        commit: String,
+        #[arg(long)]
+        checks_url: String,
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(required = true)]
+        artifacts: Vec<PathBuf>,
+    },
     /// Reject Python source, bytecode, wheels and interpreter entry points.
     SourceAudit {
         #[arg(long, default_value = ".")]
@@ -311,6 +325,19 @@ fn notices(metadata: &Value, package: &str, tree: &str) -> io::Result<BTreeMap<S
 fn main() -> std::process::ExitCode {
     let result = (|| -> io::Result<()> {
         match Args::parse().command {
+            Command::PreviewManifest {
+                version,
+                commit,
+                checks_url,
+                output,
+                artifacts,
+            } => {
+                release::write_manifest(&version, &commit, &checks_url, &output, &artifacts)?;
+                println!(
+                    "Wrote preview checksums and provenance to {}.",
+                    output.display()
+                );
+            }
             Command::SourceAudit { root } => {
                 let findings = source_audit::audit(&root)?;
                 if !findings.is_empty() {
