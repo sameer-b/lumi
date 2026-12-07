@@ -371,7 +371,10 @@ Evidence under `/home/sam/dev/lumi-qualification-20261207/mpeg4/`:
   The same read-only pinned official SPDX 3.27.0 namespace reports no E records;
   documented loader/dlopen warnings remain. No host SPDX data was changed.
   Checkpkg has no official repository baseline for this qualification package.
-- Later native soak-report work is not included in this pinned artifact.
+- Later native soak/USB-report work and source/private-installer ownership
+  guards are not included in this pinned artifact. Installed package-managed
+  executables already refuse private install/rollback; qualify the later guards
+  before using a source/extracted executable for private activation or recovery.
   Full-port, native physical playback/recovery/soak, broader parity and final
   Python-source-removal gates remain open. The stable installed owner is unchanged.
 
