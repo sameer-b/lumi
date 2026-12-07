@@ -4,6 +4,7 @@ use lumi_resample::VideoPlane;
 use rusty_h264_common::YuvFrame;
 use std::io;
 pub(crate) enum Pixels {
+    Jpeg(lumi_image::mjpeg::Frame),
     Eight(YuvFrame),
     Ten(TenFrame),
 }
@@ -18,6 +19,10 @@ impl Pixels {
     pub(crate) fn into_eight(self) -> io::Result<YuvFrame> {
         match self {
             Self::Eight(frame) => Ok(frame),
+            Self::Jpeg(_) => Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "Full-range JPEG requires the component-preserving preparation path.",
+            )),
             Self::Ten(_) => Err(io::Error::new(
                 io::ErrorKind::Unsupported,
                 "Ten-bit frames require the precision-preserving preparation path.",
@@ -26,6 +31,10 @@ impl Pixels {
     }
     pub(crate) fn dimensions(&self) -> io::Result<[u32; 2]> {
         let (width, height) = match self {
+            Self::Jpeg(frame) => (
+                frame.planes[0].width() as usize,
+                frame.planes[0].height() as usize,
+            ),
             Self::Eight(frame) => (frame.width, frame.height),
             Self::Ten(frame) => (frame.width, frame.height),
         };
@@ -36,12 +45,18 @@ impl Pixels {
     }
     pub(crate) fn rotate(self, angle: u16) -> io::Result<Self> {
         match self {
+            Self::Jpeg(frame) if angle == 0 => Ok(Self::Jpeg(frame)),
+            Self::Jpeg(_) => Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "Container-rotated JPEG planes require qualification.",
+            )),
             Self::Eight(frame) => crate::transcode::rotate(frame, angle).map(Self::Eight),
             Self::Ten(frame) => frame.rotate(angle).map(Self::Ten),
         }
     }
     pub(crate) fn resize_eight(self, size: [u32; 2], chroma: VideoPlane) -> io::Result<YuvFrame> {
         match self {
+            Self::Jpeg(frame) => jpeg_resize(&frame, size),
             Self::Eight(frame) => crate::transcode::resize(frame, size[0], size[1], chroma),
             Self::Ten(frame) => frame.resize(size, chroma),
         }
@@ -191,3 +206,33 @@ impl TenFrame {
 
 #[cfg(test)]
 mod tests;
+
+pub(crate) fn jpeg_resize(
+    frame: &lumi_image::mjpeg::Frame,
+    size: [u32; 2],
+) -> io::Result<YuvFrame> {
+    let mut output = Vec::with_capacity(3);
+    for (p, plane) in frame.planes.iter().enumerate() {
+        let target = if p == 0 {
+            size
+        } else {
+            size.map(|n| n.div_ceil(2))
+        };
+        let phase = if p == 0 {
+            VideoPlane::Luma
+        } else {
+            VideoPlane::ChromaCenter
+        };
+        output.push(lumi_resample::video_plane_image(plane, target, phase)?.into_raw());
+    }
+    let [y, u, v]: [Vec<u8>; 3] = output
+        .try_into()
+        .map_err(|_| io::Error::other("Invalid JPEG plane count."))?;
+    Ok(YuvFrame {
+        width: size[0] as usize,
+        height: size[1] as usize,
+        y,
+        u,
+        v,
+    })
+}

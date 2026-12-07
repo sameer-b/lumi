@@ -1,5 +1,6 @@
 //! Share image limits and JPEG pixel behavior across media and Face rendering.
 mod jpeg;
+pub mod mjpeg;
 use image::{DynamicImage, ImageFormat, ImageReader, Limits, RgbImage};
 use std::io::{self, BufReader, Read, Seek, SeekFrom, Write};
 /// Decode with the caller's existing output/dimension limits.

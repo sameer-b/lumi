@@ -109,6 +109,7 @@ pub fn inspect(source: &mut (impl Read + Seek)) -> io::Result<Movie> {
         return Err(invalid("Only AV1/VP8/VP9 WebM is qualified."));
     }
     let (length_size, sequence_parameters, picture_parameters) = match track.codec {
+        VideoCodec::Mjpeg => return Err(invalid("Matroska MJPEG is not yet qualified.")),
         VideoCodec::Avc => crate::mp4_source::avc_config(&track.private)?,
         VideoCodec::Hevc => crate::hevc::config(&track.private)?,
         VideoCodec::Av1 => crate::av1::config(&track.private)?,

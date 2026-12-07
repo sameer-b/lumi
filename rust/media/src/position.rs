@@ -236,7 +236,7 @@ impl ImageSource {
     pub fn read(source: impl Read + Seek) -> io::Result<Self> {
         Ok(Self(crate::images::decode_preview(source)?.into_rgba8()))
     }
-    /// Decode the first display frame of a native AVC movie for framing.
+    /// Decode the first display frame of a qualified native movie for framing.
     /// GIF sources use the image decoder's first composited frame.
     /// # Errors
     /// Returns bounded container/codec errors or empty-video errors.
@@ -256,7 +256,10 @@ impl ImageSource {
             .ok_or_else(|| invalid("Video has no display frames."))?;
         let frame = frame.pixels.rotate(rotation)?;
         let size = frame.dimensions()?;
-        Self::from_yuv(&frame.resize_eight(size, frames.chroma_plane())?)
+        Self::from_yuv(
+            &frame.resize_eight(size, frames.chroma_plane())?,
+            frames.full_range(),
+        )
     }
     pub(crate) fn preview_rgba(mut image: RgbaImage) -> Self {
         if image.width() > 520 || image.height() > 520 {
@@ -264,7 +267,7 @@ impl ImageSource {
         }
         Self(image)
     }
-    fn from_yuv(frame: &rusty_h264_common::YuvFrame) -> io::Result<Self> {
+    fn from_yuv(frame: &rusty_h264_common::YuvFrame, full_range: bool) -> io::Result<Self> {
         let mut image = RgbaImage::new(
             u32::try_from(frame.width).map_err(io::Error::other)?,
             u32::try_from(frame.height).map_err(io::Error::other)?,
@@ -272,19 +275,29 @@ impl ImageSource {
         for y in 0..frame.height {
             for x in 0..frame.width {
                 let c = i32::from(frame.y[y * frame.width + x]) - 16;
-                let d = i32::from(frame.u[(y / 2) * (frame.width / 2) + x / 2]) - 128;
-                let e = i32::from(frame.v[(y / 2) * (frame.width / 2) + x / 2]) - 128;
+                let d = i32::from(frame.u[(y / 2) * frame.width.div_ceil(2) + x / 2]) - 128;
+                let e = i32::from(frame.v[(y / 2) * frame.width.div_ceil(2) + x / 2]) - 128;
                 let channel =
                     |value: i32| u8::try_from(((value + 128) >> 8).clamp(0, 255)).unwrap_or(0);
                 image.put_pixel(
                     u32::try_from(x).map_err(io::Error::other)?,
                     u32::try_from(y).map_err(io::Error::other)?,
-                    Rgba([
-                        channel(298 * c + 409 * e),
-                        channel(298 * c - 100 * d - 208 * e),
-                        channel(298 * c + 516 * d),
-                        255,
-                    ]),
+                    if full_range {
+                        let luma = i32::from(frame.y[y * frame.width + x]) * 256;
+                        Rgba([
+                            channel(luma + 359 * e),
+                            channel(luma - 88 * d - 183 * e),
+                            channel(luma + 454 * d),
+                            255,
+                        ])
+                    } else {
+                        Rgba([
+                            channel(298 * c + 409 * e),
+                            channel(298 * c - 100 * d - 208 * e),
+                            channel(298 * c + 516 * d),
+                            255,
+                        ])
+                    },
                 );
             }
         }
@@ -315,6 +328,7 @@ impl ImageSource {
         let decoder = crate::decode::PrecisionFrames::open(input)?;
         let rotation = decoder.movie().rotation_cw;
         let chroma = decoder.chroma_plane();
+        let full_range = decoder.full_range();
         let mut dimensions = [
             u32::from(decoder.movie().width),
             u32::from(decoder.movie().height),
@@ -325,7 +339,7 @@ impl ImageSource {
         let resampled = crate::cfr::Resampled::new(decoder, 10, move |pixels| {
             let pixels = pixels.rotate(rotation)?;
             let size = pixels.dimensions()?;
-            let image = Self::from_yuv(&pixels.resize_eight(size, chroma)?)?;
+            let image = Self::from_yuv(&pixels.resize_eight(size, chroma)?, full_range)?;
             Ok(Self::preview_rgba(image.0))
         });
         let mut frames = Vec::new();

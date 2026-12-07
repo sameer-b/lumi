@@ -1195,3 +1195,48 @@ would lose intermediate precision and must not be assumed equivalent. Existing
 still-image decoding must retain its already qualified Pillow behavior.
 Durable synthetic sources/oracles/probes are under the private qualification
 workspace's 20261207/mjpeg directory; no user media is in that corpus.
+
+## Native AVI MJPEG pipeline (2026-12-07 UTC)
+
+The earlier MJPEG prototype is now integrated through bounded AVI packet decode,
+preview, cache, ordinary H.264 preparation and positioned uploads. Eight-bit
+single-scan baseline Huffman YCbCr 4:2:0/4:2:2/4:4:4 planes retain full range and
+native component resolution until the final sampler. The separate video IDCT
+matches FFmpeg; still JPEG rendering keeps its qualified Pillow implementation.
+Header/table/packet/dimension/coefficient bounds and one-error iterator fusion
+are enforced. Missing referenced quant tables cannot silently fall back to a
+remaining table through the upstream coefficient API. True odd dimensions are
+supported without indexing a floor-sized chroma buffer in previews.
+
+Twelve synthetic AVI sources (72 frames), including 65x49 input, match complete
+raw component captures. Another 48 complete resize and 72 CFR/position/rotation
+outputs match independent FFmpeg captures. Nine additional comparisons verify
+re-import, resize and positioning of native full-range AVC output. Six source
+combinations pass animated/first preview, leased normal/positioned H.264 encode
+and decode, range/phase metadata and failure-latching checks.
+
+Independent verbose graphs establish different range behavior in the two legacy
+upload paths: ordinary scale/yuv420p preserves JPEG full range; black-canvas
+positioning converts foreground to limited range before composition. Native
+preparation reproduces both. Normal H.264 output receives full-range/BT.470BG/
+centered-chroma VUI in the native baseline SPS; FFprobe and FFmpeg independently
+probe/decode nine native, cropped (94x62) and positioned outputs. Baseline VUI
+inspection preserves range/phase when these outputs are re-imported. Range
+conversion uses the n9.1 solver (master's later chroma-center solver differs),
+on horizontal intermediates before vertical rounding. Existing limited-range
+paths retain their preceding byte/pixel behavior. Cache revision 10 invalidates
+older conversion semantics. This is not general color-metadata/profile parity.
+
+All 398 workspace tests pass (one explicit release-staging check ignored),
+strict Clippy, Rust 1.88, headless and 34 exact default renderer checks pass.
+The isolated real-window capture of odd-size 4:2:2 MJPEG was inspected: video
+preview and overlay controls are visible, background jobs are idle. Its missing
+isolated service socket is expected and does not report production-owner state.
+The native notice collector includes the pinned IDCT attribution/LGPL permission
+in the lumi-image notice (335 files plus manifest). Dependency versions are
+unchanged; fresh audit has zero known vulnerabilities and six unmaintained
+warnings. The host installed package/owner/configuration were untouched.
+
+Progressive/arithmetic/lossless/non-YCbCr/table-reuse JPEG video, MOV/MP4 MJPEG,
+container-rotated JPEG, AVI MPEG-4 Part 2, exact RGB/Lanczos preview, broader color
+profiles and native physical playback remain gates. Alpha7 predates this change.

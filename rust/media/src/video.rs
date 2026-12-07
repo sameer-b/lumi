@@ -26,6 +26,19 @@ where
     W: Write + Seek,
     I: IntoIterator<Item = io::Result<YuvFrame>>,
 {
+    encode_mp4_with_range(writer, frames, width, height, false)
+}
+pub(crate) fn encode_mp4_with_range<W, I>(
+    writer: W,
+    frames: I,
+    width: u16,
+    height: u16,
+    full_range: bool,
+) -> io::Result<W>
+where
+    W: Write + Seek,
+    I: IntoIterator<Item = io::Result<YuvFrame>>,
+{
     let width_usize = usize::from(width);
     let height_usize = usize::from(height);
     if width < 16
@@ -75,7 +88,7 @@ where
             let output = destination
                 .take()
                 .ok_or_else(|| invalid("Video output is unavailable."))?;
-            muxer = Some(start_muxer(output, width, height, &nals)?);
+            muxer = Some(start_muxer(output, width, height, &nals, full_range)?);
         }
         let mut bytes = Vec::new();
         let mut sync = false;
@@ -128,6 +141,7 @@ fn start_muxer<W: Write + Seek>(
     width: u16,
     height: u16,
     nals: &[&[u8]],
+    full_range: bool,
 ) -> io::Result<Mp4Writer<LimitedWriter<W>>> {
     let sequence = nals
         .iter()
@@ -151,7 +165,11 @@ fn start_muxer<W: Write + Seek>(
     let mut track = TrackConfig::from(AvcConfig {
         width,
         height,
-        seq_param_set: sequence.to_vec(),
+        seq_param_set: if full_range {
+            crate::color::native_full_range(sequence)?
+        } else {
+            sequence.to_vec()
+        },
         pic_param_set: picture.to_vec(),
     });
     track.timescale = FRAME_RATE;

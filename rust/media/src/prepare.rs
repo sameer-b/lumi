@@ -6,7 +6,7 @@ use std::{
     path::Path,
 };
 
-/// Sniff a pinned source descriptor and prepare qualified GIF/AVC/HEVC/VP8/VP9/AV1 in the cache.
+/// Sniff a pinned source descriptor and prepare qualified GIF/AVC/HEVC/VP8/VP9/AV1/MJPEG in the cache.
 /// Keep the lease until upload completes so concurrent pruning cannot remove it.
 /// Other source codecs remain an explicit port qualification gap.
 ///

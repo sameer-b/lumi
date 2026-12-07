@@ -234,6 +234,27 @@ pub fn region(
     visible: [u32; 4],
     plane: VideoPlane,
 ) -> io::Result<GrayImage> {
+    sample(source, size, visible, plane, false)
+}
+/// Convert full-range JPEG samples into a limited-range positioned plane.
+///
+/// # Errors
+/// Rejects the same geometry/filter/resource limits as [`region`].
+pub fn jpeg_region(
+    source: &GrayImage,
+    size: [u32; 2],
+    visible: [u32; 4],
+    plane: VideoPlane,
+) -> io::Result<GrayImage> {
+    sample(source, size, visible, plane, true)
+}
+fn sample(
+    source: &GrayImage,
+    size: [u32; 2],
+    visible: [u32; 4],
+    plane: VideoPlane,
+    jpeg_range: bool,
+) -> io::Result<GrayImage> {
     let [left, top, columns, rows] = visible;
     if source.width() == 0
         || source.height() == 0
@@ -294,27 +315,17 @@ pub fn region(
                 if cache.len() >= capacity {
                     cache.pop_first();
                 }
-                let values = horizontal
-                    .iter()
-                    .skip(left as usize)
-                    .take(columns as usize)
-                    .map(|filter| {
-                        let mut sum = 0_i64;
-                        for (tap, weight) in filter.values.iter().copied().enumerate() {
-                            if weight == 0 {
-                                continue;
-                            }
-                            let x = filter.start + tap;
-                            if x >= source.width() as usize {
-                                return Err(invalid(
-                                    "Video filter extends past its source column.",
-                                ));
-                            }
-                            sum += i64::from(source.get_pixel(x as u32, row as u32)[0]) * weight;
-                        }
-                        Ok((sum >> 7).min(32_767))
-                    })
-                    .collect::<io::Result<Vec<_>>>()?;
+                let range = jpeg_range.then_some(if chroma {
+                    (14_393, 33_537_152)
+                } else {
+                    (14_071, 33_561_472)
+                });
+                let values = horizontal_row(
+                    source,
+                    row,
+                    &horizontal[left as usize..(left + columns) as usize],
+                    range,
+                )?;
                 cache.insert(row, values);
             }
             for (sum, value) in sums.iter_mut().zip(&cache[&row]) {
@@ -334,6 +345,34 @@ pub fn region(
         }
     }
     Ok(output)
+}
+fn horizontal_row(
+    source: &GrayImage,
+    row: usize,
+    filters: &[Filter],
+    range: Option<(i64, i64)>,
+) -> io::Result<Vec<i64>> {
+    filters
+        .iter()
+        .map(|filter| {
+            let mut sum = 0_i64;
+            for (tap, weight) in filter.values.iter().copied().enumerate() {
+                if weight == 0 {
+                    continue;
+                }
+                let x = filter.start + tap;
+                if x >= source.width() as usize {
+                    return Err(invalid("Video filter extends past its source column."));
+                }
+                sum += i64::from(source.get_pixel(x as u32, row as u32)[0]) * weight;
+            }
+            let value = (sum >> 7).min(32_767);
+            // Convert horizontal intermediates before vertical filtering.
+            Ok(range.map_or(value, |(coefficient, offset)| {
+                (value * coefficient + offset) >> 14
+            }))
+        })
+        .collect()
 }
 /// Resize a complete video plane with bounded temporary tiles.
 ///

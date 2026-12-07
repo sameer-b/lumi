@@ -21,6 +21,7 @@ pub struct Sample {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VideoCodec {
+    Mjpeg,
     Av1,
     Avc,
     Vp8,

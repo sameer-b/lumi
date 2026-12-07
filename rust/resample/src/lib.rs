@@ -719,6 +719,6 @@ mod tests {
 
 mod swscale;
 pub use swscale::{
-    VideoPlane, image as video_plane_image, region as video_plane_region,
-    region_10 as video_plane_10_region,
+    VideoPlane, image as video_plane_image, jpeg_region as jpeg_video_plane_region,
+    region as video_plane_region, region_10 as video_plane_10_region,
 };

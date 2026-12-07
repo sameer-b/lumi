@@ -123,21 +123,19 @@ fn track<R: Read + Seek>(
         return Err(invalid("Invalid AVI bitmap header."));
     }
     let (width, height) = (integer(&format, 4)?, integer(&format, 8)?);
-    if width == 0
-        || height == 0
-        || width > 4096
-        || height > 2160
-        || !width.is_multiple_of(2)
-        || !height.is_multiple_of(2)
-    {
+    if width == 0 || height == 0 || width > 4096 || height > 2160 {
         return Err(invalid("Unsupported AVI video dimensions."));
     }
     let codec = match format.get(16..20) {
         Some(b"VP80") => VideoCodec::Vp8,
         Some(b"VP90") => VideoCodec::Vp9,
         Some(b"AV01") => VideoCodec::Av1,
+        Some(b"MJPG" | b"JPEG") => VideoCodec::Mjpeg,
         _ => return Err(invalid("AVI video codec is not yet qualified.")),
     };
+    if codec != VideoCodec::Mjpeg && (!width.is_multiple_of(2) || !height.is_multiple_of(2)) {
+        return Err(invalid("Unsupported odd AVI video dimensions."));
+    }
     Ok(Some(Track {
         stream,
         codec,

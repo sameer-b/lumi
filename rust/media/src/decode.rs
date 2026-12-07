@@ -43,11 +43,16 @@ impl<R: Read + Seek> PrecisionFrames<R> {
     pub(crate) fn chroma_plane(&self) -> lumi_resample::VideoPlane {
         self.inner.chroma_plane()
     }
+    pub(crate) fn full_range(&self) -> bool {
+        self.inner.full_range()
+    }
 }
 impl<R: Read + Seek> Iterator for PrecisionFrames<R> {
     type Item = io::Result<Frame<crate::precision::Pixels>>;
     fn next(&mut self) -> Option<Self::Item> {
         if let Driver::Av1(frames) = &mut self.inner.driver {
+            frames.next_native()
+        } else if let Driver::Mjpeg(frames) = &mut self.inner.driver {
             frames.next_native()
         } else if let Driver::Hevc(frames) = &mut self.inner.driver {
             frames.next_native()
@@ -65,6 +70,7 @@ pub struct Frames<R> {
     driver: Driver<R>,
 }
 enum Driver<R> {
+    Mjpeg(Box<crate::mjpeg::Frames<R>>),
     Av1(Box<crate::av1::Frames<R>>),
     Avc(Box<AvcFrames<R>>),
     Vp8(Box<crate::vp8::Frames<R>>),
@@ -93,6 +99,9 @@ impl<R: Read + Seek> Frames<R> {
                 mp4_source::inspect(&mut source)?
             };
             match movie.codec {
+                mp4_source::VideoCodec::Mjpeg => {
+                    Driver::Mjpeg(Box::new(crate::mjpeg::Frames::from_movie(source, movie)?))
+                }
                 mp4_source::VideoCodec::Av1 => {
                     Driver::Av1(Box::new(crate::av1::Frames::from_movie(source, movie)?))
                 }
@@ -112,9 +121,30 @@ impl<R: Read + Seek> Frames<R> {
         };
         Ok(Self { driver })
     }
+    pub(crate) fn full_range(&self) -> bool {
+        match &self.driver {
+            Driver::Mjpeg(_) => true,
+            Driver::Avc(_) => self
+                .movie()
+                .sequence_parameters
+                .iter()
+                .any(|nal| crate::color::signal(nal).is_some_and(|signal| signal.full_range)),
+            _ => false,
+        }
+    }
     // Qualified codec defaults; explicit chroma-location metadata remains a parity gate.
     pub(crate) fn chroma_plane(&self) -> lumi_resample::VideoPlane {
         match &self.driver {
+            Driver::Mjpeg(_) => lumi_resample::VideoPlane::ChromaCenter,
+            Driver::Avc(_)
+                if self
+                    .movie()
+                    .sequence_parameters
+                    .iter()
+                    .any(|nal| crate::color::signal(nal).is_some_and(|signal| signal.centered)) =>
+            {
+                lumi_resample::VideoPlane::ChromaCenter
+            }
             Driver::Avc(_) | Driver::Hevc(_) => lumi_resample::VideoPlane::ChromaLeft,
             Driver::Av1(_) | Driver::Vp8(_) | Driver::Vp9(_) => {
                 lumi_resample::VideoPlane::ChromaCenter
@@ -124,6 +154,7 @@ impl<R: Read + Seek> Frames<R> {
     #[must_use]
     pub fn movie(&self) -> &Movie {
         match &self.driver {
+            Driver::Mjpeg(frames) => frames.movie(),
             Driver::Av1(frames) => frames.movie(),
             Driver::Avc(frames) => frames.movie(),
             Driver::Vp8(frames) => frames.movie(),
@@ -136,6 +167,7 @@ impl<R: Read + Seek> Iterator for Frames<R> {
     type Item = io::Result<Frame>;
     fn next(&mut self) -> Option<Self::Item> {
         match &mut self.driver {
+            Driver::Mjpeg(frames) => frames.next(),
             Driver::Av1(frames) => frames.next(),
             Driver::Avc(frames) => frames.next(),
             Driver::Vp8(frames) => frames.next(),

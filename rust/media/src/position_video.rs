@@ -98,11 +98,19 @@ impl<R: Read + Seek> Positioned<R> {
             let frame = current.pixels.rotate(self.container_rotation)?;
             self.current = Some(crate::transcode::rotate(
                 match frame {
+                    Pixels::Jpeg(frame) => compose_planes(
+                        frame.planes,
+                        &self.geometry,
+                        self.panel,
+                        Some(lumi_resample::VideoPlane::ChromaCenter),
+                        true,
+                    )?,
                     Pixels::Eight(frame) => compose(
                         frame.try_into()?,
                         &self.geometry,
                         self.panel,
                         Some(self.source.chroma_plane()),
+                        self.source.full_range(),
                     )?,
                     Pixels::Ten(frame) => {
                         frame.positioned(&self.geometry, self.panel, self.source.chroma_plane())?
@@ -143,16 +151,40 @@ fn compose(
     geometry: &Geometry,
     panel: u16,
     chroma: Option<lumi_resample::VideoPlane>,
+    jpeg_range: bool,
+) -> io::Result<YuvFrame> {
+    let to_plane = |bytes, divisor| {
+        image::GrayImage::from_raw(
+            frame.width.div_ceil(divisor),
+            frame.height.div_ceil(divisor),
+            bytes,
+        )
+        .ok_or_else(|| invalid("Invalid source plane."))
+    };
+    compose_planes(
+        [
+            to_plane(frame.y, 1)?,
+            to_plane(frame.u, 2)?,
+            to_plane(frame.v, 2)?,
+        ],
+        geometry,
+        panel,
+        chroma,
+        jpeg_range,
+    )
+}
+fn compose_planes(
+    planes: [image::GrayImage; 3],
+    geometry: &Geometry,
+    panel: u16,
+    chroma: Option<lumi_resample::VideoPlane>,
+    jpeg_range: bool,
 ) -> io::Result<YuvFrame> {
     let placement = geometry.placement(u32::from(panel))?;
     // FFmpeg's 4:2:0 overlay aligns both axes to the chroma grid, including
     // negative coordinates. Keep this distinct from positioned RGBA images.
     let origin = placement.origin.map(|value| value & !1);
-    let plane = |data: Vec<u8>, divisor: u32, background: u8| -> io::Result<Vec<u8>> {
-        let src_w = frame.width.div_ceil(divisor);
-        let src_h = frame.height.div_ceil(divisor);
-        let source = image::GrayImage::from_raw(src_w, src_h, data)
-            .ok_or_else(|| invalid("Invalid source plane."))?;
+    let plane = |source: image::GrayImage, divisor: u32, background: u8| -> io::Result<Vec<u8>> {
         let size = placement.size.map(|value| value.div_ceil(divisor));
         let panel_side = u32::from(panel) / divisor;
         let [px, py] = origin.map(|value| value / i64::from(divisor));
@@ -177,7 +209,12 @@ fn compose(
                 } else {
                     chroma
                 };
-                match lumi_resample::video_plane_region(&source, size, visible, phase) {
+                let sampled = if jpeg_range {
+                    lumi_resample::jpeg_video_plane_region(&source, size, visible, phase)
+                } else {
+                    lumi_resample::video_plane_region(&source, size, visible, phase)
+                };
+                match sampled {
                     Ok(output) => output,
                     Err(error) if error.kind() == io::ErrorKind::Unsupported => previous()?,
                     Err(error) => return Err(error),
@@ -191,12 +228,13 @@ fn compose(
         }
         Ok(canvas.into_raw())
     };
+    let [y, u, v] = planes;
     Ok(YuvFrame {
         width: usize::from(panel),
         height: usize::from(panel),
-        y: plane(frame.y, 1, 16)?,
-        u: plane(frame.u, 2, 128)?,
-        v: plane(frame.v, 2, 128)?,
+        y: plane(y, 1, 16)?,
+        u: plane(u, 2, 128)?,
+        v: plane(v, 2, 128)?,
     })
 }
 /// Encode one positioned GIF pass using the legacy black-canvas EOF policy.
@@ -292,6 +330,7 @@ impl<'a> PositionedGif<'a> {
                     &self.geometry,
                     self.panel,
                     None,
+                    false,
                 )?,
                 self.rotation,
             )?);
