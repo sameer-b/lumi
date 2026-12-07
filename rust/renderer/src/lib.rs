@@ -1037,16 +1037,11 @@ fn render_image(
         Sha256::digest(bytes)
     );
     if !cache.contains_key(&cache_key) {
-        let mut reader = ImageReader::new(Cursor::new(bytes))
-            .with_guessed_format()
-            .map_err(|error| invalid(error.to_string()))?;
         let mut limits = Limits::default();
         limits.max_image_width = Some(4096);
         limits.max_image_height = Some(4096);
         limits.max_alloc = Some(64 * 1024 * 1024);
-        reader.limits(limits);
-        let image = reader
-            .decode()
+        let image = lumi_image::decode(Cursor::new(bytes), limits)
             .map_err(|error| invalid(error.to_string()))?
             .into_rgba8();
         if u64::from(image.width()) * u64::from(image.height()) > 4 * 1024 * 1024 {

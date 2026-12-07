@@ -1082,3 +1082,31 @@ behavior over that interval, not visible clock/video updates, a cause/fix for
 the earlier freeze, or Rust production-owner playback. Raw JSONL retains private
 Face metadata and is not committed; only these aggregates are public. Current
 physical/visual gates remain in HARDWARE_VALIDATION.md.
+
+## Shared native JPEG qualification (2026-12-07 UTC)
+
+Media preparation and both Face image-loading paths now share lumi-image.
+Its pinned pure-Rust libjpeg-turbo-rs decoder matches all 360 independent
+Pillow RGB and RGBA captures, versus 140/360 for the preceding native decoder.
+The corpus covers odd/tiny dimensions, sampling, qualities, progressive,
+grayscale and CMYK images. All 16 quality-92 stored JPEG encodings match the
+complete Pillow files byte for byte; 36 JPEG widget canvas comparisons pass.
+Caller dimension/output limits and independent compressed-input, scan and
+codec-workspace limits remain enforced. Unqualified non-eight-bit JPEGs retain
+the preceding Rust image path. This removes a demonstrated pixel/encoding
+parity gap without introducing a C codec or Python runtime.
+
+Exact damaged-JPEG acceptance remains a gate: Pillow accepts some inputs without
+an outer EOI and rejects others that native decoders tolerate. A blanket EOI
+check would itself cause regressions and was not retained. The independent
+observations and qualification limits are recorded alongside the JPEG fixtures.
+This checkpoint does not establish all image/media/preview or full-port parity.
+
+The JPEG checkpoint passes 383 workspace tests (one explicit release-staging
+test ignored), strict workspace Clippy, all-target Rust 1.88 and headless
+checks. All 34 default render/mask comparisons remain exact. The native notice
+collector succeeds with 335 dependency files; a fresh audit reports zero known
+vulnerabilities and the same six unmaintained notices. Twenty-four additional
+independent stored-image pipeline captures match decode/rotation/thumbnail/final
+JPEG bytes end to end. Conversion cache revision 8 invalidates older prepared
+outputs, including image positioning affected by JPEG pixel corrections.

@@ -68,3 +68,56 @@ fn image_widgets_match_3900_independent_resize_alpha_and_clipping_captures() {
     }
     assert_eq!(count, fixture["cases"].as_u64().unwrap());
 }
+
+#[test]
+fn jpeg_widgets_match_pillow_through_asset_and_external_paths() {
+    let cases: Vec<Value> = serde_json::from_str(include_str!(
+        "../../image/fixtures/jpeg/widget-reference.json"
+    ))
+    .unwrap();
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../image/fixtures/jpeg");
+    let mut renderer = FaceRenderer::default();
+    let mut count = 0;
+    for case in cases {
+        let path = root.join(case["file"].as_str().unwrap());
+        let bytes = std::fs::read(&path).unwrap();
+        assert_eq!(
+            format!("{:x}", Sha256::digest(&bytes)),
+            case["source_sha256"]
+        );
+        let assets = RenderAssets {
+            assets: BTreeMap::from([("source".into(), bytes)]),
+            default_font: Vec::new(),
+        };
+        for kind in ["asset", "external", "external-composite"] {
+            let mut widget = json!({"type":"image","size":case["size"],"pos":case["pos"],"anchor":"nw","required":true});
+            if kind == "asset" {
+                widget["asset"] = json!("source");
+            } else {
+                widget["path"] = json!(path);
+                widget["sha256"] = case["source_sha256"].clone();
+                widget["alpha_composite"] = json!(kind == "external-composite");
+            }
+            let face = CompiledFace {
+                id: "jpeg-reference".into(),
+                label: "JPEG".into(),
+                strict: true,
+                interval_seconds: 1.0,
+                widgets: vec![
+                    json!({"type":"plate","rect":[0,0,64,64],"radius":0,"color":"#1E2832","alpha":255}),
+                    widget,
+                ],
+            };
+            let pixels = renderer
+                .render(&face, &RenderMetrics::default(), &assets, 64, 64)
+                .unwrap();
+            assert_eq!(
+                format!("{:x}", Sha256::digest(pixels)),
+                case["sha256"],
+                "{kind} {case}"
+            );
+            count += 1;
+        }
+    }
+    assert_eq!(count, 36);
+}

@@ -1,18 +1,16 @@
 //! Image preparation for stored JPEGs and full-panel bitmap transfers.
 
-use image::{DynamicImage, ImageReader, Limits, RgbImage};
-use std::io::{self, BufReader, Read, Seek, Write};
+use image::{DynamicImage, Limits, RgbImage};
+use std::io::{self, Read, Seek, Write};
 
 const MAX_DECODE_BYTES: u64 = 512 * 1024 * 1024;
 
 pub(crate) fn decode<R: Read + Seek>(source: R) -> io::Result<DynamicImage> {
-    let mut reader = ImageReader::new(BufReader::new(source)).with_guessed_format()?;
     let mut limits = Limits::default();
     limits.max_image_width = Some(65_535);
     limits.max_image_height = Some(65_535);
     limits.max_alloc = Some(MAX_DECODE_BYTES);
-    reader.limits(limits);
-    reader.decode().map_err(io::Error::other)
+    lumi_image::decode(source, limits)
 }
 
 fn rotate(image: DynamicImage, clockwise: u16) -> io::Result<DynamicImage> {
@@ -54,16 +52,7 @@ pub fn write_stored_jpeg(image: &RgbImage, output: impl Write) -> io::Result<()>
             "Stored images must fit the 480x480 thumbnail bound.",
         ));
     }
-    let mut encoder = jpeg_encoder::Encoder::new(output, 92);
-    encoder.set_sampling_factor(jpeg_encoder::SamplingFactor::F_2_2);
-    encoder
-        .encode(
-            image.as_raw(),
-            u16::try_from(image.width()).map_err(io::Error::other)?,
-            u16::try_from(image.height()).map_err(io::Error::other)?,
-            jpeg_encoder::ColorType::Rgb,
-        )
-        .map_err(io::Error::other)
+    lumi_image::write_jpeg(image, output, 92)
 }
 
 /// Prepare the rotated BGRA byte order consumed by the rev C full-bitmap path.
@@ -233,6 +222,46 @@ mod tests {
         }
         assert_eq!(count, 64);
     }
+    #[test]
+    fn stored_jpeg_pipeline_matches_24_independent_pillow_captures() {
+        use sha2::{Digest, Sha256};
+        let sources: Vec<serde_json::Value> =
+            serde_json::from_str(include_str!("../fixtures/jpeg-stored/reference.json")).unwrap();
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/jpeg-stored");
+        let mut count = 0;
+        for source in sources {
+            let bytes = std::fs::read(root.join(source["file"].as_str().unwrap())).unwrap();
+            assert_eq!(
+                format!("{:x}", Sha256::digest(&bytes)),
+                source["source_sha256"]
+            );
+            for case in source["cases"].as_array().unwrap() {
+                let rotation = u16::try_from(case["rotation"].as_u64().unwrap()).unwrap();
+                let image = prepare_stored(Cursor::new(&bytes), rotation).unwrap();
+                assert_eq!(
+                    serde_json::json!([image.width(), image.height()]),
+                    case["size"]
+                );
+                assert_eq!(
+                    format!("{:x}", Sha256::digest(image.as_raw())),
+                    case["rgb_sha256"],
+                    "{} rotation {rotation}",
+                    source["file"]
+                );
+                let mut jpeg = Vec::new();
+                write_stored_jpeg(&image, &mut jpeg).unwrap();
+                assert_eq!(
+                    format!("{:x}", Sha256::digest(jpeg)),
+                    case["jpeg_sha256"],
+                    "{} rotation {rotation}",
+                    source["file"]
+                );
+                count += 1;
+            }
+        }
+        assert_eq!(count, 24);
+    }
+
     #[test]
     fn scaled_bitmaps_match_384_independent_complete_bgra_captures() {
         use sha2::{Digest, Sha256};

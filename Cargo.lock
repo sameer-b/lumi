@@ -1842,12 +1842,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "jpeg-encoder"
-version = "0.6.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b454d911ac55068f53495488d8ccd0646eaa540c033a28ee15b07838afafb01f"
-
-[[package]]
 name = "js-sys"
 version = "0.3.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1869,6 +1863,15 @@ name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+
+[[package]]
+name = "libjpeg-turbo-rs"
+version = "0.10.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9f35f0864a8c1af22a39ff24b3d78c099d16b6fd28aa691166c931b97302d865"
+dependencies = [
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "libloading"
@@ -2035,14 +2038,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumi-image"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "libjpeg-turbo-rs",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "lumi-media"
 version = "0.1.0"
 dependencies = [
  "fs2",
  "gif",
  "image",
- "jpeg-encoder",
  "libc",
+ "lumi-image",
  "lumi-resample",
  "mp4",
  "rusty_av1d",
@@ -2080,6 +2093,7 @@ dependencies = [
  "image",
  "libc",
  "lumi-face-core",
+ "lumi-image",
  "lumi-protocol",
  "lumi-resample",
  "lumi-sensors",

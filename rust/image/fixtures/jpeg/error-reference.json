@@ -1,0 +1,101 @@
+{
+  "file": "37x29-p0-RGB-q92-s2-p0.jpg",
+  "source_sha256": "46b79ded811d2658edea95758bdbde59e9482fba0de6451190f619f8d418b469",
+  "cases": [
+    {
+      "label": "cut",
+      "cut": 0,
+      "append": [],
+      "ok": false,
+      "error": "UnidentifiedImageError"
+    },
+    {
+      "label": "cut",
+      "cut": 1,
+      "append": [],
+      "ok": false,
+      "error": "UnidentifiedImageError"
+    },
+    {
+      "label": "cut",
+      "cut": 2,
+      "append": [],
+      "ok": false,
+      "error": "UnidentifiedImageError"
+    },
+    {
+      "label": "cut",
+      "cut": 3,
+      "append": [],
+      "ok": false,
+      "error": "UnidentifiedImageError"
+    },
+    {
+      "label": "cut",
+      "cut": 16,
+      "append": [],
+      "ok": false,
+      "error": "OSError"
+    },
+    {
+      "label": "cut",
+      "cut": 963,
+      "append": [],
+      "ok": false,
+      "error": "OSError"
+    },
+    {
+      "label": "cut",
+      "cut": 1924,
+      "append": [],
+      "ok": false,
+      "error": "OSError"
+    },
+    {
+      "label": "trailing",
+      "cut": 1926,
+      "append": [
+        112,
+        101,
+        114,
+        109,
+        105,
+        116,
+        116,
+        101,
+        100,
+        32,
+        116,
+        114,
+        97,
+        105,
+        108,
+        105,
+        110,
+        103,
+        32,
+        98,
+        121,
+        116,
+        101,
+        115
+      ],
+      "ok": true,
+      "rgba_sha256": "b14bba72511c0b6b9ee1e63a2e51942480697b39391dc922daf92de11485ce1f"
+    },
+    {
+      "label": "embedded-eoi",
+      "cut": 1924,
+      "append": [
+        255,
+        225,
+        0,
+        4,
+        255,
+        217
+      ],
+      "ok": true,
+      "rgba_sha256": "b14bba72511c0b6b9ee1e63a2e51942480697b39391dc922daf92de11485ce1f"
+    }
+  ]
+}
