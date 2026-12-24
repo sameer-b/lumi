@@ -129,6 +129,17 @@ enum Command {
     },
     /// Restore the previous private version, or recover interrupted activation.
     Rollback,
+    /// Remove a private installation, preserving settings, Faces and media by default.
+    Uninstall {
+        #[arg(long)]
+        purge: bool,
+        #[arg(long)]
+        keep_udev: bool,
+        #[arg(long, conflicts_with = "disable_linger")]
+        keep_linger: bool,
+        #[arg(long)]
+        disable_linger: bool,
+    },
     Overlay(overlay::Options),
     Benchmark {
         #[arg(long, default_value = "builtin:telemetry")]
@@ -640,6 +651,33 @@ fn run(args: Args) -> Result<std::process::ExitCode> {
             lumi_setup::install::Runtime::preflight(&mut installation.runtime)?;
             println!("Restored Lumi from {}", installation.rollback()?.display());
         }
+        Command::Uninstall {
+            purge,
+            keep_udev,
+            keep_linger,
+            disable_linger,
+        } => {
+            let mut installation = native_installation(&args)?;
+            println!("Checking private installation and stopping its owner before removal…");
+            installation.uninstall(lumi_setup::install::UninstallOptions {
+                purge: *purge,
+                keep_udev: *keep_udev,
+                linger: if *disable_linger {
+                    lumi_setup::install::LingerPolicy::Disable
+                } else if *keep_linger {
+                    lumi_setup::install::LingerPolicy::Keep
+                } else {
+                    lumi_setup::install::LingerPolicy::Prompt
+                },
+            })?;
+            if *purge {
+                println!("Lumi uninstalled. Settings, Faces and saved media were purged.");
+            } else {
+                println!(
+                    "Lumi uninstalled. Settings, Faces and saved media were kept for reinstallation."
+                );
+            }
+        }
         Command::Overlay(options) => {
             return overlay::run(
                 options,
@@ -1111,6 +1149,20 @@ mod tests {
     use super::*;
     #[test]
     fn validates_ranges_and_preserves_core_command_spellings() {
+        assert!(
+            Args::try_parse_from([
+                "lumi",
+                "uninstall",
+                "--purge",
+                "--keep-udev",
+                "--keep-linger"
+            ])
+            .is_ok()
+        );
+        assert!(
+            Args::try_parse_from(["lumi", "uninstall", "--keep-linger", "--disable-linger"])
+                .is_err()
+        );
         assert!(Args::try_parse_from(["lumi", "benchmark", "--static", "--frames", "1"]).is_ok());
         assert!(Args::try_parse_from(["lumi", "benchmark", "--frames", "1001"]).is_err());
         assert!(

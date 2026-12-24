@@ -38,6 +38,20 @@ native staging and verification before activation. Test only isolated profiles
 until the port's migration and physical qualification gates pass; keep package
 manager installations managed by their package manager.
 
+Native private removal is available through `lumi uninstall` or `./uninstall.sh`.
+It stops an identified unit or manual owner and removes private code, launchers
+and the managed unit while keeping settings, Faces and media. `--purge` deletes
+the personal config/data; two empty coordination lock files remain. Source udev
+cleanup targets only recognized rules in `99-lumi.rules`; `--keep-udev` retains
+them. Use `--keep-linger` to retain user linger without a question, or
+`--disable-linger` to explicitly disable it. Interactive use otherwise retains
+the previous linger question; noninteractive use leaves it enabled. Privilege
+prompts finish before the owner stops. Stop/setup failures retain application
+files; an owner already stopped before a setup failure may need restarting.
+An installed native executable with uninstall support can remove itself without
+Cargo or Python. Release bundles use their adjacent `bin/lumi`; legacy Python
+launchers are not automatically executed. Pacman installations use pacman.
+
 ## Automated checks
 
 - [ ] CI is green for the exact release commit, including required GUI jobs.

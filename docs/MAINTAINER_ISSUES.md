@@ -4,6 +4,13 @@ The adoption roadmap and full Rust port are still in progress. These items
 remain visible for the maintainer; physical and external limits are recorded
 separately from software completion.
 
+Dec 24: Actions permissions still report enabled, but dispatching `ci.yml` on
+`port/native-uninstall` returns HTTP 422, "Actions has been disabled for this
+repository." The focused native-uninstall audit PR targets the unprotected
+`port/full-rust` development branch and is validated locally; no hosted result
+or production readiness is claimed. Restore hosted dispatch and run the exact
+Rust and reference-package matrices before relying on hosted CI or publishing.
+
 Dec 6 update: after a later host reboot, the installed Python rc20 owner now
 reports `ready`, connected to the ROM 89 480×480 panel. Fresh journal entries
 show continuing overlay transfers and some color-transfer replies. The native

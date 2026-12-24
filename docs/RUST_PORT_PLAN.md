@@ -188,7 +188,8 @@ Current maintenance migration checkpoints (Dec 7):
 - [x] Native finite-soak report and streaming filtered-USB report analysis with independent complete-reference fixtures.
 - [x] Isolated Arch alpha 11 build: 428 tests, exact renderer gates and offline staging/rollback.
 - [ ] Port remaining capture/benchmark/theme-authoring/plotting maintenance tools; retain their bounded behavior and validation limits.
-- [ ] Finish native uninstallation and release artifact/content/workflow migration.
+- [x] Native private uninstallation: owned unit/manual shutdown, preserved personal setup by default, explicit purge and compiler-free removal through an installed native executable.
+- [ ] Finish native release artifact/content/workflow migration.
 - [ ] Remove Python source/metadata/tests/tooling and pass the source audit on an exact clean export.
 - [ ] Qualify clean-system installation and native hardware/lifecycle behavior before production cutover.
 

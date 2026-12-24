@@ -101,6 +101,24 @@ impl Drop for KillOnDrop {
 /// # Errors
 /// Returns spawn, I/O, timeout, nonzero-exit, or 1-MiB output-limit errors.
 pub fn run_bounded(command: &mut Command, timeout: Duration) -> io::Result<Vec<u8>> {
+    let (status, output) = run_bounded_status(command, timeout)?;
+    if status.success() {
+        Ok(output)
+    } else {
+        Err(io::Error::other("Sensor provider failed"))
+    }
+}
+
+/// Run a bounded helper while preserving its exit status and final output.
+///
+/// # Errors
+/// Returns spawn, I/O, timeout or 1-MiB output-limit errors. Nonzero exits are
+/// returned to the caller, so inactive system services are distinguishable
+/// from unavailable service managers without parsing localized error text.
+pub fn run_bounded_status(
+    command: &mut Command,
+    timeout: Duration,
+) -> io::Result<(std::process::ExitStatus, Vec<u8>)> {
     const MAX_BYTES: usize = 1024 * 1024;
     let (mut reader, writer) = UnixStream::pair()?;
     reader.set_nonblocking(true)?;
@@ -134,21 +152,13 @@ pub fn run_bounded(command: &mut Command, timeout: Duration) -> io::Result<Vec<u
             }
             Ok(_) => {
                 if let Some(status) = child.0.try_wait()? {
-                    return if status.success() {
-                        Ok(output)
-                    } else {
-                        Err(io::Error::other("Sensor provider failed"))
-                    };
+                    return Ok((status, output));
                 }
                 std::thread::sleep(Duration::from_millis(10));
             }
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
                 if let Some(status) = exited {
-                    return if status.success() {
-                        Ok(output)
-                    } else {
-                        Err(io::Error::other("Sensor provider failed"))
-                    };
+                    return Ok((status, output));
                 }
                 exited = child.0.try_wait()?;
                 if exited.is_some() {
@@ -189,6 +199,11 @@ mod tests {
         let mut failure = Command::new("/bin/sh");
         failure.args(["-c", "exit 1"]);
         assert!(run_bounded(&mut failure, Duration::from_secs(1)).is_err());
+        let mut inactive = Command::new("/bin/sh");
+        inactive.args(["-c", "printf 'inactive\\n'; exit 3"]);
+        let (status, bytes) = run_bounded_status(&mut inactive, Duration::from_secs(1)).unwrap();
+        assert_eq!(status.code(), Some(3));
+        assert_eq!(bytes, b"inactive\n");
         let mut hangs = Command::new("/bin/sleep");
         hangs.arg("5");
         assert_eq!(

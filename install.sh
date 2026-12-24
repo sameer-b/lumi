@@ -18,6 +18,10 @@ if [[ -n "${LUMI_NATIVE_RELEASE:-}" ]]; then
   exec "$LUMI_NATIVE_RELEASE" install "${daemon_args[@]}" "$@"
 fi
 
+if [[ -f "$HERE/bin/lumi" && -x "$HERE/bin/lumi" ]]; then
+  exec "$HERE/bin/lumi" install "${daemon_args[@]}" "$@"
+fi
+
 if ! command -v cargo >/dev/null 2>&1; then
   echo 'Source installation requires Rust/Cargo. Alternatively set LUMI_NATIVE_RELEASE to a verified native executable.' >&2
   exit 1
