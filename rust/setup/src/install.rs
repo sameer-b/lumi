@@ -11,9 +11,13 @@ use std::{
     path::{Path, PathBuf},
 };
 
+mod uninstall;
+pub use uninstall::{LingerPolicy, UninstallOptions, UninstallRuntime};
+
 #[derive(Clone, Debug)]
 pub struct Paths {
     pub root: PathBuf,
+    pub config: PathBuf,
     pub launcher: PathBuf,
     pub unit: PathBuf,
     pub desktop: PathBuf,
@@ -26,6 +30,7 @@ impl Paths {
             .map_or_else(|| home.join(".local/share"), Path::to_owned);
         Self {
             root: home.join(".local/share/lumi"),
+            config: home.join(".config/lumi"),
             launcher: home.join(".local/bin/lumi"),
             unit: home.join(".config/systemd/user/lumi.service"),
             desktop: data.join("applications/lumi.desktop"),
@@ -653,6 +658,41 @@ mod tests {
             self.call("enable")
         }
     }
+    impl UninstallRuntime for Fake {
+        fn check_uninstall_service(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+        fn uninstall_owner(&mut self, _: Option<&Path>) -> io::Result<bool> {
+            if (self.running || self.manual) && self.foreign_owner {
+                return Err(io::Error::other("foreign owner"));
+            }
+            Ok(self.running || self.manual)
+        }
+        fn prepare_uninstall(&mut self, options: &UninstallOptions) -> io::Result<Value> {
+            self.call("uninstall_prepare")?;
+            Ok(
+                json!({"purge":options.purge,"keep_udev":options.keep_udev,"linger":format!("{:?}", options.linger)}),
+            )
+        }
+        fn stop_uninstall_owner(&mut self, target: Option<&Path>) -> io::Result<()> {
+            self.uninstall_owner(target)?;
+            self.call("uninstall_stop")?;
+            self.running = false;
+            self.manual = false;
+            Ok(())
+        }
+        fn remove_install_setup(&mut self, _: &Value) -> io::Result<()> {
+            self.call("uninstall_setup")?;
+            for name in ["install.lock", "activation.lock"] {
+                let held = File::open(self.paths.root.join(name))?;
+                assert!(FileExt::try_lock_exclusive(&held).is_err());
+            }
+            if self.paths.unit.exists() {
+                fs::remove_file(&self.paths.unit)?;
+            }
+            Ok(())
+        }
+    }
     fn manager(home: &Path) -> Installation<Fake> {
         let paths = Paths::in_home(home, None);
         let runtime = Fake {
@@ -674,6 +714,184 @@ mod tests {
             .unwrap();
         manager.runtime.old = Some(old.clone());
         old
+    }
+    fn user_data(manager: &Installation<Fake>) -> Vec<PathBuf> {
+        let paths = vec![
+            manager.paths.config.join("overlay.json"),
+            manager.paths.root.join("faces/mine.json"),
+            manager.paths.root.join("media/mine.mp4"),
+        ];
+        for path in &paths {
+            atomic_write(path, b"private user data").unwrap();
+        }
+        paths
+    }
+    #[test]
+    fn uninstall_stops_owned_unit_or_manual_owner_and_preserves_personal_setup() {
+        for manual in [false, true] {
+            let home = tempfile::tempdir().unwrap();
+            let mut manager = manager(home.path());
+            initial(&mut manager);
+            let data = user_data(&manager);
+            atomic_write(&manager.paths.unit, b"private unit").unwrap();
+            atomic_write(
+                &manager.paths.root.join("venv/bin/lumi"),
+                b"legacy source reference",
+            )
+            .unwrap();
+            manager.runtime.running = !manual;
+            manager.runtime.manual = manual;
+            manager.runtime.calls.clear();
+            let result = manager.uninstall(UninstallOptions::default()).unwrap();
+            assert_eq!(result["settings_preserved"], true);
+            assert_eq!(
+                manager.runtime.calls,
+                [
+                    "preflight",
+                    "uninstall_prepare",
+                    "uninstall_stop",
+                    "uninstall_setup"
+                ]
+            );
+            for path in data {
+                assert_eq!(fs::read(path).unwrap(), b"private user data");
+            }
+            for path in [
+                &manager.paths.launcher,
+                &manager.paths.desktop,
+                &manager.paths.unit,
+                &manager.paths.current(),
+                &manager.paths.previous(),
+                &manager.paths.versions(),
+                &manager.paths.root.join("venv"),
+            ] {
+                assert!(fs::symlink_metadata(path).is_err(), "{}", path.display());
+            }
+            assert!(!manager.runtime.running && !manager.runtime.manual);
+            assert_eq!(
+                manager.uninstall(UninstallOptions::default()).unwrap()["removed"],
+                json!([])
+            );
+        }
+    }
+    #[test]
+    fn purge_removes_personal_data_without_changing_lock_inodes_or_following_links() {
+        use std::os::unix::fs::MetadataExt;
+        let home = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        let mut manager = manager(home.path());
+        initial(&mut manager);
+        let data = user_data(&manager);
+        fs::write(outside.path().join("keep"), b"external data").unwrap();
+        symlink(outside.path(), manager.paths.root.join("external-link")).unwrap();
+        let locks: Vec<_> = ["install.lock", "activation.lock"]
+            .iter()
+            .map(|name| {
+                (
+                    manager.paths.root.join(name),
+                    fs::metadata(manager.paths.root.join(name)).unwrap().ino(),
+                )
+            })
+            .collect();
+        let result = manager
+            .uninstall(UninstallOptions {
+                purge: true,
+                ..UninstallOptions::default()
+            })
+            .unwrap();
+        assert_eq!(result["purged"], true);
+        for path in data {
+            assert!(!path.exists());
+        }
+        assert!(!manager.paths.config.exists());
+        assert_eq!(
+            fs::read(outside.path().join("keep")).unwrap(),
+            b"external data"
+        );
+        for (path, inode) in locks {
+            assert_eq!(fs::metadata(path).unwrap().ino(), inode);
+        }
+        assert_eq!(fs::read_dir(&manager.paths.root).unwrap().count(), 2);
+        manager.runtime.old = None;
+        assert!(
+            manager
+                .install(Path::new("source"), false, None)
+                .unwrap()
+                .join("bin/lumi")
+                .is_file()
+        );
+    }
+    #[test]
+    fn uninstall_rejects_foreign_owners_and_concurrent_installs_before_cleanup() {
+        let home = tempfile::tempdir().unwrap();
+        let mut manager = manager(home.path());
+        let old = initial(&mut manager);
+        manager.runtime.running = true;
+        manager.runtime.foreign_owner = true;
+        manager.runtime.calls.clear();
+        assert!(manager.uninstall(UninstallOptions::default()).is_err());
+        assert_eq!(manager.runtime.calls, ["preflight"]);
+        assert_eq!(manager.paths.current().canonicalize().unwrap(), old);
+        manager.runtime.foreign_owner = false;
+        manager.runtime.calls.clear();
+        let _held = lock(&manager.paths.root.join("install.lock"), false).unwrap();
+        assert!(manager.uninstall(UninstallOptions::default()).is_err());
+        assert_eq!(manager.runtime.calls, ["preflight"]);
+        assert!(manager.runtime.running);
+    }
+    #[test]
+    fn uninstall_failures_keep_application_and_personal_files() {
+        for failure in ["uninstall_prepare", "uninstall_stop", "uninstall_setup"] {
+            let home = tempfile::tempdir().unwrap();
+            let mut manager = manager(home.path());
+            let old = initial(&mut manager);
+            let data = user_data(&manager);
+            manager.runtime.running = true;
+            manager.runtime.failure = Some(failure);
+            assert!(
+                manager
+                    .uninstall(UninstallOptions {
+                        purge: true,
+                        ..UninstallOptions::default()
+                    })
+                    .is_err(),
+                "{failure}"
+            );
+            assert_eq!(manager.paths.current().canonicalize().unwrap(), old);
+            assert!(manager.paths.launcher.is_symlink());
+            assert!(manager.paths.desktop.is_file());
+            for path in data {
+                assert_eq!(fs::read(path).unwrap(), b"private user data");
+            }
+            assert_eq!(manager.runtime.running, failure != "uninstall_setup");
+        }
+    }
+    #[test]
+    fn linked_version_roots_are_rejected_without_stopping_the_owner() {
+        let home = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        let mut manager = manager(home.path());
+        initial(&mut manager);
+        manager.runtime.running = true;
+        manager.runtime.calls.clear();
+        fs::rename(manager.paths.versions(), outside.path().join("versions")).unwrap();
+        symlink(outside.path().join("versions"), manager.paths.versions()).unwrap();
+        assert!(
+            manager
+                .uninstall(UninstallOptions {
+                    purge: true,
+                    ..UninstallOptions::default()
+                })
+                .is_err()
+        );
+        assert_eq!(manager.runtime.calls, ["preflight"]);
+        assert!(manager.runtime.running);
+        assert_eq!(
+            fs::read_dir(outside.path().join("versions"))
+                .unwrap()
+                .count(),
+            1
+        );
     }
     #[test]
     fn stale_private_pointer_cannot_authorize_replacing_a_foreign_service() {

@@ -7,6 +7,36 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Dec 24: native private uninstallation now implements `lumi uninstall` and
+  `./uninstall.sh`. Settings, Faces and media survive ordinary removal;
+  `--purge` deletes personal data. Two empty installation lock files remain so
+  concurrent and later installs cannot acquire replacement lock inodes during
+  removal. Source-installed 99-lumi udev cleanup and optional linger removal
+  preserve the previous functionality; `--keep-udev`, `--keep-linger` and
+  `--disable-linger` provide explicit choices. Interactive terminals retain the
+  linger question; noninteractive invocations preserve it unless explicitly
+  disabled. Package-managed copies refuse private removal.
+  Both unit and manual owners require process identity before shutdown;
+  service-manager errors, foreign units/owners, unsafe links and lock conflicts
+  abort removal. Privilege/stop/setup failures retain app and personal files.
+  A real private daemon on an explicitly nonexistent device path caught a
+  shutdown/probe reset race; read-only exit confirmation handles that reset
+  without replaying shutdown. Source wrappers can use an adjacent release
+  executable, Cargo or an installed native uninstaller after Cargo is removed,
+  and never select a legacy Python launcher automatically.
+  Five setup regressions, four process-level CLI cases, native rule/unit
+  identification, helper exit-status and two bootstrap checks supplement the
+  existing tests. A full workspace checkpoint passes 448 tests; OS calls are
+  isolated stubs and no real panel or privileged host cleanup is exercised.
+  All 86 affected tests also pass on Rust 1.88, strict workspace Clippy and
+  headless checks pass, and ten repeat manual-owner shutdown tests pass. The
+  service-state check also verifies MainPID while a unit is activating or
+  deactivating, so an is-active exit code alone cannot authorize deletion.
+  Read-only production telemetry retains PID 1124 in ready state, with eight
+  additional overlay frames and zero new send failures during qualification;
+  visible pixels are not established by these observations.
+  Native release workflow migration and Python removal remain open.
+
 - Exact clean export `667ea19` passes all 435 workspace tests locked/offline.
   A subsequent installer audit found and fixes a stale-pointer ownership gap:
   a private `current` link alone cannot authorize stopping a service from a

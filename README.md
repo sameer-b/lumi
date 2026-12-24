@@ -6,6 +6,10 @@ This community fork builds on [Waldo Kilian's Lumi](https://github.com/waldokili
 Work here prioritizes dependable installation, connection recovery, and shared,
 customizable display faces. See the [roadmap](docs/ROADMAP.md),
 [contribution guide](CONTRIBUTING.md), and [compatibility evidence](docs/COMPATIBILITY.md).
+This branch contains the ongoing [full Rust port](docs/RUST_PORT_STATUS.md).
+Its source install/uninstall bootstraps run Rust; the Python release instructions
+below describe the stable reference. Native qualification and package limits are
+documented in [NATIVE-INSTALL.md](packaging/arch/NATIVE-INSTALL.md).
 The offline gallery includes sixteen Faces: clocks, telemetry, Glass/RGB, colorful,
 maximalist and minimalist collections. Search, customize and apply them over your
 media, or share complete `.lumiface` bundles. See the [Faces guide](docs/FACES.md)

@@ -14,6 +14,7 @@ use std::{
     process::Command,
     time::{Duration, Instant},
 };
+mod uninstall;
 
 pub struct Native {
     pub paths: Paths,
@@ -261,12 +262,12 @@ impl Runtime for Native {
             lumi_diagnostics::Installation::User => {}
             lumi_diagnostics::Installation::Package(package) => {
                 return Err(io::Error::other(format!(
-                    "Lumi is managed by pacman ({package}); use the package manager for installation and rollback."
+                    "Lumi is managed by pacman ({package}); use the package manager for installation, rollback and uninstallation."
                 )));
             }
             lumi_diagnostics::Installation::System => {
                 return Err(io::Error::other(
-                    "Use this system installation's package tools; private installation and rollback are unavailable.",
+                    "Use this system installation's package tools; private installation, rollback and uninstallation are unavailable.",
                 ));
             }
         }
