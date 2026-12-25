@@ -9,6 +9,13 @@ use std::{
     time::{Duration, Instant},
 };
 
+fn executable() -> PathBuf {
+    std::env::var_os("LUMI_NATIVE_RELEASE").map_or_else(
+        || PathBuf::from(env!("CARGO_BIN_EXE_lumi-rust")),
+        PathBuf::from,
+    )
+}
+
 struct Profile {
     root: tempfile::TempDir,
     home: PathBuf,
@@ -54,6 +61,9 @@ impl Profile {
         let script = bin.join("systemctl");
         fs::write(&script, "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$LUMI_QUALIFICATION_COMMANDS\"\ncase \"$*\" in\n'--user is-active -q lumi.service') exit \"${LUMI_QUALIFICATION_SERVICE_EXIT:-3}\" ;;\n'--user show --property=MainPID --value lumi.service') printf '%s\\n' \"${LUMI_QUALIFICATION_MAIN_PID:-0}\" ;;\n'--user disable lumi.service'|'--user daemon-reload') exit 0 ;;\n*) exit 95 ;;\nesac\n").unwrap();
         fs::set_permissions(script, fs::Permissions::from_mode(0o700)).unwrap();
+        let sudo = bin.join("sudo");
+        fs::write(&sudo, "#!/bin/sh\nprintf 'stubbed sudo %s\\n' \"$*\" >> \"$LUMI_QUALIFICATION_COMMANDS\"\ncase \"$*\" in\n'install '*|'udevadm '*|-v) exit 0 ;;\n*) exit 95 ;;\nesac\n").unwrap();
+        fs::set_permissions(sudo, fs::Permissions::from_mode(0o700)).unwrap();
         symlink("/usr/bin/dirname", bin.join("dirname")).unwrap();
         let socket = root.path().join("runtime/control.sock");
         let commands = root.path().join("calls");
@@ -67,7 +77,7 @@ impl Profile {
         }
     }
     fn command(&self) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_lumi-rust"));
+        let mut command = Command::new(executable());
         command
             .env("HOME", &self.home)
             .env("XDG_DATA_HOME", self.home.join("custom-data"))
@@ -126,6 +136,72 @@ fn real_cli_removes_private_files_and_preserves_or_purges_only_selected_user_dat
     }
 }
 #[test]
+#[ignore = "requires LUMI_NATIVE_RELEASE pointing to a qualified release executable below 128 MiB"]
+fn release_install_upgrade_rollback_and_uninstall_keep_the_personal_setup() {
+    let source = std::env::var_os("LUMI_NATIVE_RELEASE").expect("set LUMI_NATIVE_RELEASE");
+    let profile = Profile::new();
+    // Personal setup may survive an OS/app reinstall; no previous code or
+    // launcher is present for this first native installation.
+    for path in [
+        profile.paths.launcher.clone(),
+        profile.paths.desktop.clone(),
+        profile.paths.unit.clone(),
+        profile.paths.root.join("current"),
+    ] {
+        fs::remove_file(path).unwrap();
+    }
+    fs::remove_dir_all(profile.paths.root.join("versions")).unwrap();
+    let run = |arguments: &[&str]| {
+        let result = profile.command().args(arguments).output().unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+    };
+    let install = || {
+        let result = profile
+            .command()
+            .args(["install", "--no-daemon", "--source"])
+            .arg(&source)
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        profile.paths.root.join("current").canonicalize().unwrap()
+    };
+    let first = install();
+    assert!(!profile.paths.root.join("previous").exists());
+    let second = install();
+    assert_ne!(first, second);
+    assert_eq!(
+        profile.paths.root.join("previous").canonicalize().unwrap(),
+        first
+    );
+    run(&["rollback"]);
+    assert_eq!(
+        profile.paths.root.join("current").canonicalize().unwrap(),
+        first
+    );
+    assert_eq!(
+        profile.paths.root.join("previous").canonicalize().unwrap(),
+        second
+    );
+    run(&["uninstall", "--keep-udev", "--keep-linger"]);
+    profile.assert_removed(false);
+    assert_eq!(
+        fs::read(profile.paths.config.join("keep.json")).unwrap(),
+        b"personal settings"
+    );
+    assert_eq!(
+        fs::read(profile.paths.root.join("media/keep.mp4")).unwrap(),
+        b"personal media"
+    );
+}
+#[test]
 fn unavailable_service_manager_and_unmanaged_unit_abort_before_removal() {
     for mode in ["unavailable", "foreign-unit", "stopping-foreign-owner"] {
         let profile = Profile::new();
@@ -171,8 +247,8 @@ impl Drop for Process {
 fn native_binary(profile: &Profile) -> PathBuf {
     let binary = profile.paths.root.join("current/bin/lumi");
     fs::remove_file(&binary).unwrap();
-    if fs::hard_link(env!("CARGO_BIN_EXE_lumi-rust"), &binary).is_err() {
-        fs::copy(env!("CARGO_BIN_EXE_lumi-rust"), &binary).unwrap();
+    if fs::hard_link(executable(), &binary).is_err() {
+        fs::copy(executable(), &binary).unwrap();
     }
     binary
 }

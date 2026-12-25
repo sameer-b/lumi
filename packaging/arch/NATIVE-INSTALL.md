@@ -22,9 +22,16 @@ remain part of release qualification.
 
 The qualification package conflicts with `lumi` and installs `/usr/bin/lumi`.
 Building it does not install it or change a running service. Do not use the
-private `lumi install` / `rollback` commands to manage a pacman-owned executable;
+private `lumi install` / `rollback` / `uninstall` commands to manage a pacman-owned executable;
 use pacman with previously verified packages. The private installer recognizes
 package ownership and refuses that operation.
+
+For a separately installed private native copy, `lumi uninstall` keeps settings,
+Faces and saved media; `--purge` removes personal data. Empty installation lock
+files remain for safe later installation. `--keep-udev` retains the source-only
+99-lumi rule and `--keep-linger` retains linger without an interactive question.
+Only an identified private service/manual owner can be stopped. This command
+does not remove the package-managed 70-lumi rule or package files.
 
 ## Build
 
