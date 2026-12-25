@@ -32,6 +32,7 @@ lumi-service = { path = "../service" }
 lumi-renderer = { path = "../renderer" }
 lumi-media = { path = "../media" }
 lumi-diagnostics = { path = "../diagnostics" }
+lumi-community = { path = "../community" }
 lumi-ui = { path = "../ui", optional = true }
 
 

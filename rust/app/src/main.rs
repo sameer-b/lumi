@@ -46,6 +46,8 @@ struct Args {
 
 #[derive(Subcommand, Debug)]
 enum Command {
+    /// Inspect native build identity and embedded resources without user files or hardware.
+    ArtifactInfo,
     /// Analyze an existing filtered USB capture without opening a USB device.
     UsbReport {
         input: PathBuf,
@@ -426,6 +428,24 @@ fn text<'a>(value: &'a Value, key: &str) -> &'a str {
 #[allow(clippy::too_many_lines, clippy::needless_pass_by_value)] // Own parsed arguments for this process; keep reference CLI mapping together.
 fn run(args: Args) -> Result<std::process::ExitCode> {
     match &args.command {
+        Command::ArtifactInfo => {
+            let mut resources = lumi_face_core::resources::manifest()?;
+            resources
+                .as_object_mut()
+                .ok_or("Invalid native resources")?
+                .extend(
+                    lumi_community::bundled::resource_manifest()?
+                        .as_object()
+                        .ok_or("Invalid community resources")?
+                        .clone(),
+                );
+            println!(
+                "{}",
+                serde_json::to_string_pretty(
+                    &json!({"schema_version":1,"version":env!("CARGO_PKG_VERSION"),"source_commit":option_env!("LUMI_BUILD_COMMIT"),"os":std::env::consts::OS,"arch":std::env::consts::ARCH,"desktop":cfg!(feature="desktop"),"community_network":cfg!(feature="community-network"),"debug_assertions":cfg!(debug_assertions),"resources":resources})
+                )?
+            );
+        }
         Command::UsbReport { input, output } => {
             let report = usb_report::read_report(input)?;
             let encoded = serde_json::to_string_pretty(&report)?;

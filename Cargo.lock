@@ -1959,6 +1959,7 @@ dependencies = [
  "chrono",
  "clap",
  "libc",
+ "lumi-community",
  "lumi-device",
  "lumi-diagnostics",
  "lumi-face-core",
@@ -1980,9 +1981,12 @@ name = "lumi-build-tools"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "flate2",
  "lumi-community",
+ "lumi-sensors",
  "serde_json",
  "sha2",
+ "tar",
  "tempfile",
 ]
 

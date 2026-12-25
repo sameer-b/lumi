@@ -7,6 +7,34 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Dec 24: the tag release workflow and archive assembler now use Rust instead
+  of Python. `lumi artifact-info` reports the embedded resource inventory without
+  creating a profile, contacting hardware or requiring commands on PATH. Native
+  assembly checks the exact clean source commit, numbered preview/Cargo version,
+  optimized desktop/community features, ELF architecture, actual dependency graph,
+  complete notices and all 66 embedded resources. It exports raw Git blobs,
+  retaining export-ignore/export-subst files unchanged and rejecting links and
+  tracked Python artifacts. Existing output is never overwritten. The build-time
+  commit stamp is a declaration; this is not reproducible-binary attestation.
+  The 19 build-tool checks include a complete
+  synthetic packaging fixture; that stub proves packaging behavior only.
+  Full workspace qualification passes 456 tests before the final additional
+  community-inventory check; targeted final tools/community tests pass, strict
+  workspace Clippy and headless checks pass, Rust 1.88 targeted tests pass, and
+  the 34 default renders plus 8,160 pixel/wire comparisons remain exact.
+  A separate, private pure-source qualification checkout (not a publication or
+  full-port candidate) builds the real optimized application with its own commit
+  stamp. Both assembled archive checksums verify. Independent archive inspection
+  matches all 1,444 tracked source files byte for byte, confirms 66 resources,
+  12 font notices and 338 dependency notices plus manifest. The extracted binary
+  passes all four private-uninstall process cases and actual isolated
+  install/upgrade/selection-rollback/uninstall while preserving personal data.
+  System operations remain stubbed; the production owner stays PID 1124.
+  Evidence: `lumi-qualification-20261224/native-release` outside the checkout.
+  The main development tree still deliberately fails Python-removal/source and
+  final-version gates; remaining maintenance tools, full parity, hosted CI,
+  protected-check migration and native physical qualification remain open.
+
 - Native uninstallation was audited and merged into the port in PR #63, merge
   `438c18f`. Alpha 12 pins that source and passes 448 tests in the updated
   official core/extra Arch clean chroot, the catalog check, 34 exact default

@@ -189,7 +189,7 @@ Current maintenance migration checkpoints (Dec 7):
 - [x] Isolated Arch alpha 11 build: 428 tests, exact renderer gates and offline staging/rollback.
 - [ ] Port remaining capture/benchmark/theme-authoring/plotting maintenance tools; retain their bounded behavior and validation limits.
 - [x] Native private uninstallation: owned unit/manual shutdown, preserved personal setup by default, explicit purge and compiler-free removal through an installed native executable.
-- [ ] Finish native release artifact/content/workflow migration.
+- [x] Native release artifact/content/workflow migration: Rust assembler, exact raw committed source, embedded-resource/ELF/version/dependency gates and isolated real-artifact lifecycle tests. Publication remains blocked by remaining Python sources, final-version/full-parity and physical/CI gates.
 - [ ] Remove Python source/metadata/tests/tooling and pass the source audit on an exact clean export.
 - [ ] Qualify clean-system installation and native hardware/lifecycle behavior before production cutover.
 

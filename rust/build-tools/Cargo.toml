@@ -15,8 +15,9 @@ clap = { version = "4", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
 lumi-community = { path = "../community" }
-
-[dev-dependencies]
+lumi-sensors = { path = "../sensors" }
+tar = { version = "0.4", default-features = false }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 tempfile = "3"
 
 [lints]

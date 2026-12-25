@@ -1,6 +1,7 @@
 //! Release tools run without an interpreter or external license generator.
 #[cfg(all(test, unix))]
 mod bootstrap_tests;
+mod native_release;
 mod release;
 mod source_audit;
 mod static_checks;
@@ -23,6 +24,25 @@ struct Args {
 }
 #[derive(Subcommand)]
 enum Command {
+    /// Assemble and audit native preview/source archives from an exact clean commit.
+    PrepareRelease {
+        #[arg(long, default_value = ".")]
+        root: PathBuf,
+        #[arg(long)]
+        binary: PathBuf,
+        #[arg(long)]
+        metadata: PathBuf,
+        #[arg(long)]
+        tree: PathBuf,
+        #[arg(long)]
+        tag: String,
+        #[arg(long)]
+        commit: String,
+        #[arg(long)]
+        checks_url: String,
+        #[arg(long, default_value = "dist")]
+        output: PathBuf,
+    },
     /// Run native formatting and static correctness checks without Python.
     Check {
         #[arg(long, default_value = ".")]
@@ -342,6 +362,27 @@ fn notices(metadata: &Value, package: &str, tree: &str) -> io::Result<BTreeMap<S
 fn main() -> std::process::ExitCode {
     let result = (|| -> io::Result<()> {
         match Args::parse().command {
+            Command::PrepareRelease {
+                root,
+                binary,
+                metadata,
+                tree,
+                tag,
+                commit,
+                checks_url,
+                output,
+            } => {
+                native_release::prepare(&native_release::Request {
+                    root,
+                    binary,
+                    metadata,
+                    tree,
+                    tag,
+                    commit,
+                    checks_url,
+                    output,
+                })?;
+            }
             Command::Check { root, cargo } => static_checks::run(&root, &cargo)?,
             Command::Catalog { root, check } => {
                 let target = root.join("community/catalog.json");

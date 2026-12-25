@@ -13,6 +13,7 @@ pub mod editor;
 pub mod font_catalog;
 pub mod font_instance;
 pub mod library;
+pub mod resources;
 
 pub const CURRENT_SCHEMA: u64 = 7;
 pub const MAX_MANIFEST_BYTES: usize = 256 * 1024;
