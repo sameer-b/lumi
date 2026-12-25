@@ -162,6 +162,12 @@ impl LiveFace {
         }
     }
 
+    /// Read renderer cache statistics without changing refresh or transport state.
+    #[must_use]
+    pub fn cache_info(&self) -> serde_json::Value {
+        self.renderer.cache_info()
+    }
+
     pub fn reset(&mut self) {
         self.refresh.reset();
         self.clock.invalidate_frame();

@@ -7,6 +7,23 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Dec 24: `lumi benchmark-text-cache CASE OUTPUT.json` replaces the Python
+  240-tick text-cache benchmark. All three workloads match independently captured
+  Python full color/mask sequence hashes and send counts (5 static, 240 each
+  changing). Qualification caught two harness parity details before merge:
+  constructor sample priming and system-default font selection for Telemetry.
+  Portable tests pin the existing licensed DejaVuSans fixture and record source,
+  tool and font hashes. Runtime benchmarks preserve normal system-font fallback
+  and report its hash. Native cache statistics expose occupancy, byte/entry limits,
+  hits/misses and evictions without changing pixels or the refresh policy.
+  All 74 affected app/renderer tests pass, both focused benchmark regressions
+  pass on Rust 1.88, strict workspace Clippy/headless checks pass, and 34 default
+  renders plus 8,160 pixel/wire variants remain exact after cache instrumentation.
+  Native stage timings cover a full tick/synthetic sink and are not directly
+  interchangeable with the narrower Python render stage. Reports preserve
+  existing outputs and require no panel, live sensors or external commands.
+  This provides measurement tooling, not a daemon/hardware performance claim.
+
 - Dec 24: deterministic Face capture is now native through
   `lumi capture-face-frames OUTPUT.json`; the obsolete Python capture script is
   removed. The optimized executable generates the same 8,160 key/hash pairs as

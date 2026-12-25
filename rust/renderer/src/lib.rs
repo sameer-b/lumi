@@ -160,6 +160,15 @@ pub struct FaceRenderer {
 }
 
 impl FaceRenderer {
+    /// Read bounded cache occupancy and cumulative text-tile reuse counters.
+    #[must_use]
+    pub fn cache_info(&self) -> Value {
+        serde_json::json!({"entries":self.text_cache.tiles.len(),"bytes":self.text_cache.bytes,
+            "max_entries":128,"max_bytes":16 * 1024 * 1024,
+            "hits":self.text_cache.hits,"misses":self.text_cache.misses,"evictions":self.text_cache.evictions,
+            "font_entries":self.fonts.len(),"image_entries":self.images.len()})
+    }
+
     /// Render one Face while retaining validated font and image decodes between frames.
     ///
     /// # Errors
@@ -386,6 +395,9 @@ fn composite_pixel(destination: &mut [u8], source: [u8; 4]) {
 
 #[derive(Default)]
 struct TextCache {
+    hits: u64,
+    misses: u64,
+    evictions: u64,
     scratch: Option<TextScratch>,
     clock: u64,
     tiles: BTreeMap<String, TextTile>,
@@ -485,7 +497,10 @@ fn render_text(
     ]))
     .map_err(|error| invalid(error.to_string()))?;
     let key = format!("{:x}", Sha256::digest(identity));
-    if !text_cache.tiles.contains_key(&key) {
+    if text_cache.tiles.contains_key(&key) {
+        text_cache.hits = text_cache.hits.saturating_add(1);
+    } else {
+        text_cache.misses = text_cache.misses.saturating_add(1);
         let tile = text_cache.paint_tile(surface.width, surface.height, |layer| {
             render_text_layer(layer, widget, &text, cache, &font_key, font_data)
         })?;
@@ -500,6 +515,7 @@ fn render_text(
                 .map(|(key, _)| key.clone())
                 .ok_or_else(|| invalid("Text cache eviction invariant failed."))?;
             if let Some(tile) = text_cache.tiles.remove(&oldest) {
+                text_cache.evictions = text_cache.evictions.saturating_add(1);
                 text_cache.bytes -= tile.pixels.len();
             }
         }
