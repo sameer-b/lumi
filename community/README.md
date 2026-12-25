@@ -13,7 +13,11 @@ with the pinned repository revision, not independent trust in its maintainers.
    private content, proprietary fonts without redistribution rights, or scripts.
 3. Add the bundle to `community/faces/ID.lumiface`. Bundles in this catalog are
    limited to 8 MiB, 16 assets, and the normal rendering/mask limits.
-4. With the project installed, run `python tools/build_catalog.py`. This validates
+4. On the Rust port branch, run `cargo run --locked -p lumi-build-tools -- catalog`.
+   This validates bundles and normal/extreme rendering budgets offline, then
+   atomically replaces the index. Run the same command with `--check` and
+   `cargo test --workspace --all-features --locked` before submitting.
+   The stable Python source still supports `python tools/build_catalog.py`. This validates
    the bundle, native assets and rendered mask budget, and regenerates
    `community/catalog.json`. Run `python tools/build_catalog.py --check` and
    `python -m pytest -q` before submitting.

@@ -1,0 +1,34 @@
+[
+  {
+    "name": "plain-1111-opaque",
+    "frames": 4
+  },
+  {
+    "name": "plain-1111-opaque-colored-background",
+    "frames": 4
+  },
+  {
+    "name": "plain-1111-transparent",
+    "frames": 4
+  },
+  {
+    "name": "plain-1111-transparent-colored-background",
+    "frames": 4
+  },
+  {
+    "name": "plain-3333-opaque",
+    "frames": 4
+  },
+  {
+    "name": "plain-3333-opaque-colored-background",
+    "frames": 4
+  },
+  {
+    "name": "plain-3333-transparent",
+    "frames": 4
+  },
+  {
+    "name": "plain-3333-transparent-colored-background",
+    "frames": 4
+  }
+]

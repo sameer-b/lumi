@@ -1,0 +1,200 @@
+[
+  {
+    "name": "odd-1x1-opaque",
+    "size": [
+      1,
+      1
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "odd-1x1-transparent",
+    "size": [
+      1,
+      1
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "odd-1x2-opaque",
+    "size": [
+      1,
+      2
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "odd-1x2-transparent",
+    "size": [
+      1,
+      2
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "odd-2x1-opaque",
+    "size": [
+      2,
+      1
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "odd-2x1-transparent",
+    "size": [
+      2,
+      1
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "odd-2x2-opaque",
+    "size": [
+      2,
+      2
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "odd-2x2-transparent",
+    "size": [
+      2,
+      2
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "odd-2x3-opaque",
+    "size": [
+      2,
+      3
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "odd-2x3-transparent",
+    "size": [
+      2,
+      3
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "odd-3x2-opaque",
+    "size": [
+      3,
+      2
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "odd-3x2-transparent",
+    "size": [
+      3,
+      2
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "odd-3x3-opaque",
+    "size": [
+      3,
+      3
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "odd-3x3-transparent",
+    "size": [
+      3,
+      3
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "odd-15x13-opaque",
+    "size": [
+      15,
+      13
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "odd-15x13-transparent",
+    "size": [
+      15,
+      13
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "odd-17x16-opaque",
+    "size": [
+      17,
+      16
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "odd-17x16-transparent",
+    "size": [
+      17,
+      16
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "odd-16x17-opaque",
+    "size": [
+      16,
+      17
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "odd-16x17-transparent",
+    "size": [
+      16,
+      17
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "odd-31x29-opaque",
+    "size": [
+      31,
+      29
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "odd-31x29-transparent",
+    "size": [
+      31,
+      29
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  }
+]

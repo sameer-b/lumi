@@ -1,0 +1,1476 @@
+[
+  {
+    "input": {},
+    "expected": {
+      "schema_version": 1,
+      "favorites": [],
+      "tags": {}
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:",
+        "user:"
+      ]
+    },
+    "expected": {
+      "favorites": [
+        "builtin:",
+        "user:"
+      ],
+      "schema_version": 1,
+      "tags": {}
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "user:one",
+        "user:one"
+      ],
+      "tags": {
+        "user:one": [
+          " RGB ",
+          "rgb",
+          "ß",
+          "SS",
+          "Ꭰ",
+          "ꭰ"
+        ]
+      }
+    },
+    "expected": {
+      "favorites": [
+        "user:one"
+      ],
+      "tags": {
+        "user:one": [
+          "rgb",
+          "ss",
+          "Ꭰ"
+        ]
+      },
+      "schema_version": 1
+    }
+  },
+  {
+    "input": [],
+    "error": true
+  },
+  {
+    "input": {
+      "favorites": null
+    },
+    "error": true
+  },
+  {
+    "input": {
+      "tags": []
+    },
+    "error": true
+  },
+  {
+    "input": {
+      "favorites": [
+        true
+      ]
+    },
+    "error": true
+  },
+  {
+    "input": {
+      "favorites": [
+        "invalid:one"
+      ]
+    },
+    "error": true
+  },
+  {
+    "input": {
+      "tags": {
+        "user:one": [
+          "x,y"
+        ]
+      }
+    },
+    "error": true
+  },
+  {
+    "input": {
+      "tags": {
+        "user:one": [
+          false
+        ]
+      }
+    },
+    "error": true
+  },
+  {
+    "input": {
+      "tags": {
+        "user:one": [
+          "ééééééééééééééééééééééééé"
+        ]
+      }
+    },
+    "error": true
+  },
+  {
+    "input": {
+      "tags": {
+        "user:one": [
+          "x",
+          "x",
+          "x",
+          "x",
+          "x",
+          "x",
+          "x",
+          "x",
+          "x"
+        ]
+      }
+    },
+    "error": true
+  },
+  {
+    "input": {
+      "tags": {
+        "user:one": [
+          "a b"
+        ]
+      }
+    },
+    "error": true
+  },
+  {
+    "input": {
+      "extension": {
+        "value": "😀",
+        "float": 1e-07
+      }
+    },
+    "expected": {
+      "extension": {
+        "value": "😀",
+        "float": 1e-07
+      },
+      "schema_version": 1,
+      "favorites": [],
+      "tags": {}
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          " RGB "
+        ]
+      },
+      "extension": 0
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "rgb"
+        ]
+      },
+      "extension": 0,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          "ﬀ",
+          "Σς",
+          "STRASSE",
+          "Minimal"
+        ]
+      },
+      "extension": 1
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "ff",
+          "σσ",
+          "strasse",
+          "minimal"
+        ]
+      },
+      "extension": 1,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          "STRASSE"
+        ]
+      },
+      "extension": 2
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "strasse"
+        ]
+      },
+      "extension": 2,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          "Straße",
+          " RGB ",
+          " ",
+          "Σς",
+          "dark",
+          "Ꭰ"
+        ]
+      },
+      "extension": 3
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "strasse",
+          "rgb",
+          "σσ",
+          "dark",
+          "Ꭰ"
+        ]
+      },
+      "extension": 3,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": []
+      },
+      "extension": 4
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": []
+      },
+      "extension": 4,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          "K",
+          "Minimal",
+          "\u001cclock\u001f",
+          "😀",
+          "Ꭰ",
+          " ",
+          "Σς",
+          "ﬀ"
+        ]
+      },
+      "extension": 5
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "k",
+          "minimal",
+          "clock",
+          "😀",
+          "Ꭰ",
+          "σσ",
+          "ff"
+        ]
+      },
+      "extension": 5,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          " RGB ",
+          "dark",
+          "😀",
+          "STRASSE"
+        ]
+      },
+      "extension": 6
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "rgb",
+          "dark",
+          "😀",
+          "strasse"
+        ]
+      },
+      "extension": 6,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          "\u001cclock\u001f",
+          "ΣΣ",
+          "STRASSE",
+          "Σς",
+          "İ",
+          "Straße"
+        ]
+      },
+      "extension": 7
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "clock",
+          "σσ",
+          "strasse",
+          "i̇"
+        ]
+      },
+      "extension": 7,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          "dark"
+        ]
+      },
+      "extension": 8
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "dark"
+        ]
+      },
+      "extension": 8,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          "Minimal"
+        ]
+      },
+      "extension": 9
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "minimal"
+        ]
+      },
+      "extension": 9,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          "Ꭰ",
+          "dark",
+          " RGB ",
+          "Minimal",
+          "ﬀ"
+        ]
+      },
+      "extension": 10
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "Ꭰ",
+          "dark",
+          "rgb",
+          "minimal",
+          "ff"
+        ]
+      },
+      "extension": 10,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          "Σς",
+          "😀",
+          "K",
+          "Straße",
+          "Ꭰ",
+          "ΣΣ",
+          "ꭰ",
+          "İ"
+        ]
+      },
+      "extension": 11
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "σσ",
+          "😀",
+          "k",
+          "strasse",
+          "Ꭰ",
+          "i̇"
+        ]
+      },
+      "extension": 11,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          "STRASSE",
+          " RGB ",
+          "\u001cclock\u001f"
+        ]
+      },
+      "extension": 12
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "strasse",
+          "rgb",
+          "clock"
+        ]
+      },
+      "extension": 12,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          "ꭰ",
+          "Straße",
+          "✦"
+        ]
+      },
+      "extension": 13
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "Ꭰ",
+          "strasse",
+          "✦"
+        ]
+      },
+      "extension": 13,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          "Σς",
+          "K",
+          "ΣΣ"
+        ]
+      },
+      "extension": 14
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "σσ",
+          "k"
+        ]
+      },
+      "extension": 14,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          "Minimal",
+          "STRASSE",
+          "İ",
+          "✦",
+          "Σς",
+          "\u001cclock\u001f",
+          "ΣΣ"
+        ]
+      },
+      "extension": 15
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "minimal",
+          "strasse",
+          "i̇",
+          "✦",
+          "σσ",
+          "clock"
+        ]
+      },
+      "extension": 15,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          "İ"
+        ]
+      },
+      "extension": 16
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "i̇"
+        ]
+      },
+      "extension": 16,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          "ﬀ",
+          "STRASSE",
+          " ",
+          "K",
+          "ΣΣ",
+          "\u001cclock\u001f",
+          "Ꭰ",
+          "Σς"
+        ]
+      },
+      "extension": 17
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "ff",
+          "strasse",
+          "k",
+          "σσ",
+          "clock",
+          "Ꭰ"
+        ]
+      },
+      "extension": 17,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          "Straße",
+          "Σς",
+          "✦",
+          " RGB ",
+          "İ"
+        ]
+      },
+      "extension": 18
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "strasse",
+          "σσ",
+          "✦",
+          "rgb",
+          "i̇"
+        ]
+      },
+      "extension": 18,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          "Ꭰ",
+          "Straße",
+          "Σς",
+          "ꭰ",
+          "Minimal",
+          "İ"
+        ]
+      },
+      "extension": 19
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "Ꭰ",
+          "strasse",
+          "σσ",
+          "minimal",
+          "i̇"
+        ]
+      },
+      "extension": 19,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          " ",
+          "K",
+          "\u001cclock\u001f"
+        ]
+      },
+      "extension": 20
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "k",
+          "clock"
+        ]
+      },
+      "extension": 20,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          "ΣΣ",
+          " ",
+          "STRASSE",
+          "Σς",
+          "Minimal",
+          "Ꭰ",
+          "\u001cclock\u001f"
+        ]
+      },
+      "extension": 21
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "σσ",
+          "strasse",
+          "minimal",
+          "Ꭰ",
+          "clock"
+        ]
+      },
+      "extension": 21,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          "✦",
+          "😀",
+          "ꭰ",
+          "K"
+        ]
+      },
+      "extension": 22
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "✦",
+          "😀",
+          "Ꭰ",
+          "k"
+        ]
+      },
+      "extension": 22,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          "ﬀ",
+          "STRASSE",
+          "Ꭰ",
+          " ",
+          "Straße"
+        ]
+      },
+      "extension": 23
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "ff",
+          "strasse",
+          "Ꭰ"
+        ]
+      },
+      "extension": 23,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": []
+      },
+      "extension": 24
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": []
+      },
+      "extension": 24,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          "ΣΣ"
+        ]
+      },
+      "extension": 25
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "σσ"
+        ]
+      },
+      "extension": 25,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          "✦",
+          "ꭰ"
+        ]
+      },
+      "extension": 26
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "✦",
+          "Ꭰ"
+        ]
+      },
+      "extension": 26,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          "dark"
+        ]
+      },
+      "extension": 27
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "dark"
+        ]
+      },
+      "extension": 27,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          "😀",
+          "Ꭰ",
+          "ΣΣ",
+          " ",
+          " RGB ",
+          "\u001cclock\u001f"
+        ]
+      },
+      "extension": 28
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "😀",
+          "Ꭰ",
+          "σσ",
+          "rgb",
+          "clock"
+        ]
+      },
+      "extension": 28,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          "Ꭰ"
+        ]
+      },
+      "extension": 29
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "Ꭰ"
+        ]
+      },
+      "extension": 29,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          "Σς",
+          "ΣΣ",
+          "K",
+          "STRASSE",
+          "ﬀ"
+        ]
+      },
+      "extension": 30
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "σσ",
+          "k",
+          "strasse",
+          "ff"
+        ]
+      },
+      "extension": 30,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": []
+      },
+      "extension": 31
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": []
+      },
+      "extension": 31,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          "İ",
+          "Ꭰ",
+          "Straße",
+          "\u001cclock\u001f"
+        ]
+      },
+      "extension": 32
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "i̇",
+          "Ꭰ",
+          "strasse",
+          "clock"
+        ]
+      },
+      "extension": 32,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          "K",
+          "STRASSE",
+          "İ",
+          "dark"
+        ]
+      },
+      "extension": 33
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "k",
+          "strasse",
+          "i̇",
+          "dark"
+        ]
+      },
+      "extension": 33,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          " RGB ",
+          "ꭰ"
+        ]
+      },
+      "extension": 34
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "rgb",
+          "Ꭰ"
+        ]
+      },
+      "extension": 34,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          " ",
+          " RGB ",
+          "Straße",
+          "İ",
+          "ΣΣ"
+        ]
+      },
+      "extension": 35
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "rgb",
+          "strasse",
+          "i̇",
+          "σσ"
+        ]
+      },
+      "extension": 35,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          "Straße",
+          "Σς",
+          "ꭰ"
+        ]
+      },
+      "extension": 36
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "strasse",
+          "σσ",
+          "Ꭰ"
+        ]
+      },
+      "extension": 36,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          "STRASSE"
+        ]
+      },
+      "extension": 37
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "strasse"
+        ]
+      },
+      "extension": 37,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          "STRASSE",
+          "dark",
+          "Ꭰ",
+          "😀",
+          " ",
+          "Minimal",
+          "ﬀ"
+        ]
+      },
+      "extension": 38
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "strasse",
+          "dark",
+          "Ꭰ",
+          "😀",
+          "minimal",
+          "ff"
+        ]
+      },
+      "extension": 38,
+      "schema_version": 1
+    }
+  },
+  {
+    "input": {
+      "favorites": [
+        "builtin:clock",
+        "user:example",
+        "builtin:clock"
+      ],
+      "tags": {
+        "user:example": [
+          "İ",
+          "ΣΣ",
+          "Ꭰ",
+          "ꭰ",
+          "K",
+          "Σς",
+          "✦",
+          "\u001cclock\u001f"
+        ]
+      },
+      "extension": 39
+    },
+    "expected": {
+      "favorites": [
+        "builtin:clock",
+        "user:example"
+      ],
+      "tags": {
+        "user:example": [
+          "i̇",
+          "σσ",
+          "Ꭰ",
+          "k",
+          "✦",
+          "clock"
+        ]
+      },
+      "extension": 39,
+      "schema_version": 1
+    }
+  }
+]

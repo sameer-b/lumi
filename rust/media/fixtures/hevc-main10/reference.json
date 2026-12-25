@@ -1,0 +1,1109 @@
+[
+  {
+    "container_rotation": 0,
+    "file": "basic.mkv",
+    "source_sha256": "903d2f46325c89a7eaec70c498595723062bca61295ac1f596694b10a9f429a7",
+    "width": 64,
+    "height": 64,
+    "display": [
+      64,
+      64
+    ],
+    "time_base": "1/1000",
+    "pts": [
+      0,
+      167,
+      333,
+      500,
+      667,
+      833
+    ],
+    "durations": [
+      167,
+      167,
+      167,
+      167,
+      167,
+      167
+    ],
+    "decoded_sha256": "22208f8cc83a86a378691b031e55d079d3f05836e89ef431fcfb34d017f587f2",
+    "prepared": {
+      "cfr": {
+        "bytes": 147456,
+        "sha256": "57256c7fefc63146e62b61a157e8f787f1c2008d9b6a70e771ca0b8d9631b512"
+      },
+      "preview": {
+        "bytes": 61440,
+        "sha256": "047c012efd5a5847f6d5d492a0cb2a9aba6d06ec94f5efbf92d6a711d0738a3d"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "70463aece053c38c75f7945be9671777442165984da805127d364477f36bca45"
+      },
+      "position": {
+        "bytes": 122880,
+        "sha256": "e4ca6dd56f7b034c76354f04dc9907f45e6cd6ba6374a52354f7e9f5f659ad54",
+        "scale": 0.75,
+        "offset": [
+          -13.25,
+          9.75
+        ]
+      },
+      "position_odd": {
+        "bytes": 122880,
+        "sha256": "7b03a7b8b90b6c23861a38931d71074ef1f8689571d02e62b8d44ea59aa85b1d",
+        "scale": 0.6,
+        "offset": [
+          -13.25,
+          9.75
+        ]
+      }
+    }
+  },
+  {
+    "container_rotation": 0,
+    "file": "basic.mp4",
+    "source_sha256": "4a5cfbc885fa0e4d285b91a1943306ef506ea5cf20892b2f1825b8d6c67b1b61",
+    "width": 64,
+    "height": 64,
+    "display": [
+      64,
+      64
+    ],
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "decoded_sha256": "22208f8cc83a86a378691b031e55d079d3f05836e89ef431fcfb34d017f587f2",
+    "prepared": {
+      "cfr": {
+        "bytes": 147456,
+        "sha256": "57256c7fefc63146e62b61a157e8f787f1c2008d9b6a70e771ca0b8d9631b512"
+      },
+      "preview": {
+        "bytes": 61440,
+        "sha256": "047c012efd5a5847f6d5d492a0cb2a9aba6d06ec94f5efbf92d6a711d0738a3d"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "70463aece053c38c75f7945be9671777442165984da805127d364477f36bca45"
+      },
+      "position": {
+        "bytes": 129024,
+        "sha256": "32ed44d61a705a6e0afcfcc827964dce4ba36d5865d0c03c0cf97aa4b34a6e93",
+        "scale": 0.75,
+        "offset": [
+          -13.25,
+          9.75
+        ]
+      },
+      "position_odd": {
+        "bytes": 129024,
+        "sha256": "7d768879271e725f96e891acbcac4cfd032b75682ee406fe608831056a28bf11",
+        "scale": 0.6,
+        "offset": [
+          -13.25,
+          9.75
+        ]
+      }
+    }
+  },
+  {
+    "container_rotation": 0,
+    "file": "bframes.mkv",
+    "source_sha256": "22a035a12f1fbc2fbbb6026a1346abeffcb1a76f2efc24302f67358b792f29ea",
+    "width": 128,
+    "height": 64,
+    "display": [
+      128,
+      64
+    ],
+    "time_base": "1/1000",
+    "pts": [
+      0,
+      42,
+      83,
+      125,
+      167,
+      208,
+      250,
+      292,
+      333,
+      375,
+      417,
+      458,
+      500,
+      542,
+      583,
+      625,
+      667,
+      708,
+      750,
+      792,
+      833,
+      875,
+      917,
+      958
+    ],
+    "durations": [
+      42,
+      42,
+      42,
+      42,
+      42,
+      42,
+      42,
+      42,
+      42,
+      42,
+      42,
+      42,
+      42,
+      42,
+      42,
+      42,
+      42,
+      42,
+      42,
+      42,
+      42,
+      42,
+      42,
+      42
+    ],
+    "decoded_sha256": "73d5cf5d112ced87216ea9e0b2c68cb45607f1f67ca5bd874124bf651eaef2e0",
+    "prepared": {
+      "cfr": {
+        "bytes": 294912,
+        "sha256": "03b09f6d4d2e488d99a23868886183e5ab76bbd1da209e50ace0b5758cbaeadf"
+      },
+      "preview": {
+        "bytes": 147456,
+        "sha256": "04cde98d8eac7efdf463a62d906aaf17d6a5a4433b81cb5d526408cfeb2d2c31"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "c64d80571711c0a47a0ba3b10fc8502f18dd166ebc8b331b42658bfdc78bd282"
+      },
+      "position": {
+        "bytes": 141312,
+        "sha256": "06b4ee62fdcdf2f7b718f34151615808d4b3d734334c79247ac6fda4d89ebdaa",
+        "scale": 0.75,
+        "offset": [
+          -13.25,
+          9.75
+        ]
+      },
+      "position_odd": {
+        "bytes": 141312,
+        "sha256": "564b18821cddcdc67bdd7644227f83eb74d2e8a7ec5ff2984e16c086cd2ebdf2",
+        "scale": 0.6,
+        "offset": [
+          -13.25,
+          9.75
+        ]
+      }
+    }
+  },
+  {
+    "container_rotation": 0,
+    "file": "bframes.mp4",
+    "source_sha256": "4814f61ed7002864cf6af408098661b7f8dd7188f3854ff78119d3c7aad0d62c",
+    "width": 128,
+    "height": 64,
+    "display": [
+      128,
+      64
+    ],
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      512,
+      1024,
+      1536,
+      2048,
+      2560,
+      3072,
+      3584,
+      4096,
+      4608,
+      5120,
+      5632,
+      6144,
+      6656,
+      7168,
+      7680,
+      8192,
+      8704,
+      9216,
+      9728,
+      10240,
+      10752,
+      11264,
+      11776
+    ],
+    "durations": [
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512
+    ],
+    "decoded_sha256": "73d5cf5d112ced87216ea9e0b2c68cb45607f1f67ca5bd874124bf651eaef2e0",
+    "prepared": {
+      "cfr": {
+        "bytes": 294912,
+        "sha256": "03b09f6d4d2e488d99a23868886183e5ab76bbd1da209e50ace0b5758cbaeadf"
+      },
+      "preview": {
+        "bytes": 147456,
+        "sha256": "04cde98d8eac7efdf463a62d906aaf17d6a5a4433b81cb5d526408cfeb2d2c31"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "c64d80571711c0a47a0ba3b10fc8502f18dd166ebc8b331b42658bfdc78bd282"
+      },
+      "position": {
+        "bytes": 147456,
+        "sha256": "4bd3d90267d9c8eba300f1d24eaa33496679f96488671a44d4b758b79b0f53f3",
+        "scale": 0.75,
+        "offset": [
+          -13.25,
+          9.75
+        ]
+      },
+      "position_odd": {
+        "bytes": 147456,
+        "sha256": "078955df602b358f581ffde93aec41191d8bc2a5accdf4903d35605b789846e6",
+        "scale": 0.6,
+        "offset": [
+          -13.25,
+          9.75
+        ]
+      }
+    }
+  },
+  {
+    "container_rotation": 0,
+    "file": "crop.mkv",
+    "source_sha256": "216f71b0a5d29463b64515317df607938bbf591a85d84d62a46959ae4f20f936",
+    "width": 96,
+    "height": 80,
+    "display": [
+      96,
+      80
+    ],
+    "time_base": "1/1000",
+    "pts": [
+      0,
+      167,
+      333,
+      500,
+      667,
+      833
+    ],
+    "durations": [
+      167,
+      167,
+      167,
+      167,
+      167,
+      167
+    ],
+    "decoded_sha256": "28add0ea4c2b12a6442c4207369c35fd3ccd719d0f837e64f5e9828cc8e4e0ec",
+    "prepared": {
+      "cfr": {
+        "bytes": 276480,
+        "sha256": "ad5f374783745f538936f17c91fd84ad6148ff4bd433bb11a121e71030d465fd"
+      },
+      "preview": {
+        "bytes": 115200,
+        "sha256": "dbdf5217db4576a9eb1ba3a96676b1ffaef26fbcc708b0d07cb42b9e49580c59"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "57675eb7971c9afa8bdb763d997e26185cd46f9ffbda1233e957b3018e801225"
+      },
+      "position": {
+        "bytes": 122880,
+        "sha256": "704f07cec972c3d735c9b9a20119f960b54ad83fc3ba5686890918247449a4e1",
+        "scale": 0.75,
+        "offset": [
+          -13.25,
+          9.75
+        ]
+      },
+      "position_odd": {
+        "bytes": 122880,
+        "sha256": "4aa83e0205fd1dd070fdb424bb3e193af9f96dad6a9d42353ed132346234298c",
+        "scale": 0.6,
+        "offset": [
+          -13.25,
+          9.75
+        ]
+      }
+    }
+  },
+  {
+    "container_rotation": 0,
+    "file": "crop.mp4",
+    "source_sha256": "00416a01e86d0087b20e48aff706a6873ead6076f645437a66f0746afa66c54b",
+    "width": 96,
+    "height": 80,
+    "display": [
+      96,
+      80
+    ],
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "decoded_sha256": "28add0ea4c2b12a6442c4207369c35fd3ccd719d0f837e64f5e9828cc8e4e0ec",
+    "prepared": {
+      "cfr": {
+        "bytes": 276480,
+        "sha256": "ad5f374783745f538936f17c91fd84ad6148ff4bd433bb11a121e71030d465fd"
+      },
+      "preview": {
+        "bytes": 115200,
+        "sha256": "dbdf5217db4576a9eb1ba3a96676b1ffaef26fbcc708b0d07cb42b9e49580c59"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "57675eb7971c9afa8bdb763d997e26185cd46f9ffbda1233e957b3018e801225"
+      },
+      "position": {
+        "bytes": 129024,
+        "sha256": "22baa4e47d1e0e784f3d5e7bfbb9706428d8e15dd32b1f9cce0a13eef93364a8",
+        "scale": 0.75,
+        "offset": [
+          -13.25,
+          9.75
+        ]
+      },
+      "position_odd": {
+        "bytes": 129024,
+        "sha256": "5a2c011073253dbc577ea2b6253176e4d6b02c422d5b489de8340fbb6e97bd37",
+        "scale": 0.6,
+        "offset": [
+          -13.25,
+          9.75
+        ]
+      }
+    }
+  },
+  {
+    "container_rotation": 0,
+    "file": "gradient.mkv",
+    "source_sha256": "6ea7276c1087b549775254c95c643b0cc4c2ec6d6d83ffae95a7236910ae51e5",
+    "width": 64,
+    "height": 64,
+    "display": [
+      64,
+      64
+    ],
+    "time_base": "1/1000",
+    "pts": [
+      0,
+      167,
+      333,
+      500,
+      667,
+      833
+    ],
+    "durations": [
+      167,
+      167,
+      167,
+      167,
+      167,
+      167
+    ],
+    "decoded_sha256": "f651a34424672517d2942fb236a9708ad98accfc0b9cded3d8c02b6146134ccf",
+    "prepared": {
+      "cfr": {
+        "bytes": 147456,
+        "sha256": "14990ac9cd9d71f623266e8cf63995953f9c70dc1864eb1cb4b0ad641f72f460"
+      },
+      "preview": {
+        "bytes": 61440,
+        "sha256": "585c090f86ed7cb41efc71912773f9425150aea0f870a155223886b066b5a107"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "dba82fb48003dde1d0b4f7067c994b8866ad37c2a6d99c44cccdb094acf3e165"
+      },
+      "position": {
+        "bytes": 122880,
+        "sha256": "1c1e2450d52017aa31842c323e5bd91c10f1bad0a9b0552b4e6b48ee991c571d",
+        "scale": 0.75,
+        "offset": [
+          -13.25,
+          9.75
+        ]
+      },
+      "position_odd": {
+        "bytes": 122880,
+        "sha256": "cd8e03adc994744b95668808305c6f9ea0b35ed512c03f9ca58bbe41dc47063d",
+        "scale": 0.6,
+        "offset": [
+          -13.25,
+          9.75
+        ]
+      }
+    }
+  },
+  {
+    "container_rotation": 0,
+    "file": "gradient.mp4",
+    "source_sha256": "80f4560ad7cb45f7b6a08fdf22a82528a18fa37fdd895f1a03d23783885d381f",
+    "width": 64,
+    "height": 64,
+    "display": [
+      64,
+      64
+    ],
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "decoded_sha256": "f651a34424672517d2942fb236a9708ad98accfc0b9cded3d8c02b6146134ccf",
+    "prepared": {
+      "cfr": {
+        "bytes": 147456,
+        "sha256": "14990ac9cd9d71f623266e8cf63995953f9c70dc1864eb1cb4b0ad641f72f460"
+      },
+      "preview": {
+        "bytes": 61440,
+        "sha256": "585c090f86ed7cb41efc71912773f9425150aea0f870a155223886b066b5a107"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "dba82fb48003dde1d0b4f7067c994b8866ad37c2a6d99c44cccdb094acf3e165"
+      },
+      "position": {
+        "bytes": 129024,
+        "sha256": "432e1f41eb45a3de8430560d7c6aabb03d1cc5affc3983ca7744798aac65259d",
+        "scale": 0.75,
+        "offset": [
+          -13.25,
+          9.75
+        ]
+      },
+      "position_odd": {
+        "bytes": 129024,
+        "sha256": "af4bd847fb0566e39cdac266ad941946d855f137ae3f56c1d330e4724dc65368",
+        "scale": 0.6,
+        "offset": [
+          -13.25,
+          9.75
+        ]
+      }
+    }
+  },
+  {
+    "container_rotation": 0,
+    "file": "hev1.mp4",
+    "source_sha256": "024b7cb81ceaab743f8cb4e9af3c85394da4ad9289b7468b106aa3eebab964e3",
+    "width": 64,
+    "height": 64,
+    "display": [
+      64,
+      64
+    ],
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "decoded_sha256": "22208f8cc83a86a378691b031e55d079d3f05836e89ef431fcfb34d017f587f2",
+    "prepared": {
+      "cfr": {
+        "bytes": 147456,
+        "sha256": "57256c7fefc63146e62b61a157e8f787f1c2008d9b6a70e771ca0b8d9631b512"
+      },
+      "preview": {
+        "bytes": 61440,
+        "sha256": "047c012efd5a5847f6d5d492a0cb2a9aba6d06ec94f5efbf92d6a711d0738a3d"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "70463aece053c38c75f7945be9671777442165984da805127d364477f36bca45"
+      },
+      "position": {
+        "bytes": 129024,
+        "sha256": "32ed44d61a705a6e0afcfcc827964dce4ba36d5865d0c03c0cf97aa4b34a6e93",
+        "scale": 0.75,
+        "offset": [
+          -13.25,
+          9.75
+        ]
+      },
+      "position_odd": {
+        "bytes": 129024,
+        "sha256": "7d768879271e725f96e891acbcac4cfd032b75682ee406fe608831056a28bf11",
+        "scale": 0.6,
+        "offset": [
+          -13.25,
+          9.75
+        ]
+      }
+    }
+  },
+  {
+    "container_rotation": 180,
+    "file": "rotate180.mp4",
+    "source_sha256": "8264974baef922461dcc7aeac3720cd04f12fc4b7f05b54f9190ed04376d43fd",
+    "width": 128,
+    "height": 64,
+    "display": [
+      128,
+      64
+    ],
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      512,
+      1024,
+      1536,
+      2048,
+      2560,
+      3072,
+      3584,
+      4096,
+      4608,
+      5120,
+      5632,
+      6144,
+      6656,
+      7168,
+      7680,
+      8192,
+      8704,
+      9216,
+      9728,
+      10240,
+      10752,
+      11264,
+      11776
+    ],
+    "durations": [
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512
+    ],
+    "decoded_sha256": "73d5cf5d112ced87216ea9e0b2c68cb45607f1f67ca5bd874124bf651eaef2e0",
+    "prepared": {
+      "cfr": {
+        "bytes": 294912,
+        "sha256": "f1fc328269c44eaaf99aba643c62bd2f165ca8d7e28ad887faffa3bec2e19691"
+      },
+      "preview": {
+        "bytes": 147456,
+        "sha256": "1ba192e6ae8c391104357cabd76a9bd17e6dc4007ca8b1770801f1dac8cb4d1a"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "316f58f8872f61392326ab9479c590fbcaa65e5d93a317003120f4e1d4c763be"
+      },
+      "position": {
+        "bytes": 147456,
+        "sha256": "fc6ed676fe9a0be34de1d2374bf40c531b58a46ba59df426750872e3f1271cab",
+        "scale": 0.75,
+        "offset": [
+          -13.25,
+          9.75
+        ]
+      },
+      "position_odd": {
+        "bytes": 147456,
+        "sha256": "1e5e19444418ed1199ddf2ba351c4c907400ff3fe7ac2c70b1612c1c3dd7a408",
+        "scale": 0.6,
+        "offset": [
+          -13.25,
+          9.75
+        ]
+      }
+    }
+  },
+  {
+    "container_rotation": 270,
+    "file": "rotate270.mp4",
+    "source_sha256": "b8bcfd4d90e0bbc78443f61ec5ac778005b58ce77ebf8e6dd1ac9a08f37b3ecb",
+    "width": 128,
+    "height": 64,
+    "display": [
+      64,
+      128
+    ],
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      512,
+      1024,
+      1536,
+      2048,
+      2560,
+      3072,
+      3584,
+      4096,
+      4608,
+      5120,
+      5632,
+      6144,
+      6656,
+      7168,
+      7680,
+      8192,
+      8704,
+      9216,
+      9728,
+      10240,
+      10752,
+      11264,
+      11776
+    ],
+    "durations": [
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512
+    ],
+    "decoded_sha256": "73d5cf5d112ced87216ea9e0b2c68cb45607f1f67ca5bd874124bf651eaef2e0",
+    "prepared": {
+      "cfr": {
+        "bytes": 294912,
+        "sha256": "1abb9f997a723f99e69911b38db821e44ca5dcebdadc54b6802e2bf086e86b3f"
+      },
+      "preview": {
+        "bytes": 147456,
+        "sha256": "9aaf03c5c9d67f085cdee79563103e65dd6b5b1f1b8f1a72da5afaed07ffcbcb"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "a0ee402f9b96d3d4823a9c9431f9ae2232c3f830e23e756bc2836bfa40718c21"
+      },
+      "position": {
+        "bytes": 147456,
+        "sha256": "ffcac59d157c0614dcd08f7a345d9ca2c3b441e368c643b10024b30fe3da08c1",
+        "scale": 0.75,
+        "offset": [
+          -13.25,
+          9.75
+        ]
+      },
+      "position_odd": {
+        "bytes": 147456,
+        "sha256": "f87583961650b2685371b028677812cd3a6312128316abf913918974fe93302e",
+        "scale": 0.6,
+        "offset": [
+          -13.25,
+          9.75
+        ]
+      }
+    }
+  },
+  {
+    "container_rotation": 90,
+    "file": "rotate90.mp4",
+    "source_sha256": "f7ea4d288e5ff7bbd9cbb79b11d4f6b511ae8226255c055ff76692b58bc172bd",
+    "width": 128,
+    "height": 64,
+    "display": [
+      64,
+      128
+    ],
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      512,
+      1024,
+      1536,
+      2048,
+      2560,
+      3072,
+      3584,
+      4096,
+      4608,
+      5120,
+      5632,
+      6144,
+      6656,
+      7168,
+      7680,
+      8192,
+      8704,
+      9216,
+      9728,
+      10240,
+      10752,
+      11264,
+      11776
+    ],
+    "durations": [
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512
+    ],
+    "decoded_sha256": "73d5cf5d112ced87216ea9e0b2c68cb45607f1f67ca5bd874124bf651eaef2e0",
+    "prepared": {
+      "cfr": {
+        "bytes": 294912,
+        "sha256": "bfa5b7a41cdb54b8c56ecdfcdfad76efeeed2e39fb5b8e4875a365286889ea39"
+      },
+      "preview": {
+        "bytes": 147456,
+        "sha256": "6a895cfb95cd089d6a5a0d350929c222b0d95027bce195bab540553978a83a0d"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "a4faf3f52616ba21700e2d643496fb09bd7b1bf9672649ae3c54831ad963613f"
+      },
+      "position": {
+        "bytes": 147456,
+        "sha256": "b5f71069df5f2236aec27cd4423537d9c99f00177562ef13306ec29175b55202",
+        "scale": 0.75,
+        "offset": [
+          -13.25,
+          9.75
+        ]
+      },
+      "position_odd": {
+        "bytes": 147456,
+        "sha256": "4f205eeb8f08947eb2757fcfa233d8b987305a18f6f4c4bb3839cffad9fc571a",
+        "scale": 0.6,
+        "offset": [
+          -13.25,
+          9.75
+        ]
+      }
+    }
+  },
+  {
+    "container_rotation": 0,
+    "file": "trimmed.mp4",
+    "source_sha256": "e72fc11eb17bd13e5e92d4d6218d10188474bc714e10153e570b99205562dd77",
+    "width": 128,
+    "height": 64,
+    "display": [
+      128,
+      64
+    ],
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      512,
+      1024,
+      1536,
+      2048,
+      2560,
+      3072,
+      3584,
+      4096,
+      4608,
+      5120,
+      5632,
+      6144,
+      8192
+    ],
+    "durations": [
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512,
+      512
+    ],
+    "decoded_sha256": "656790b80e4210fcf1e4b77a130c50d35f5036edd1a440d839e7c8732eb115b1",
+    "prepared": {
+      "cfr": {
+        "bytes": 208896,
+        "sha256": "1c5e745dad7b2f365babcde905b6ec80fe3410422cf4ab92ecd0b21e9276eb13"
+      },
+      "preview": {
+        "bytes": 98304,
+        "sha256": "77281a16ca24f454ee10818a93873ce43a6a2dd8920dcea82491125486e031ec"
+      },
+      "scaled": {
+        "bytes": 39168,
+        "sha256": "528d044d74a479307eb56e449d36ccab53eb2b5739e3181a52b81aefd2121045"
+      },
+      "position": {
+        "bytes": 104448,
+        "sha256": "3ab96c94fe145b622662dcc2a4333896beea5fdf2cef630004e37b9b0192b267",
+        "scale": 0.75,
+        "offset": [
+          -13.25,
+          9.75
+        ]
+      },
+      "position_odd": {
+        "bytes": 104448,
+        "sha256": "0d18f2dab7219687555e7f4f3f1d75033b38a6d9cd6d424e0a4a6812dcc54c45",
+        "scale": 0.6,
+        "offset": [
+          -13.25,
+          9.75
+        ]
+      }
+    }
+  },
+  {
+    "container_rotation": 0,
+    "file": "vfr.mkv",
+    "source_sha256": "f8577e8511522ca771b7b9dbc3ceb355ec8b915c273684aa81b60e00a3330d9e",
+    "width": 64,
+    "height": 64,
+    "display": [
+      64,
+      64
+    ],
+    "time_base": "1/1000",
+    "pts": [
+      0,
+      83,
+      250,
+      583,
+      917
+    ],
+    "durations": [
+      83,
+      167,
+      333,
+      333,
+      167
+    ],
+    "decoded_sha256": "9ffdb136dda6afae825a966437cc308d0d662876cd3eb27c660850bf62970d95",
+    "prepared": {
+      "cfr": {
+        "bytes": 159744,
+        "sha256": "830b8b98cc849d94a71b8a6b78815e40747d69d62e94aa0519f92e657d054bc5"
+      },
+      "preview": {
+        "bytes": 67584,
+        "sha256": "a05a796bb540a3fb0c25c7edc115167021f179911aa80ace2de1b069b418c1a3"
+      },
+      "scaled": {
+        "bytes": 59904,
+        "sha256": "00adb22dc7a180f4090e68390496b3cf57f3542c576da1268573f2f92b811e6e"
+      },
+      "position": {
+        "bytes": 141312,
+        "sha256": "746df75b17f4c37ef4a99ea734a102a1a30a9df9eb71f936a257dbecd60672ab",
+        "scale": 0.75,
+        "offset": [
+          -13.25,
+          9.75
+        ]
+      },
+      "position_odd": {
+        "bytes": 141312,
+        "sha256": "578d7dd58a738e702880db7a23d7cc52482fb8912722570ab32c35d2a8fcd78e",
+        "scale": 0.6,
+        "offset": [
+          -13.25,
+          9.75
+        ]
+      }
+    }
+  },
+  {
+    "container_rotation": 0,
+    "file": "vfr.mp4",
+    "source_sha256": "784bebb86a2688a69f43a14d6293845448cae4602711b072602358ad76509dbf",
+    "width": 64,
+    "height": 64,
+    "display": [
+      64,
+      64
+    ],
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      1024,
+      3072,
+      7168,
+      11264
+    ],
+    "durations": [
+      1024,
+      2048,
+      4096,
+      4096,
+      2048
+    ],
+    "decoded_sha256": "9ffdb136dda6afae825a966437cc308d0d662876cd3eb27c660850bf62970d95",
+    "prepared": {
+      "cfr": {
+        "bytes": 159744,
+        "sha256": "830b8b98cc849d94a71b8a6b78815e40747d69d62e94aa0519f92e657d054bc5"
+      },
+      "preview": {
+        "bytes": 67584,
+        "sha256": "a05a796bb540a3fb0c25c7edc115167021f179911aa80ace2de1b069b418c1a3"
+      },
+      "scaled": {
+        "bytes": 59904,
+        "sha256": "00adb22dc7a180f4090e68390496b3cf57f3542c576da1268573f2f92b811e6e"
+      },
+      "position": {
+        "bytes": 141312,
+        "sha256": "bf7547ab38b833aaaf9da2191bf4c14d142dd8b248159a21bfba1fc3680770d4",
+        "scale": 0.75,
+        "offset": [
+          -13.25,
+          9.75
+        ]
+      },
+      "position_odd": {
+        "bytes": 141312,
+        "sha256": "d95adb92b7b334ab4f247ad4d0e81429069cc634a3263d099b50c67b0b7cccb1",
+        "scale": 0.6,
+        "offset": [
+          -13.25,
+          9.75
+        ]
+      }
+    }
+  }
+]

@@ -1,0 +1,118 @@
+{
+  "clock": {
+    "id": "clock",
+    "label": "Clock",
+    "interval": 1.0,
+    "widgets": [
+      {
+        "type": "text",
+        "data": "clock.time",
+        "pos": [
+          240,
+          240
+        ],
+        "anchor": "center",
+        "size": 100,
+        "color": "#F0F4FA",
+        "plate": true
+      }
+    ]
+  },
+  "sysstats": {
+    "id": "sysstats",
+    "label": "System Stats",
+    "interval": 2.0,
+    "widgets": [
+      {
+        "type": "text",
+        "data": "cpu.load",
+        "format": "{value:.0f}{unit}",
+        "pos": [
+          240,
+          188
+        ],
+        "anchor": "center",
+        "size": 78,
+        "color": "#FF6CB4"
+      },
+      {
+        "type": "bar",
+        "data": "cpu.load",
+        "rect": [
+          150,
+          246,
+          180,
+          10
+        ],
+        "fg": "gradient",
+        "radius": 5
+      },
+      {
+        "type": "text",
+        "data": "cpu.temp",
+        "format": "{value:.0f}{unit}",
+        "pos": [
+          240,
+          296
+        ],
+        "anchor": "center",
+        "size": 30,
+        "color": "#FF8B7A"
+      },
+      {
+        "type": "bar",
+        "data": "mem.load",
+        "rect": [
+          150,
+          344,
+          180,
+          12
+        ],
+        "fg": "#5C8FFF",
+        "radius": 6
+      },
+      {
+        "type": "text",
+        "data": "mem.used",
+        "format": "{value:.1f}{unit}",
+        "pos": [
+          240,
+          372
+        ],
+        "anchor": "center",
+        "size": 18,
+        "color": "#6FD8FF"
+      }
+    ]
+  },
+  "analog": {
+    "id": "analog",
+    "label": "Analog Clock",
+    "interval": 1.0,
+    "widgets": [
+      {
+        "type": "analog",
+        "center": [
+          240,
+          240
+        ],
+        "radius": 196,
+        "tick": "#8A8A96",
+        "hand": "#F0F4FA",
+        "second": "#FF6CB4",
+        "hand_width": 5
+      },
+      {
+        "type": "text",
+        "data": "clock.date",
+        "pos": [
+          240,
+          372
+        ],
+        "anchor": "center",
+        "size": 22,
+        "color": "#8A8A96"
+      }
+    ]
+  }
+}

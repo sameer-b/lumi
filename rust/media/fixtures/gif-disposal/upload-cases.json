@@ -1,0 +1,302 @@
+[
+  {
+    "name": "disposal-1111-opaque",
+    "frames": 4,
+    "size": [
+      16,
+      12
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "disposal-1111-transparent",
+    "frames": 4,
+    "size": [
+      16,
+      12
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "disposal-1211-opaque",
+    "frames": 4,
+    "size": [
+      16,
+      12
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "disposal-1211-transparent",
+    "frames": 4,
+    "size": [
+      16,
+      12
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "disposal-1311-opaque",
+    "frames": 4,
+    "size": [
+      16,
+      12
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "disposal-1311-transparent",
+    "frames": 4,
+    "size": [
+      16,
+      12
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "disposal-2222-opaque",
+    "frames": 4,
+    "size": [
+      16,
+      12
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "disposal-2222-transparent",
+    "frames": 4,
+    "size": [
+      16,
+      12
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "disposal-3333-opaque",
+    "frames": 4,
+    "size": [
+      16,
+      12
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "disposal-3333-transparent",
+    "frames": 4,
+    "size": [
+      16,
+      12
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "disposal-1111-opaque-colored-background",
+    "frames": 4,
+    "size": [
+      16,
+      12
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "disposal-1111-opaque-partial-first",
+    "frames": 4,
+    "size": [
+      20,
+      16
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "disposal-1111-transparent-colored-background",
+    "frames": 4,
+    "size": [
+      16,
+      12
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "disposal-1111-transparent-partial-first",
+    "frames": 4,
+    "size": [
+      20,
+      16
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "disposal-1211-opaque-colored-background",
+    "frames": 4,
+    "size": [
+      16,
+      12
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "disposal-1211-opaque-partial-first",
+    "frames": 4,
+    "size": [
+      20,
+      16
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "disposal-1211-transparent-colored-background",
+    "frames": 4,
+    "size": [
+      16,
+      12
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "disposal-1211-transparent-partial-first",
+    "frames": 4,
+    "size": [
+      20,
+      16
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "disposal-1311-opaque-colored-background",
+    "frames": 4,
+    "size": [
+      16,
+      12
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "disposal-1311-opaque-partial-first",
+    "frames": 4,
+    "size": [
+      20,
+      16
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "disposal-1311-transparent-colored-background",
+    "frames": 4,
+    "size": [
+      16,
+      12
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "disposal-1311-transparent-partial-first",
+    "frames": 4,
+    "size": [
+      20,
+      16
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "disposal-2222-opaque-colored-background",
+    "frames": 4,
+    "size": [
+      16,
+      12
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "disposal-2222-opaque-partial-first",
+    "frames": 4,
+    "size": [
+      20,
+      16
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "disposal-2222-transparent-colored-background",
+    "frames": 4,
+    "size": [
+      16,
+      12
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "disposal-2222-transparent-partial-first",
+    "frames": 4,
+    "size": [
+      20,
+      16
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "disposal-3333-opaque-colored-background",
+    "frames": 4,
+    "size": [
+      16,
+      12
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "disposal-3333-opaque-partial-first",
+    "frames": 4,
+    "size": [
+      20,
+      16
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "disposal-3333-transparent-colored-background",
+    "frames": 4,
+    "size": [
+      16,
+      12
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  },
+  {
+    "name": "disposal-3333-transparent-partial-first",
+    "frames": 4,
+    "size": [
+      20,
+      16
+    ],
+    "position_frames": 3,
+    "maximum_open_chroma_error": 1
+  }
+]

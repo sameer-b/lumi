@@ -1,0 +1,2946 @@
+[
+  {
+    "file": "64x48-yuvj420p.mov",
+    "rotation": 0,
+    "width": 64,
+    "height": 48,
+    "format": "yuvj420p",
+    "tag": "jpeg",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "8d23f68caf0e84f5e5de9d41824c69f09c506cbbe2af23bf4be3bdc03525c3bd",
+    "decoded_sha256": "82abba6c6481ec894e6f0c900003de30c46588381d50b05fd3a0e3c3b64d25b6",
+    "decoded_bytes": 27648,
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "c81232554dc5ea2da68cc60cd04b95d2f89c679501814256e6eb9ea36dc133f4",
+        "filter": "scale=64:48"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "b439047ffcaa49022c829925c5bf4b4bf31ef3f1b48911fb0a6962a6185c3c52",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "94a83cdfcdb387fad63641f1c86c2ac08821a507d4d04db5771a6fba686fed49",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "64x48-yuvj420p.mp4",
+    "rotation": 0,
+    "width": 64,
+    "height": 48,
+    "format": "yuvj420p",
+    "tag": "mp4v",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "1868ad1bbbec924184bc780cfb988c7b4fe4d81924fe72f081b721f4c5a73ece",
+    "decoded_sha256": "82abba6c6481ec894e6f0c900003de30c46588381d50b05fd3a0e3c3b64d25b6",
+    "decoded_bytes": 27648,
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "c81232554dc5ea2da68cc60cd04b95d2f89c679501814256e6eb9ea36dc133f4",
+        "filter": "scale=64:48"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "b439047ffcaa49022c829925c5bf4b4bf31ef3f1b48911fb0a6962a6185c3c52",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "94a83cdfcdb387fad63641f1c86c2ac08821a507d4d04db5771a6fba686fed49",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "64x48-yuvj422p.mov",
+    "rotation": 0,
+    "width": 64,
+    "height": 48,
+    "format": "yuvj422p",
+    "tag": "jpeg",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "96df41b97581913080ce9a97bfe71469d5cf0b46629a34fdb57522e4a2963df6",
+    "decoded_sha256": "bc95eb06edceeaff9ea99e38d20cf75088ac7fbd202f5ccae97746d3e5cd39c6",
+    "decoded_bytes": 36864,
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "ea22e1d343859f61fa962e0fdf74e13a46ec5b05210b6f05c4c8ecb27387e464",
+        "filter": "scale=64:48"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "b6c0ad8f23745017480251b01bec5fd8a902677b89d308a1059640827a87aeb4",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "3e39858e12965af3f0550a5d7b4855f500554c3f3a2ca1bedbd67e63bac1d871",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "64x48-yuvj422p.mp4",
+    "rotation": 0,
+    "width": 64,
+    "height": 48,
+    "format": "yuvj422p",
+    "tag": "mp4v",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "87f62f4cf054de700b1c5013cb73c30a260d97ceef634c9f1cf2bf6bd0445d94",
+    "decoded_sha256": "bc95eb06edceeaff9ea99e38d20cf75088ac7fbd202f5ccae97746d3e5cd39c6",
+    "decoded_bytes": 36864,
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "ea22e1d343859f61fa962e0fdf74e13a46ec5b05210b6f05c4c8ecb27387e464",
+        "filter": "scale=64:48"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "b6c0ad8f23745017480251b01bec5fd8a902677b89d308a1059640827a87aeb4",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "3e39858e12965af3f0550a5d7b4855f500554c3f3a2ca1bedbd67e63bac1d871",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "64x48-yuvj444p.mov",
+    "rotation": 0,
+    "width": 64,
+    "height": 48,
+    "format": "yuvj444p",
+    "tag": "jpeg",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "925d5c61c0100c067d5a944cae7656dea91e1cc9b4ae4ee0ffca5edb6b12bed2",
+    "decoded_sha256": "95d8ded7ce1daa8831ecd934e70701f99d1998df7734a3031bb08c81368c93ad",
+    "decoded_bytes": 55296,
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "791239ac899fdca20053e3e13e17a3647ed02d785a516cda84dcf6bb17b0bcff",
+        "filter": "scale=64:48"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "178df1cf5ea8a768f073d2c776e40cc6ab837f62105aed48972eed7641a6e1b0",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "2d0599b4e59662d0097061c9b65f400115265fca3e692891bd21c6c67a3f105b",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "left",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "64x48-yuvj444p.mp4",
+    "rotation": 0,
+    "width": 64,
+    "height": 48,
+    "format": "yuvj444p",
+    "tag": "mp4v",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "39a63e2cbb5e55ac2aacee72240919e674b500cf4ca80ffa64c16d5ed9525ea5",
+    "decoded_sha256": "95d8ded7ce1daa8831ecd934e70701f99d1998df7734a3031bb08c81368c93ad",
+    "decoded_bytes": 55296,
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "791239ac899fdca20053e3e13e17a3647ed02d785a516cda84dcf6bb17b0bcff",
+        "filter": "scale=64:48"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "178df1cf5ea8a768f073d2c776e40cc6ab837f62105aed48972eed7641a6e1b0",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "2d0599b4e59662d0097061c9b65f400115265fca3e692891bd21c6c67a3f105b",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "left",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "65x49-yuvj420p.mov",
+    "rotation": 0,
+    "width": 65,
+    "height": 49,
+    "format": "yuvj420p",
+    "tag": "jpeg",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "8335e9d422f6f31c6b7865fc40acd5e8fbe8362d65c52bcc960ee49e0bf91428",
+    "decoded_sha256": "b12524e94af1b92200479db89202b7facb9d35b0bd9907d1192b46857848abf1",
+    "decoded_bytes": 29010,
+    "prepared": {
+      "cfr": {
+        "bytes": 116040,
+        "sha256": "be4fdbf849749716751d73210fd2deab9954ef78316092c6e39d74eba3d8a1ef",
+        "filter": "scale=65:49"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "ecea47144e8dc16b575326a0e3a5d65d84651a36aeea14c2f89d735fec8b5e7f",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "ca8a8742d12fd1f7f27530825c0d8e749e67ad2fc094fcd02bdb8ee6d94cec13",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "65x49-yuvj420p.mp4",
+    "rotation": 0,
+    "width": 65,
+    "height": 49,
+    "format": "yuvj420p",
+    "tag": "mp4v",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "56730f076b933ca8681afaaa3504ed4041aedfbab15aae5916f2ebd24fb1dce6",
+    "decoded_sha256": "b12524e94af1b92200479db89202b7facb9d35b0bd9907d1192b46857848abf1",
+    "decoded_bytes": 29010,
+    "prepared": {
+      "cfr": {
+        "bytes": 116040,
+        "sha256": "be4fdbf849749716751d73210fd2deab9954ef78316092c6e39d74eba3d8a1ef",
+        "filter": "scale=65:49"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "ecea47144e8dc16b575326a0e3a5d65d84651a36aeea14c2f89d735fec8b5e7f",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "ca8a8742d12fd1f7f27530825c0d8e749e67ad2fc094fcd02bdb8ee6d94cec13",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "65x49-yuvj422p.mov",
+    "rotation": 0,
+    "width": 65,
+    "height": 49,
+    "format": "yuvj422p",
+    "tag": "jpeg",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "56e1f9cbb9de0a4d45742faa5d364fee9c63680ea4155e3dc04cbeaef771987b",
+    "decoded_sha256": "b44324c8bfc94b1e38742ce89eb8dad6d9bd68147890d1edc19f9ad80a14a57f",
+    "decoded_bytes": 38514,
+    "prepared": {
+      "cfr": {
+        "bytes": 116040,
+        "sha256": "e128b0f77e8ec3eea105b35f9853fff8a4369a7887e54fec69383bbcfccf2cea",
+        "filter": "scale=65:49"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "7e85c2e104525cb28216731dfd26da887bf097133bbec58193774adb0a4e61fd",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "fdea7d92dd8a4308418259c2e286d34800a8d3a4631eae304f613c5606f8a63c",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "65x49-yuvj422p.mp4",
+    "rotation": 0,
+    "width": 65,
+    "height": 49,
+    "format": "yuvj422p",
+    "tag": "mp4v",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "fab18c3e254fa8b535823141abea853da302d93eb35a829f74239e19548cc196",
+    "decoded_sha256": "b44324c8bfc94b1e38742ce89eb8dad6d9bd68147890d1edc19f9ad80a14a57f",
+    "decoded_bytes": 38514,
+    "prepared": {
+      "cfr": {
+        "bytes": 116040,
+        "sha256": "e128b0f77e8ec3eea105b35f9853fff8a4369a7887e54fec69383bbcfccf2cea",
+        "filter": "scale=65:49"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "7e85c2e104525cb28216731dfd26da887bf097133bbec58193774adb0a4e61fd",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "fdea7d92dd8a4308418259c2e286d34800a8d3a4631eae304f613c5606f8a63c",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "65x49-yuvj444p.mov",
+    "rotation": 0,
+    "width": 65,
+    "height": 49,
+    "format": "yuvj444p",
+    "tag": "jpeg",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "85ceeedd0c4678a3411b787bb07e707bad2122bec60d631ac0a0c16c9b15de1a",
+    "decoded_sha256": "22f1cf7217ceeba6a16fb12c086b0237571093ea14f2ab7e231174287bb5b709",
+    "decoded_bytes": 57330,
+    "prepared": {
+      "cfr": {
+        "bytes": 116040,
+        "sha256": "253e8950b38fc6afff849f361899bc8def51ed0302c5cf76ccc071791642aef0",
+        "filter": "scale=65:49"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "f05050da3e7552450843e823869f2187dbec3c71d567b874ab629bacd6080ba8",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "70384f963c7893bf86d7125acc6cfe77849c5b07231023a8484bfedd28cdf707",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "left",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "65x49-yuvj444p.mp4",
+    "rotation": 0,
+    "width": 65,
+    "height": 49,
+    "format": "yuvj444p",
+    "tag": "mp4v",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "5beb226114859a9434c4857c2cfaa7905b5d901a193642a0727dbb176a29e2ea",
+    "decoded_sha256": "22f1cf7217ceeba6a16fb12c086b0237571093ea14f2ab7e231174287bb5b709",
+    "decoded_bytes": 57330,
+    "prepared": {
+      "cfr": {
+        "bytes": 116040,
+        "sha256": "253e8950b38fc6afff849f361899bc8def51ed0302c5cf76ccc071791642aef0",
+        "filter": "scale=65:49"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "f05050da3e7552450843e823869f2187dbec3c71d567b874ab629bacd6080ba8",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "70384f963c7893bf86d7125acc6cfe77849c5b07231023a8484bfedd28cdf707",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "left",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "66x50-yuvj420p.mov",
+    "rotation": 0,
+    "width": 66,
+    "height": 50,
+    "format": "yuvj420p",
+    "tag": "jpeg",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "f29bbe4703dbd472d289558b3e82c32e286ffb7350d0b9127897422e6e037838",
+    "decoded_sha256": "b20d6261a528e8093a540915b70d9f1db0145b51e9994418b0d488ca696fb016",
+    "decoded_bytes": 29700,
+    "prepared": {
+      "cfr": {
+        "bytes": 118800,
+        "sha256": "609c48d4f28e96b50af4e9dc15ecc9619667d40bea58f9c46d4d1892ff8778af",
+        "filter": "scale=66:50"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "7ed66d0d4eebcb20367cf090bd682f9deb1dc9e09bd71d1b16e13a400322c941",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "622eb95c8e8bebdc6594a25bfca838c64583b8fd28eddbfed02cb5e24b041a38",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "66x50-yuvj420p.mp4",
+    "rotation": 0,
+    "width": 66,
+    "height": 50,
+    "format": "yuvj420p",
+    "tag": "mp4v",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "a4977f7d33bd3218379ea2898e6feb73beae46a43ccc11972d111950d280d036",
+    "decoded_sha256": "b20d6261a528e8093a540915b70d9f1db0145b51e9994418b0d488ca696fb016",
+    "decoded_bytes": 29700,
+    "prepared": {
+      "cfr": {
+        "bytes": 118800,
+        "sha256": "609c48d4f28e96b50af4e9dc15ecc9619667d40bea58f9c46d4d1892ff8778af",
+        "filter": "scale=66:50"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "7ed66d0d4eebcb20367cf090bd682f9deb1dc9e09bd71d1b16e13a400322c941",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "622eb95c8e8bebdc6594a25bfca838c64583b8fd28eddbfed02cb5e24b041a38",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "66x50-yuvj422p.mov",
+    "rotation": 0,
+    "width": 66,
+    "height": 50,
+    "format": "yuvj422p",
+    "tag": "jpeg",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "201bfd766a79ce5eea4f108e0c3f65caf421b5adf3e1dab9f4788cab37d217d1",
+    "decoded_sha256": "ca95932f24d0bff106fabd6783d16d80c306e8d981d9b204ada0df8dbdf74804",
+    "decoded_bytes": 39600,
+    "prepared": {
+      "cfr": {
+        "bytes": 118800,
+        "sha256": "ca66e1f918e97f8bd7e88963e023e5c090f1ebb6f486c211b0498c6a09f35eb6",
+        "filter": "scale=66:50"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "5daa33f134b15471e1d84493b3b2519ad5cd2d451ee3de6fd946050722e7a097",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "f7e372fcb18ac8b81383e48b7c02e97b9241a2daccf173fb7d42e8ecac29fe9d",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "66x50-yuvj422p.mp4",
+    "rotation": 0,
+    "width": 66,
+    "height": 50,
+    "format": "yuvj422p",
+    "tag": "mp4v",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "90ae368ba20e5d78351908e0268a6aeee957ceb6c75ff0fe4e0aa28a5a12bee1",
+    "decoded_sha256": "ca95932f24d0bff106fabd6783d16d80c306e8d981d9b204ada0df8dbdf74804",
+    "decoded_bytes": 39600,
+    "prepared": {
+      "cfr": {
+        "bytes": 118800,
+        "sha256": "ca66e1f918e97f8bd7e88963e023e5c090f1ebb6f486c211b0498c6a09f35eb6",
+        "filter": "scale=66:50"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "5daa33f134b15471e1d84493b3b2519ad5cd2d451ee3de6fd946050722e7a097",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "f7e372fcb18ac8b81383e48b7c02e97b9241a2daccf173fb7d42e8ecac29fe9d",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "66x50-yuvj444p.mov",
+    "rotation": 0,
+    "width": 66,
+    "height": 50,
+    "format": "yuvj444p",
+    "tag": "jpeg",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "ec43499c46f9b1e8e375c430cea1b9b5d1e220662b58161806c047741101fc38",
+    "decoded_sha256": "a383aa2583329398a905bcc0a02b10819d9c4fd9ae6e5525a64d83b6e1ad3c9e",
+    "decoded_bytes": 59400,
+    "prepared": {
+      "cfr": {
+        "bytes": 118800,
+        "sha256": "3771e4e74287f55408fe9b99b41eaf811c1b21c345f7181e63dcdf822139c8e8",
+        "filter": "scale=66:50"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "ee0753e50d9ede2302988015df9dbf159cf98a7511e71904b8f461362a58e25e",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "5f4393854c24653456a447e2798f6d5efb5d37394ed79dbcd8e336b77b75ad40",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "left",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "66x50-yuvj444p.mp4",
+    "rotation": 0,
+    "width": 66,
+    "height": 50,
+    "format": "yuvj444p",
+    "tag": "mp4v",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "f784f155bd4b319925616c522bf0ac1eac3278f69621a00b1685a9d6ffc8057a",
+    "decoded_sha256": "a383aa2583329398a905bcc0a02b10819d9c4fd9ae6e5525a64d83b6e1ad3c9e",
+    "decoded_bytes": 59400,
+    "prepared": {
+      "cfr": {
+        "bytes": 118800,
+        "sha256": "3771e4e74287f55408fe9b99b41eaf811c1b21c345f7181e63dcdf822139c8e8",
+        "filter": "scale=66:50"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "ee0753e50d9ede2302988015df9dbf159cf98a7511e71904b8f461362a58e25e",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "5f4393854c24653456a447e2798f6d5efb5d37394ed79dbcd8e336b77b75ad40",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "left",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "96x80-yuvj420p.mov",
+    "rotation": 0,
+    "width": 96,
+    "height": 80,
+    "format": "yuvj420p",
+    "tag": "jpeg",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "9aeedc792d8be24eebfb1390c2b31149d637fdf0f082f92f8a0107079390b0dc",
+    "decoded_sha256": "e9cc3fa1f8f102e488e14713b9b3dbe5bb296cb869da43029ad4b25395387b45",
+    "decoded_bytes": 69120,
+    "prepared": {
+      "cfr": {
+        "bytes": 276480,
+        "sha256": "a27c71f3464b1ce28a072e34d2a3c455e13d74c85202d4944bca1a17acfe2270",
+        "filter": "scale=96:80"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "c2de8bd5c5a589b049a3d15e500dee37e4ab48b9659a0f71ce1d54b48726c89b",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "40685fc6d6e6bb4853e9b25b7800dc9eaf9afe398082ddedf9e3856fa9248b16",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "96x80-yuvj420p.mp4",
+    "rotation": 0,
+    "width": 96,
+    "height": 80,
+    "format": "yuvj420p",
+    "tag": "mp4v",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "98aed44b9491e0611dd50b090e2f82667835b4b12ee014b864d560a8a3ed23b8",
+    "decoded_sha256": "e9cc3fa1f8f102e488e14713b9b3dbe5bb296cb869da43029ad4b25395387b45",
+    "decoded_bytes": 69120,
+    "prepared": {
+      "cfr": {
+        "bytes": 276480,
+        "sha256": "a27c71f3464b1ce28a072e34d2a3c455e13d74c85202d4944bca1a17acfe2270",
+        "filter": "scale=96:80"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "c2de8bd5c5a589b049a3d15e500dee37e4ab48b9659a0f71ce1d54b48726c89b",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "40685fc6d6e6bb4853e9b25b7800dc9eaf9afe398082ddedf9e3856fa9248b16",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "96x80-yuvj422p.mov",
+    "rotation": 0,
+    "width": 96,
+    "height": 80,
+    "format": "yuvj422p",
+    "tag": "jpeg",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "0264b62acdd8a74db980f11d44cbbb40e47fe67f305385daa03c1a586b0ccb41",
+    "decoded_sha256": "7b6f838c7419e0da1f1a065f34ba11d3027ac3c344a87ad00f18f822e9cdbadf",
+    "decoded_bytes": 92160,
+    "prepared": {
+      "cfr": {
+        "bytes": 276480,
+        "sha256": "d97c8872a2a7358cbef6c6c87176e1366190dd972ca8238d28824db55421295f",
+        "filter": "scale=96:80"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "b75bd333bfd63705ff6b08ec87552dbc8419431cff0dc99d84ddca9903b1efb5",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "f84824f766a1c2e596eef1c701b438223ef302b9f3d5fa479b9daa3240012ada",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "96x80-yuvj422p.mp4",
+    "rotation": 0,
+    "width": 96,
+    "height": 80,
+    "format": "yuvj422p",
+    "tag": "mp4v",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "f26aca42a07c79e7ca521963a19846ec2f127881e8c7b15a812f962f952312e2",
+    "decoded_sha256": "7b6f838c7419e0da1f1a065f34ba11d3027ac3c344a87ad00f18f822e9cdbadf",
+    "decoded_bytes": 92160,
+    "prepared": {
+      "cfr": {
+        "bytes": 276480,
+        "sha256": "d97c8872a2a7358cbef6c6c87176e1366190dd972ca8238d28824db55421295f",
+        "filter": "scale=96:80"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "b75bd333bfd63705ff6b08ec87552dbc8419431cff0dc99d84ddca9903b1efb5",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "f84824f766a1c2e596eef1c701b438223ef302b9f3d5fa479b9daa3240012ada",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "96x80-yuvj444p.mov",
+    "rotation": 0,
+    "width": 96,
+    "height": 80,
+    "format": "yuvj444p",
+    "tag": "jpeg",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "3f1b42008e2160993eac7920a739f6eedb1acdcce0f8e2fa0329a3f6cb7ae132",
+    "decoded_sha256": "9d2a79f4de8818bb352a2012336012f7cbeca8337fe02fb354ca79042aa550d7",
+    "decoded_bytes": 138240,
+    "prepared": {
+      "cfr": {
+        "bytes": 276480,
+        "sha256": "068910140a715d299d1706f11354e727dd924a55805bed47c357d60aa97b0af6",
+        "filter": "scale=96:80"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "6a35ed6faa19aef9f362aa0c80f484ac8864c862dc7117bd080c37073831a061",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "822269bf78941aa2bccda0162091d788a2b8e8fa216aee2b9a12182c3cea3512",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "left",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "96x80-yuvj444p.mp4",
+    "rotation": 0,
+    "width": 96,
+    "height": 80,
+    "format": "yuvj444p",
+    "tag": "mp4v",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "d38ed156b24a75e2ff1d80dafa23778485358efb2f0ff95e74d688f3075d058f",
+    "decoded_sha256": "9d2a79f4de8818bb352a2012336012f7cbeca8337fe02fb354ca79042aa550d7",
+    "decoded_bytes": 138240,
+    "prepared": {
+      "cfr": {
+        "bytes": 276480,
+        "sha256": "068910140a715d299d1706f11354e727dd924a55805bed47c357d60aa97b0af6",
+        "filter": "scale=96:80"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "6a35ed6faa19aef9f362aa0c80f484ac8864c862dc7117bd080c37073831a061",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "822269bf78941aa2bccda0162091d788a2b8e8fa216aee2b9a12182c3cea3512",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "left",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "audio-first.mov",
+    "rotation": 0,
+    "width": 64,
+    "height": 48,
+    "format": "yuvj422p",
+    "tag": "jpeg",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "bf26d70153f97ceacf380b72ff13979b52c0042e81e207b8d6e5750ee64fda9e",
+    "decoded_sha256": "bc95eb06edceeaff9ea99e38d20cf75088ac7fbd202f5ccae97746d3e5cd39c6",
+    "decoded_bytes": 36864,
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "ea22e1d343859f61fa962e0fdf74e13a46ec5b05210b6f05c4c8ecb27387e464",
+        "filter": "scale=64:48"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "b6c0ad8f23745017480251b01bec5fd8a902677b89d308a1059640827a87aeb4",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "3e39858e12965af3f0550a5d7b4855f500554c3f3a2ca1bedbd67e63bac1d871",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "audio-first.mp4",
+    "rotation": 0,
+    "width": 64,
+    "height": 48,
+    "format": "yuvj422p",
+    "tag": "mp4v",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "02c1cc070290544bc1d35a0f69cb7877172232b79cf61e0d16b6ae7244e31383",
+    "decoded_sha256": "bc95eb06edceeaff9ea99e38d20cf75088ac7fbd202f5ccae97746d3e5cd39c6",
+    "decoded_bytes": 36864,
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "ea22e1d343859f61fa962e0fdf74e13a46ec5b05210b6f05c4c8ecb27387e464",
+        "filter": "scale=64:48"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "b6c0ad8f23745017480251b01bec5fd8a902677b89d308a1059640827a87aeb4",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "3e39858e12965af3f0550a5d7b4855f500554c3f3a2ca1bedbd67e63bac1d871",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "large-422-90.mov",
+    "rotation": 90,
+    "width": 3072,
+    "height": 1536,
+    "format": "yuvj422p",
+    "tag": "jpeg",
+    "time_base": "1/12288",
+    "pts": [
+      0
+    ],
+    "durations": [
+      2048
+    ],
+    "source_sha256": "e0697c4f884b5b7d185c1f01d7cfdf678c6cd9e6be147eee28bd334070f66726",
+    "decoded_sha256": "89b46cd6445cfc46bb8181cebbc3fe26459fef52a52cebfb0ff65ad3695c54e0",
+    "decoded_bytes": 9437184,
+    "prepared": {
+      "cfr": {
+        "bytes": 28311552,
+        "sha256": "6e103867e1a9a6bbd6f12c9e382c1eda76856ca606ea161e174b0997579672ec",
+        "filter": "scale=1536:3072"
+      },
+      "scaled": {
+        "bytes": 147456,
+        "sha256": "8b0f7f49a7f441608937168002da1c78d90136309875d489412d1aff9acf4edc",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 6144,
+        "sha256": "ce381dced98f6cb518424474907bf806869692b1e5a40b325f753681c151b01c",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      128,
+      192
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "leading-gap.mov",
+    "rotation": 0,
+    "width": 64,
+    "height": 48,
+    "format": "yuvj420p",
+    "tag": "jpeg",
+    "time_base": "1/12288",
+    "pts": [
+      3072,
+      5120,
+      7168,
+      9216,
+      11264,
+      13312
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "16aac599781b941dd411b0c20a280425e04079f9758059ad1dad2b3966a957de",
+    "decoded_sha256": "82abba6c6481ec894e6f0c900003de30c46588381d50b05fd3a0e3c3b64d25b6",
+    "decoded_bytes": 27648,
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "c81232554dc5ea2da68cc60cd04b95d2f89c679501814256e6eb9ea36dc133f4",
+        "filter": "scale=64:48"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "b439047ffcaa49022c829925c5bf4b4bf31ef3f1b48911fb0a6962a6185c3c52",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "94a83cdfcdb387fad63641f1c86c2ac08821a507d4d04db5771a6fba686fed49",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "leading-gap.mp4",
+    "rotation": 0,
+    "width": 64,
+    "height": 48,
+    "format": "yuvj420p",
+    "tag": "mp4v",
+    "time_base": "1/12288",
+    "pts": [
+      3072,
+      5120,
+      7168,
+      9216,
+      11264,
+      13312
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "7a556fb4e3510836715b5ed3dbd5f3a1cf83a67732fca391158d6ceabb995c2e",
+    "decoded_sha256": "82abba6c6481ec894e6f0c900003de30c46588381d50b05fd3a0e3c3b64d25b6",
+    "decoded_bytes": 27648,
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "c81232554dc5ea2da68cc60cd04b95d2f89c679501814256e6eb9ea36dc133f4",
+        "filter": "scale=64:48"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "b439047ffcaa49022c829925c5bf4b4bf31ef3f1b48911fb0a6962a6185c3c52",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "94a83cdfcdb387fad63641f1c86c2ac08821a507d4d04db5771a6fba686fed49",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "rotate-420-180.mov",
+    "rotation": 180,
+    "width": 64,
+    "height": 48,
+    "format": "yuvj420p",
+    "tag": "jpeg",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "4d14c5c528990dcff90c46b1214baf639d22b6e34dcddcea8a69c39102e32a03",
+    "decoded_sha256": "82abba6c6481ec894e6f0c900003de30c46588381d50b05fd3a0e3c3b64d25b6",
+    "decoded_bytes": 27648,
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "bf30ae279f5d40a43aab873be273dbaef206794e4d765e8bc2ab74a5c554ed68",
+        "filter": "scale=64:48"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "356dbcbdd420726e87b1fccf482708593ad260edc390b91d44983f80dbcb624a",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "4e1c07faef9d39700304fe5c77a62779eb43ee285673741ebf4776bbbc043b37",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "rotate-420-180.mp4",
+    "rotation": 180,
+    "width": 64,
+    "height": 48,
+    "format": "yuvj420p",
+    "tag": "mp4v",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "0bf8b9981a590da3cf2d7660d8cf53569f2725b4eb07ef0d6c8f851f458c8967",
+    "decoded_sha256": "82abba6c6481ec894e6f0c900003de30c46588381d50b05fd3a0e3c3b64d25b6",
+    "decoded_bytes": 27648,
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "bf30ae279f5d40a43aab873be273dbaef206794e4d765e8bc2ab74a5c554ed68",
+        "filter": "scale=64:48"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "356dbcbdd420726e87b1fccf482708593ad260edc390b91d44983f80dbcb624a",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "4e1c07faef9d39700304fe5c77a62779eb43ee285673741ebf4776bbbc043b37",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "rotate-420-270.mov",
+    "rotation": 270,
+    "width": 64,
+    "height": 48,
+    "format": "yuvj420p",
+    "tag": "jpeg",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "535684b220adfa0443d165ab3411aac3ec6c3daef5c948e90900b8c03ee30ea1",
+    "decoded_sha256": "82abba6c6481ec894e6f0c900003de30c46588381d50b05fd3a0e3c3b64d25b6",
+    "decoded_bytes": 27648,
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "611205c2a1da6e209bba01a0ac160a31281d6a2f8c3d8f57d516c50d43752a24",
+        "filter": "scale=48:64"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "94889a4e17626c3d35af47a7ea4868ee0b9d44fcb8b05c60543abcc6f4fba95f",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "ffea78420647d36a7651838477b4f32cd78e903da42394b4e35c591d9e0d3e18",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "rotate-420-270.mp4",
+    "rotation": 270,
+    "width": 64,
+    "height": 48,
+    "format": "yuvj420p",
+    "tag": "mp4v",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "e54d5dfeda6ee4d7e24864fe9a4737fef8978d589f2a3ff8a3c8a0ca8f3d93c1",
+    "decoded_sha256": "82abba6c6481ec894e6f0c900003de30c46588381d50b05fd3a0e3c3b64d25b6",
+    "decoded_bytes": 27648,
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "611205c2a1da6e209bba01a0ac160a31281d6a2f8c3d8f57d516c50d43752a24",
+        "filter": "scale=48:64"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "94889a4e17626c3d35af47a7ea4868ee0b9d44fcb8b05c60543abcc6f4fba95f",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "ffea78420647d36a7651838477b4f32cd78e903da42394b4e35c591d9e0d3e18",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "rotate-420-90.mov",
+    "rotation": 90,
+    "width": 64,
+    "height": 48,
+    "format": "yuvj420p",
+    "tag": "jpeg",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "096b119191e70c30df1f39d7066a3393ee461ad14e20e0eb3ddceea32b840f6f",
+    "decoded_sha256": "82abba6c6481ec894e6f0c900003de30c46588381d50b05fd3a0e3c3b64d25b6",
+    "decoded_bytes": 27648,
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "ccf81565d1dc45099ec85a777406706a4873ac21fd5e6be54af14871f0ec4e81",
+        "filter": "scale=48:64"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "a6706701e0070cc5da5a3e61af08087b9b6b7733e5a2fbee6dd61f68083787db",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "84c7e59636f34e2f7a1002d63ca3e72cce7ff817c0eea13cfb33f140403ffca7",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "rotate-420-90.mp4",
+    "rotation": 90,
+    "width": 64,
+    "height": 48,
+    "format": "yuvj420p",
+    "tag": "mp4v",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "97ebdcd09e8008b36cc6fff7785491684e5aa87896ced1592b47398755ed4285",
+    "decoded_sha256": "82abba6c6481ec894e6f0c900003de30c46588381d50b05fd3a0e3c3b64d25b6",
+    "decoded_bytes": 27648,
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "ccf81565d1dc45099ec85a777406706a4873ac21fd5e6be54af14871f0ec4e81",
+        "filter": "scale=48:64"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "a6706701e0070cc5da5a3e61af08087b9b6b7733e5a2fbee6dd61f68083787db",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "84c7e59636f34e2f7a1002d63ca3e72cce7ff817c0eea13cfb33f140403ffca7",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "rotate-422-180.mov",
+    "rotation": 180,
+    "width": 64,
+    "height": 48,
+    "format": "yuvj422p",
+    "tag": "jpeg",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "69b1abc2dbd33375b940b0067de8ecbd1468c788fdfe4adbdb9b52a40879ee93",
+    "decoded_sha256": "bc95eb06edceeaff9ea99e38d20cf75088ac7fbd202f5ccae97746d3e5cd39c6",
+    "decoded_bytes": 36864,
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "f9a2aa55102d8b3205a31692c115760db493e1d3febfd21cf803ab87f3395842",
+        "filter": "scale=64:48"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "fac1b57a3637a00c35966037b82d0c60cd12d6729857fe74c098a764aec6df63",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "85743f07e231e30db1e9504fed7e340885c096aa245be8d0c825422a54602621",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "rotate-422-180.mp4",
+    "rotation": 180,
+    "width": 64,
+    "height": 48,
+    "format": "yuvj422p",
+    "tag": "mp4v",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "88d1d4624308c03f2d3b81324cc9a77a22d2ba852343eb02bc50bde6a655799c",
+    "decoded_sha256": "bc95eb06edceeaff9ea99e38d20cf75088ac7fbd202f5ccae97746d3e5cd39c6",
+    "decoded_bytes": 36864,
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "f9a2aa55102d8b3205a31692c115760db493e1d3febfd21cf803ab87f3395842",
+        "filter": "scale=64:48"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "fac1b57a3637a00c35966037b82d0c60cd12d6729857fe74c098a764aec6df63",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "85743f07e231e30db1e9504fed7e340885c096aa245be8d0c825422a54602621",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "rotate-422-270.mov",
+    "rotation": 270,
+    "width": 64,
+    "height": 48,
+    "format": "yuvj422p",
+    "tag": "jpeg",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "e6137bb0941f9dfc98db5cb6d70df3011fec353dcd7d9c9ad50b70d817e1ad24",
+    "decoded_sha256": "bc95eb06edceeaff9ea99e38d20cf75088ac7fbd202f5ccae97746d3e5cd39c6",
+    "decoded_bytes": 36864,
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "934ecc10785e389506d919dafcc6df13857b92f48538270c709a0bbab1f0ba55",
+        "filter": "scale=48:64"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "65c17cdb0401155b71012b85cc52ac515f08b30e528f1983bfeba9b53df3dc9f",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "73a47c641a50719c558313f0a17ecb57692dbc6e57acd27b910e3fb319b937d4",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "rotate-422-270.mp4",
+    "rotation": 270,
+    "width": 64,
+    "height": 48,
+    "format": "yuvj422p",
+    "tag": "mp4v",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "47e09672378984377d7d768e766820e8f63e9f8b4c89a77516bb995ea3cd6be0",
+    "decoded_sha256": "bc95eb06edceeaff9ea99e38d20cf75088ac7fbd202f5ccae97746d3e5cd39c6",
+    "decoded_bytes": 36864,
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "934ecc10785e389506d919dafcc6df13857b92f48538270c709a0bbab1f0ba55",
+        "filter": "scale=48:64"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "65c17cdb0401155b71012b85cc52ac515f08b30e528f1983bfeba9b53df3dc9f",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "73a47c641a50719c558313f0a17ecb57692dbc6e57acd27b910e3fb319b937d4",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "rotate-422-90.mov",
+    "rotation": 90,
+    "width": 64,
+    "height": 48,
+    "format": "yuvj422p",
+    "tag": "jpeg",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "08fbfcb6e963bd10417b9c27f46811104b7348f7f6ad830c13baff616d6d65fc",
+    "decoded_sha256": "bc95eb06edceeaff9ea99e38d20cf75088ac7fbd202f5ccae97746d3e5cd39c6",
+    "decoded_bytes": 36864,
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "7ef7a83139000b4eb505469e5b6cde9b84cac232355ef33ab26a1782fd7470e9",
+        "filter": "scale=48:64"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "61c10e985826df3bbb8e09bf1e824bb16ab1264d4dabd3672de75ba68150be83",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "1e20f04d8cb445b0a54aa648580920e8fb571b465097c31b81aa5368668ab139",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "rotate-422-90.mp4",
+    "rotation": 90,
+    "width": 64,
+    "height": 48,
+    "format": "yuvj422p",
+    "tag": "mp4v",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "7e97716ecb95f873432b036a13e7bfdff6a2a8267e39780be633351b80f2dc8e",
+    "decoded_sha256": "bc95eb06edceeaff9ea99e38d20cf75088ac7fbd202f5ccae97746d3e5cd39c6",
+    "decoded_bytes": 36864,
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "7ef7a83139000b4eb505469e5b6cde9b84cac232355ef33ab26a1782fd7470e9",
+        "filter": "scale=48:64"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "61c10e985826df3bbb8e09bf1e824bb16ab1264d4dabd3672de75ba68150be83",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "1e20f04d8cb445b0a54aa648580920e8fb571b465097c31b81aa5368668ab139",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "rotate-444-180.mov",
+    "rotation": 180,
+    "width": 64,
+    "height": 48,
+    "format": "yuvj444p",
+    "tag": "jpeg",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "646d3b104b981d68d3123f9af3e6710baf78d7a60175f473a28e92a9a639f618",
+    "decoded_sha256": "95d8ded7ce1daa8831ecd934e70701f99d1998df7734a3031bb08c81368c93ad",
+    "decoded_bytes": 55296,
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "db89416f0f43d62602f9334915fa6ad7f89dd7c63509eec4d329910baaa4a19e",
+        "filter": "scale=64:48"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "5fd341cfa9686bddc6601b83d3b712a6162a0380dc255dbcda3c5032515d74d6",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "7d061a75cbf5a3b08f7be24dca1e40b05f9831a2d3037aaa704d9fd7831f4df4",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "left",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "rotate-444-180.mp4",
+    "rotation": 180,
+    "width": 64,
+    "height": 48,
+    "format": "yuvj444p",
+    "tag": "mp4v",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "0b7e3ba38487699fe54998d5ba56201c01119a60e8ce50a82d1640edaf440cab",
+    "decoded_sha256": "95d8ded7ce1daa8831ecd934e70701f99d1998df7734a3031bb08c81368c93ad",
+    "decoded_bytes": 55296,
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "db89416f0f43d62602f9334915fa6ad7f89dd7c63509eec4d329910baaa4a19e",
+        "filter": "scale=64:48"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "5fd341cfa9686bddc6601b83d3b712a6162a0380dc255dbcda3c5032515d74d6",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "7d061a75cbf5a3b08f7be24dca1e40b05f9831a2d3037aaa704d9fd7831f4df4",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "left",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "rotate-444-270.mov",
+    "rotation": 270,
+    "width": 64,
+    "height": 48,
+    "format": "yuvj444p",
+    "tag": "jpeg",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "f0bb0f11b821f693c56af20521843fcef30c6f3231577b4d55abea618459aae8",
+    "decoded_sha256": "95d8ded7ce1daa8831ecd934e70701f99d1998df7734a3031bb08c81368c93ad",
+    "decoded_bytes": 55296,
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "5041a75851b432458da6b586a243e1c9cb87d0890cde209074ea7e4010a49ea3",
+        "filter": "scale=48:64"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "b02043aaf89c5bc8e0cf61b3dffbc912837ef3bb55777cc82de244894963f548",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "9358c599e03fc0b1845cc828f63ba84eecc0b070d2bf97fe7601c1584ee46717",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "left",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "rotate-444-270.mp4",
+    "rotation": 270,
+    "width": 64,
+    "height": 48,
+    "format": "yuvj444p",
+    "tag": "mp4v",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "8d14336e9d607da5f11460c8d2a9bde9eac8b89ef509ed073f400ee8030f9741",
+    "decoded_sha256": "95d8ded7ce1daa8831ecd934e70701f99d1998df7734a3031bb08c81368c93ad",
+    "decoded_bytes": 55296,
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "5041a75851b432458da6b586a243e1c9cb87d0890cde209074ea7e4010a49ea3",
+        "filter": "scale=48:64"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "b02043aaf89c5bc8e0cf61b3dffbc912837ef3bb55777cc82de244894963f548",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "9358c599e03fc0b1845cc828f63ba84eecc0b070d2bf97fe7601c1584ee46717",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "left",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "rotate-444-90.mov",
+    "rotation": 90,
+    "width": 64,
+    "height": 48,
+    "format": "yuvj444p",
+    "tag": "jpeg",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "77514c39e60fb202e0e19fc636909351414237360bbc421cb1555d9eb995201f",
+    "decoded_sha256": "95d8ded7ce1daa8831ecd934e70701f99d1998df7734a3031bb08c81368c93ad",
+    "decoded_bytes": 55296,
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "a12a31a9d5abe05e38d3ee3575eb66b73d6674699b03dd3c7d3a15a42e885995",
+        "filter": "scale=48:64"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "54217b38d980714ff870467a25288b96f398316164549840a239c824f7fe8f27",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "0b3a2583a38b1d96c0e186d4409dd6ac0f08e700b515169867878c0ec09fe547",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "left",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "rotate-444-90.mp4",
+    "rotation": 90,
+    "width": 64,
+    "height": 48,
+    "format": "yuvj444p",
+    "tag": "mp4v",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "eeeccd0a734934a4652991498eb3f769488df30917463a50d62367779a6b1f1b",
+    "decoded_sha256": "95d8ded7ce1daa8831ecd934e70701f99d1998df7734a3031bb08c81368c93ad",
+    "decoded_bytes": 55296,
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "a12a31a9d5abe05e38d3ee3575eb66b73d6674699b03dd3c7d3a15a42e885995",
+        "filter": "scale=48:64"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "54217b38d980714ff870467a25288b96f398316164549840a239c824f7fe8f27",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "0b3a2583a38b1d96c0e186d4409dd6ac0f08e700b515169867878c0ec09fe547",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "left",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "rotate-odd-422-270.mov",
+    "rotation": 270,
+    "width": 65,
+    "height": 49,
+    "format": "yuvj422p",
+    "tag": "jpeg",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "afb9f57f836a1e6bb2232f994a21e4b3222174e47af9f8e1a77f6d618dd0aacf",
+    "decoded_sha256": "b44324c8bfc94b1e38742ce89eb8dad6d9bd68147890d1edc19f9ad80a14a57f",
+    "decoded_bytes": 38514,
+    "prepared": {
+      "cfr": {
+        "bytes": 116040,
+        "sha256": "78acff0b598e69b87cfd01f52eb211eda1ab25c15ab9b00d504829f85fbc13dc",
+        "filter": "scale=49:65"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "9cd82ff07a48bd2796aa0900b28cb04662f2ea931a7dad93c94e5e0ccb07371c",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "ad2b689ae4ad722cd2adb2ec5a499e084799c396ac78ef6f0df894c61497a15f",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "rotate-odd-422-270.mp4",
+    "rotation": 270,
+    "width": 65,
+    "height": 49,
+    "format": "yuvj422p",
+    "tag": "mp4v",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "ad0b4ffa58529ab39afd4aed674b9617ea6faf41ee6a7e4937bb02a410296bd5",
+    "decoded_sha256": "b44324c8bfc94b1e38742ce89eb8dad6d9bd68147890d1edc19f9ad80a14a57f",
+    "decoded_bytes": 38514,
+    "prepared": {
+      "cfr": {
+        "bytes": 116040,
+        "sha256": "78acff0b598e69b87cfd01f52eb211eda1ab25c15ab9b00d504829f85fbc13dc",
+        "filter": "scale=49:65"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "9cd82ff07a48bd2796aa0900b28cb04662f2ea931a7dad93c94e5e0ccb07371c",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "ad2b689ae4ad722cd2adb2ec5a499e084799c396ac78ef6f0df894c61497a15f",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "rotate-odd-422-90.mov",
+    "rotation": 90,
+    "width": 65,
+    "height": 49,
+    "format": "yuvj422p",
+    "tag": "jpeg",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "a5d2b31422555701b6e00eee6e18b5c6c397ec05b40c5970e2854f5e5ab45f1f",
+    "decoded_sha256": "b44324c8bfc94b1e38742ce89eb8dad6d9bd68147890d1edc19f9ad80a14a57f",
+    "decoded_bytes": 38514,
+    "prepared": {
+      "cfr": {
+        "bytes": 116040,
+        "sha256": "e3dddf13215f127fb59d71689154f2844825011d923c43b78e7dbe4d4303509f",
+        "filter": "scale=49:65"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "878b88ae9710212ed01ac850f8ad567e6afc5c453e9d8e93c556caf323088cfc",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "2fef78283dd56bbbe6da451b6be46ed0c7d88b9888204f855a3a6b11e0c0ca64",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "rotate-odd-422-90.mp4",
+    "rotation": 90,
+    "width": 65,
+    "height": 49,
+    "format": "yuvj422p",
+    "tag": "mp4v",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096,
+      6144,
+      8192,
+      10240
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048,
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "5eb8e20152d672020493f636f70d7c4d84b8ada532ef49d7213625ce6bb7ef27",
+    "decoded_sha256": "b44324c8bfc94b1e38742ce89eb8dad6d9bd68147890d1edc19f9ad80a14a57f",
+    "decoded_bytes": 38514,
+    "prepared": {
+      "cfr": {
+        "bytes": 116040,
+        "sha256": "e3dddf13215f127fb59d71689154f2844825011d923c43b78e7dbe4d4303509f",
+        "filter": "scale=49:65"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "878b88ae9710212ed01ac850f8ad567e6afc5c453e9d8e93c556caf323088cfc",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 129024,
+        "sha256": "2fef78283dd56bbbe6da451b6be46ed0c7d88b9888204f855a3a6b11e0c0ca64",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "trimmed.mov",
+    "rotation": 0,
+    "width": 64,
+    "height": 48,
+    "format": "yuvj420p",
+    "tag": "jpeg",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "f7e06a06c752fedf678317e18d24579413728f740e8b101ad5ed225af31a955e",
+    "decoded_sha256": "ed8b8a9add4300f5fe52ab6270fc97cb4dfe824ee775876be417458c8309044b",
+    "decoded_bytes": 13824,
+    "prepared": {
+      "cfr": {
+        "bytes": 55296,
+        "sha256": "61f839a122ae027d25dcf29c8a26cbb1575f550f850bbbd07eef2575dfea405d",
+        "filter": "scale=64:48"
+      },
+      "scaled": {
+        "bytes": 27648,
+        "sha256": "90c4dd7a55cba797cd8e3f7e7252ce6af69c80533f75e5635de91e1f30cf6d65",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 55296,
+        "sha256": "204d332392c0148af80af7b8afab5b5e0b6d73742e17d279b932db3ec77d07fb",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "trimmed.mp4",
+    "rotation": 0,
+    "width": 64,
+    "height": 48,
+    "format": "yuvj420p",
+    "tag": "mp4v",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      2048,
+      4096
+    ],
+    "durations": [
+      2048,
+      2048,
+      2048
+    ],
+    "source_sha256": "06961cf91d6b5880b86424789eddba25e5ab1919bf1afb4ded1c78e86b801cca",
+    "decoded_sha256": "ed8b8a9add4300f5fe52ab6270fc97cb4dfe824ee775876be417458c8309044b",
+    "decoded_bytes": 13824,
+    "prepared": {
+      "cfr": {
+        "bytes": 55296,
+        "sha256": "61f839a122ae027d25dcf29c8a26cbb1575f550f850bbbd07eef2575dfea405d",
+        "filter": "scale=64:48"
+      },
+      "scaled": {
+        "bytes": 27648,
+        "sha256": "90c4dd7a55cba797cd8e3f7e7252ce6af69c80533f75e5635de91e1f30cf6d65",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 55296,
+        "sha256": "204d332392c0148af80af7b8afab5b5e0b6d73742e17d279b932db3ec77d07fb",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "vfr.mov",
+    "rotation": 0,
+    "width": 64,
+    "height": 48,
+    "format": "yuvj420p",
+    "tag": "jpeg",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      1024,
+      3072,
+      7168,
+      11264
+    ],
+    "durations": [
+      1024,
+      2048,
+      4096,
+      4096,
+      1024
+    ],
+    "source_sha256": "187316895aaacc9c6be03a306d7523c8f18ca5b7c952e443f549a6779ed4b72e",
+    "decoded_sha256": "7e3fc2c607519fa7959ab74ba2f701d67f6add25ef1cebd0ce43d6bc66658ce9",
+    "decoded_bytes": 23040,
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "c4f4fc9797a96cc1e5e31307b831ac3634fd1b594a28cfb3a9c31fde3b4732ac",
+        "filter": "scale=64:48"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "45d8def44858d8fe85da01f00af3e0dd1f4ea7b5de96270675c8e722756d48a1",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 141312,
+        "sha256": "b8013c151f380f955bb60e0e9651b1ed538d77a98091b47329007fd6bf7dd2f2",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  },
+  {
+    "file": "vfr.mp4",
+    "rotation": 0,
+    "width": 64,
+    "height": 48,
+    "format": "yuvj420p",
+    "tag": "mp4v",
+    "time_base": "1/12288",
+    "pts": [
+      0,
+      1024,
+      3072,
+      7168,
+      11264
+    ],
+    "durations": [
+      1024,
+      2048,
+      4096,
+      4096,
+      1024
+    ],
+    "source_sha256": "226c3a6b7c76322ca0256e6b1724c33dac2d62909a49aeedae6b4dfe3e6f7513",
+    "decoded_sha256": "7e3fc2c607519fa7959ab74ba2f701d67f6add25ef1cebd0ce43d6bc66658ce9",
+    "decoded_bytes": 23040,
+    "prepared": {
+      "cfr": {
+        "bytes": 110592,
+        "sha256": "c4f4fc9797a96cc1e5e31307b831ac3634fd1b594a28cfb3a9c31fde3b4732ac",
+        "filter": "scale=64:48"
+      },
+      "scaled": {
+        "bytes": 55296,
+        "sha256": "45d8def44858d8fe85da01f00af3e0dd1f4ea7b5de96270675c8e722756d48a1",
+        "filter": "scaled"
+      },
+      "positioned": {
+        "bytes": 141312,
+        "sha256": "b8013c151f380f955bb60e0e9651b1ed538d77a98091b47329007fd6bf7dd2f2",
+        "filter": "positioned"
+      }
+    },
+    "scaled_size": [
+      32,
+      48
+    ],
+    "positioned_metadata": {
+      "chroma_location": "center",
+      "color_range": null,
+      "color_space": null
+    }
+  }
+]

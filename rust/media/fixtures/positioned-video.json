@@ -1,0 +1,192 @@
+{
+  "reference": "FFmpeg raw I420 before H.264 encoding, stable positioned filter graph",
+  "cases": [
+    {
+      "input": "avc-5fps.mp4",
+      "expected": "positioned-5fps.i420",
+      "geometry": {
+        "src_w": 48,
+        "src_h": 32,
+        "scale": 1,
+        "offset": [
+          0,
+          0
+        ]
+      },
+      "panel": 64,
+      "rotation": 0,
+      "frames": 20,
+      "max_channel_error": 0
+    },
+    {
+      "input": "avc-24fps.mp4",
+      "expected": "positioned-24fps.i420",
+      "geometry": {
+        "src_w": 48,
+        "src_h": 32,
+        "scale": 1,
+        "offset": [
+          0,
+          0
+        ]
+      },
+      "panel": 64,
+      "rotation": 0,
+      "frames": 24,
+      "max_channel_error": 0
+    },
+    {
+      "input": "avc-30fps.mp4",
+      "expected": "positioned-30fps.i420",
+      "geometry": {
+        "src_w": 48,
+        "src_h": 32,
+        "scale": 1,
+        "offset": [
+          0,
+          0
+        ]
+      },
+      "panel": 64,
+      "rotation": 0,
+      "frames": 24,
+      "max_channel_error": 0
+    },
+    {
+      "input": "avc-60fps.mp4",
+      "expected": "positioned-60fps.i420",
+      "geometry": {
+        "src_w": 48,
+        "src_h": 32,
+        "scale": 1,
+        "offset": [
+          0,
+          0
+        ]
+      },
+      "panel": 64,
+      "rotation": 0,
+      "frames": 24,
+      "max_channel_error": 0
+    },
+    {
+      "input": "avc-vfr.mp4",
+      "expected": "positioned-vfr.i420",
+      "geometry": {
+        "src_w": 48,
+        "src_h": 32,
+        "scale": 1,
+        "offset": [
+          0,
+          0
+        ]
+      },
+      "panel": 64,
+      "rotation": 0,
+      "frames": 22,
+      "max_channel_error": 0
+    },
+    {
+      "input": "avc-5fps.mp4",
+      "expected": "positioned-crop.i420",
+      "geometry": {
+        "src_w": 48,
+        "src_h": 32,
+        "scale": 1,
+        "offset": [
+          -10,
+          21
+        ]
+      },
+      "panel": 64,
+      "rotation": 0,
+      "frames": 20,
+      "max_channel_error": 0
+    },
+    {
+      "input": "avc-5fps.mp4",
+      "expected": "positioned-rotate.i420",
+      "geometry": {
+        "src_w": 48,
+        "src_h": 32,
+        "scale": 1,
+        "offset": [
+          1,
+          1
+        ]
+      },
+      "panel": 64,
+      "rotation": 90,
+      "frames": 20,
+      "max_channel_error": 0
+    },
+    {
+      "input": "avc-5fps.mp4",
+      "expected": "positioned-scaled.i420",
+      "geometry": {
+        "src_w": 48,
+        "src_h": 32,
+        "scale": 0.5,
+        "offset": [
+          0,
+          0
+        ]
+      },
+      "panel": 64,
+      "rotation": 0,
+      "frames": 20,
+      "max_channel_error": 3
+    },
+    {
+      "input": "avc-5fps.mp4",
+      "expected": "positioned-upscaled.i420",
+      "geometry": {
+        "src_w": 48,
+        "src_h": 32,
+        "scale": 2,
+        "offset": [
+          3,
+          -5
+        ]
+      },
+      "panel": 64,
+      "rotation": 270,
+      "frames": 20,
+      "max_channel_error": 3
+    },
+    {
+      "input": "avc-5fps.mp4",
+      "expected": "positioned-fractional.i420",
+      "geometry": {
+        "src_w": 48,
+        "src_h": 32,
+        "scale": 0.73,
+        "offset": [
+          -7,
+          2
+        ]
+      },
+      "panel": 64,
+      "rotation": 180,
+      "frames": 20,
+      "max_channel_error": 3
+    },
+    {
+      "input": "variable-delay.gif",
+      "expected": "positioned-gif.i420",
+      "geometry": {
+        "src_w": 16,
+        "src_h": 16,
+        "scale": 1,
+        "offset": [
+          0,
+          0
+        ]
+      },
+      "panel": 32,
+      "rotation": 0,
+      "frames": 16,
+      "max_channel_error": 2
+    }
+  ]
+}
