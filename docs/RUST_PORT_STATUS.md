@@ -7,6 +7,19 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Dec 24: deterministic Face capture is now native through
+  `lumi capture-face-frames OUTPUT.json`; the obsolete Python capture script is
+  removed. The optimized executable generates the same 8,160 key/hash pairs as
+  the independent Python fixture, including RGBA pixels, combined color/mask
+  bytes, all bundled fonts, frequency/time units and missing sensors. It runs
+  with an empty PATH/profile, leaves that profile untouched, and never opens
+  hardware. Completed output is mode 0600; existing files and dangling links
+  remain unchanged. Two focused regressions cover reference clock/sensor/wire
+  cases and output protection. Evidence is in the external native-release
+  qualification directory's `frame-capture-audit.json`. This does not remove
+  the remaining USB/kernel capture, plotting, theme-authoring or measurement
+  tool gates and makes no physical-rendering claim.
+
 - Dec 24: the tag release workflow and archive assembler now use Rust instead
   of Python. `lumi artifact-info` reports the embedded resource inventory without
   creating a profile, contacting hardware or requiring commands on PATH. Native

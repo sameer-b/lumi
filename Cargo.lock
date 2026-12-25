@@ -1964,6 +1964,7 @@ dependencies = [
  "lumi-diagnostics",
  "lumi-face-core",
  "lumi-media",
+ "lumi-protocol",
  "lumi-renderer",
  "lumi-sensors",
  "lumi-service",

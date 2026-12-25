@@ -1,5 +1,6 @@
 //! Native entry point. This development binary is not installed over Lumi.
 
+mod frame_capture;
 mod install_runtime;
 mod measurement;
 mod overlay;
@@ -48,6 +49,10 @@ struct Args {
 enum Command {
     /// Inspect native build identity and embedded resources without user files or hardware.
     ArtifactInfo,
+    /// Capture every bundled Face/font/unit/clock variant with synthetic sensors and no hardware.
+    CaptureFaceFrames {
+        output: PathBuf,
+    },
     /// Analyze an existing filtered USB capture without opening a USB device.
     UsbReport {
         input: PathBuf,
@@ -428,6 +433,9 @@ fn text<'a>(value: &'a Value, key: &str) -> &'a str {
 #[allow(clippy::too_many_lines, clippy::needless_pass_by_value)] // Own parsed arguments for this process; keep reference CLI mapping together.
 fn run(args: Args) -> Result<std::process::ExitCode> {
     match &args.command {
+        Command::CaptureFaceFrames { output } => {
+            println!("{} exact frame/mask cases", frame_capture::capture(output)?);
+        }
         Command::ArtifactInfo => {
             let mut resources = lumi_face_core::resources::manifest()?;
             resources
