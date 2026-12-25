@@ -5,7 +5,7 @@ recursive-include docs *.md
 recursive-include tests *.py
 
 recursive-include community *.json *.lumiface *.md
-include tools/build_catalog.py tools/prepare_release.py
+include tools/build_catalog.py
 include tools/build_glass_themes.py docs/glass-themes.png
 recursive-include src/lumi/face_data/artwork *.png
 
@@ -17,7 +17,6 @@ include tools/benchmark_text_cache.py tools/capture_face_frames.py
 
 include tools/measure_apply_latency.py
 
-include tools/static_audit.py
 
 include tools/build_collection_themes.py docs/face-collections.png
 

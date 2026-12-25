@@ -15,7 +15,7 @@ fn numbered(value: &str) -> bool {
         && value.bytes().all(|byte| byte.is_ascii_digit())
         && (value == "0" || !value.starts_with('0'))
 }
-fn preview(version: &str) -> bool {
+pub(super) fn preview(version: &str) -> bool {
     let Some((base, suffix)) = version.split_once('-') else {
         return false;
     };

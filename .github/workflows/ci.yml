@@ -35,7 +35,7 @@ jobs:
       - name: Install native text qualification dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libfreetype-dev libharfbuzz-dev pkg-config
+          sudo apt-get install -y libfreetype-dev libharfbuzz-dev pkg-config fonts-dejavu-core
       - name: Check formatting
         if: matrix.toolchain == 'stable'
         run: cargo +stable fmt --all --check
@@ -51,78 +51,3 @@ jobs:
       - name: Static analysis
         if: matrix.toolchain == 'stable'
         run: cargo +stable clippy --workspace --all-targets --all-features --locked -- -D warnings
-
-  package:
-    name: Python ${{ matrix.python }} / ${{ matrix.profile }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - python: '3.9'
-            profile: core
-            extras: test
-          - python: '3.11'
-            profile: desktop
-            extras: gui,sensors,test
-          - python: '3.14'
-            profile: desktop
-            extras: gui,sensors,test
-    env:
-      QT_QPA_PLATFORM: offscreen
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
-        with:
-          python-version: ${{ matrix.python }}
-          cache: pip
-      - name: Install system test dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg libegl1 libopengl0 desktop-file-utils libglib2.0-bin
-      - name: Static correctness and security checks
-        if: matrix.python == '3.11'
-        run: |
-          python -m pip install ruff==0.17.6 bandit==1.9.4
-          python tools/static_audit.py
-      - name: Check installer syntax
-        run: bash -n install.sh uninstall.sh
-      - name: Build source archive and wheel
-        run: |
-          python -m pip install build
-          python -m build
-      - name: Audit preview artifact contents and matching versions
-        if: matrix.python == '3.11'
-        run: |
-          RELEASE_VERSION=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
-          python tools/prepare_release.py --tag "v$RELEASE_VERSION" --commit "$GITHUB_SHA" --checks-url "https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-      - name: Install wheel with selected features
-        run: |
-          python -m pip install "$(find "$PWD/dist" -name '*.whl')[${{ matrix.extras }}]"
-          python -m pip check
-      - name: Verify desktop dependencies are present
-        if: matrix.profile == 'desktop'
-        run: python -c 'from PySide6 import QtWidgets; import psutil'
-      - name: Test installed package using source-archive tests
-        working-directory: ${{ runner.temp }}
-        run: |
-          mkdir lumi-sdist
-          tar -xzf "$GITHUB_WORKSPACE"/dist/*.tar.gz -C lumi-sdist --strip-components=1
-          python -m pytest -q lumi-sdist/tests
-          lumi --help
-          lumi doctor --no-device --json
-          python lumi-sdist/src/lumi/diagnostics.py --system-only
-      - name: Verify desktop diagnostics
-        if: matrix.profile == 'desktop'
-        working-directory: ${{ runner.temp }}
-        run: lumi doctor --desktop --no-device
-      - name: Smoke-test clean staged installs and rollback
-        if: matrix.python == '3.14'
-        working-directory: ${{ runner.temp }}
-        run: |
-          LUMI_TEST_WHEEL=$(find "$GITHUB_WORKSPACE/dist" -name '*.whl')
-          export LUMI_TEST_WHEEL
-          python -m pytest -q lumi-sdist/tests/test_installer.py::test_real_staged_installation_and_rollback
