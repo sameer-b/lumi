@@ -116,6 +116,35 @@ than serialized bytes: whitespace differs from the historical Python tool.
 Keep the independent recorded reference fixture unchanged when testing a port.
 The existing `compare_font_variants` example remains the strict reference gate.
 
+## Synthetic text-cache benchmark
+
+The three historical Python benchmark workloads now run natively:
+
+```sh
+cargo run --release --locked -p lumi-app -- benchmark-text-cache pulse-static /new/static.json
+cargo run --release --locked -p lumi-app -- benchmark-text-cache pulse-changing /new/changing.json
+cargo run --release --locked -p lumi-app -- benchmark-text-cache telemetry-changing /new/telemetry.json
+```
+
+Each runs exactly 240 ticks without sleeping or contacting hardware/sensors.
+The initial sample is primed before the first rendered tick, matching the
+reference. Reports retain case, sent-frame count, complete color/mask sequence
+hash, process usage and stage timings, plus native cache occupancy/reuse/eviction
+counts and limits. Cache internals differ from the Python static-layout cache;
+compare output hashes and bounded memory rather than expecting identical cache
+counts. Stage `overlay.render` measures the native full tick and synthetic sink,
+so its duration is not interchangeable with the narrower Python stage of the
+same name. Static samples retain the five periodic safety sends.
+
+Run the workloads sequentially with identical Face/font sources and workloads
+when comparing performance. Telemetry intentionally preserves system-font
+fallback; its report records the chosen default-font SHA-256. Portable regression
+fixtures pin the existing licensed DejaVuSans test font and retain the reference
+tool/commit/font hashes. Bundled RGB Pulse fonts stay embedded. Existing output
+files/links are refused and successful reports are private (0600). These are
+synthetic renderer measurements, not physical USB, daemon-idle, kernel-wakeup,
+wall-power or overnight-memory measurements.
+
 ## Automated native preview publication
 
 The tag workflow now builds the native desktop executable and runs its isolated

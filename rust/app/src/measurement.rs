@@ -53,7 +53,7 @@ pub fn benchmark(
         "frames":frames,"changing":changing,"panel":[480,480],"lumi_version":concat!(env!("CARGO_PKG_VERSION"),"-rust"),
         "platform":std::env::consts::OS,"architecture":std::env::consts::ARCH,
         "logical_cpus":std::thread::available_parallelism().map(std::num::NonZeroUsize::get).ok(),
-        "renderer":"fontdue/native Rust"});
+        "renderer":"FreeType/Harfbuzz with native Rust composition"});
     Ok(result)
 }
 

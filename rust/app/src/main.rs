@@ -5,6 +5,7 @@ mod install_runtime;
 mod measurement;
 mod overlay;
 mod soak_report;
+mod text_benchmark;
 mod usb_report;
 
 use clap::{Parser, Subcommand};
@@ -51,6 +52,12 @@ enum Command {
     ArtifactInfo,
     /// Capture every bundled Face/font/unit/clock variant with synthetic sensors and no hardware.
     CaptureFaceFrames {
+        output: PathBuf,
+    },
+    /// Run a deterministic 240-tick synthetic text-cache benchmark without hardware.
+    BenchmarkTextCache {
+        #[arg(value_parser=["pulse-static", "pulse-changing", "telemetry-changing"])]
+        case: String,
         output: PathBuf,
     },
     /// Analyze an existing filtered USB capture without opening a USB device.
@@ -433,6 +440,16 @@ fn text<'a>(value: &'a Value, key: &str) -> &'a str {
 #[allow(clippy::too_many_lines, clippy::needless_pass_by_value)] // Own parsed arguments for this process; keep reference CLI mapping together.
 fn run(args: Args) -> Result<std::process::ExitCode> {
     match &args.command {
+        Command::BenchmarkTextCache { case, output } => {
+            let report = text_benchmark::write(case, output)?;
+            println!(
+                "{} {} {} {}",
+                case,
+                report["process"]["cpu_s"],
+                report["stages"]["overlay.render"]["mean_ms"],
+                report["frames"]
+            );
+        }
         Command::CaptureFaceFrames { output } => {
             println!("{} exact frame/mask cases", frame_capture::capture(output)?);
         }

@@ -1,0 +1,21 @@
+{
+  "reference_commit": "57257e61d3a13f4db38336dee6ca5c693c69189a",
+  "tool_sha256": "668c75e62f7e7f0678c6f876cc6ab13b34607b3e694e9919d8f3cf3d22d89791",
+  "default_font": "rust/renderer/fixtures/text-reference/fonts/DejaVuSans.ttf",
+  "default_font_sha256": "6038a160b491e121c1f12c7bccb4a9c8730296e3adc1086a059404ed84b7451c",
+  "scope": "Independent Python benchmark; only default-font search directories/names pinned to the existing licensed test fixture. Initial metric priming retained. No hardware.",
+  "cases": {
+    "pulse-static": {
+      "frames": 5,
+      "output_sha256": "f85c3672fb9f25b6456ba7e0091c8c9c1b33555f1f548bcb808696ac2e0434f9"
+    },
+    "pulse-changing": {
+      "frames": 240,
+      "output_sha256": "bad77700100c77bcb1d64aa89224460654598d9ef8f87d7d98f00e7c44cfe4e8"
+    },
+    "telemetry-changing": {
+      "frames": 240,
+      "output_sha256": "66abecf5da97362100b1f88dce43f3b429f4beb987d0725d33f770955c316214"
+    }
+  }
+}
