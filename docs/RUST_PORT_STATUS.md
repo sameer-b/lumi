@@ -7,6 +7,24 @@ only qualified application and the panel's only production owner.
 
 ## Rust workspace today
 
+- Native uninstallation was audited and merged into the port in PR #63, merge
+  `438c18f`. Alpha 12 pins that source and passes 448 tests in the updated
+  official core/extra Arch clean chroot, the catalog check, 34 exact default
+  renders and 8,160 exact pixel/wire variants. The extracted package passes
+  empty-PATH CLI/doctor checks and all four private-uninstall process cases.
+  An explicit release-artifact test now performs offline install, a second
+  install, actual selection rollback and uninstall while preserving personal
+  settings/media, with system operations stubbed. The separate staging test
+  verifies new/prior executable integrity; it alone does not prove rollback.
+  Inside the disposable chroot, pacman-installed native Lumi refuses private
+  purge/uninstall before creating a private installation directory; all 373
+  package files remain present. Existing personal-data markers and the package
+  executable checksum also remain unchanged. Payload inspection finds no Python artifacts,
+  C codec dependencies or RPATH/RUNPATH; notices remain 338 plus manifest.
+  Pinned-SPDX namcap has no E records. Host stable Lumi remains rc20; no native
+  candidate is activated on the real panel. These checks leave native physical,
+  real privileged cleanup, full-port and official repository gates open.
+
 - Dec 24: native private uninstallation now implements `lumi uninstall` and
   `./uninstall.sh`. Settings, Faces and media survive ordinary removal;
   `--purge` deletes personal data. Two empty installation lock files remain so

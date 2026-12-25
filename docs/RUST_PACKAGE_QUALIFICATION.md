@@ -6,6 +6,12 @@ been accepted into an official Arch repository. No native candidate has been ins
 into the disposable build copy; the host Lumi service, launcher, USB policy and
 panel remain untouched.
 
+Evidence scope clarification: older entries describing "offline staging/rollback
+verification" refer to executable staging and prior-target checksum verification.
+They do not prove selection rollback or a live-owner upgrade. Alpha 12 below
+adds an explicit offline install/upgrade/selection-rollback/uninstall test with
+system operations stubbed. Live native lifecycle qualification remains open.
+
 ## Recorded build
 
 - Source: `2b1fe314dc13e51b5120fd9d62f2e3bdadc3d431`, downloaded from the fork's
@@ -383,3 +389,46 @@ including `alpha11-build.log`, `alpha11-buildinfo.txt`, `alpha11-payload.txt`,
 `alpha11-elf.txt`, `alpha11-namcap-pinned-spdx.log`, `alpha11-staging-tests.log`
 and extracted CLI outputs. Reproducible bytes and official repository acceptance
 are not established by this build.
+
+## Native alpha 12: private uninstallation and owner guards
+
+- Source: `438c18f3b1493102bac454fd11db3c0094f7cb85` (PR #63 merge).
+  Source archive SHA-256:
+  `77515cabae5aa25c9422a21056e6b192664b6a0ca06d204dfe446a7450fdda93`.
+  Native installation document SHA-256:
+  `07b653ddbc381c7b6043448d8d8c75b5ce42a548437fc45ac26afc8ef7a2dd62`.
+- Artifact: `lumi-rust-0.3.0alpha12.g438c18f-1-x86_64.pkg.tar.zst`,
+  10,526,790 bytes, SHA-256
+  `2894afba68df86cab0f74e25fe6ff977abd0696a49243cfd8294cc547f059b22`.
+  Build directory: `/home/sam/dev/lumi-arch-alpha12.9nDdJtvw`.
+- Updated official core/extra clean-chroot build passes all 448 workspace tests,
+  the native catalog check, 34 exact default render comparisons and 8,160 exact
+  pixel/wire comparisons. Source and extra-document checksums are verified.
+- Extracted `--help`, `fonts`, `face list` and desktop system-only doctor pass
+  with empty PATH/private HOME. Four process-level uninstall cases also pass
+  against the actual extracted executable through `LUMI_NATIVE_RELEASE`, with
+  private files, mock systemctl and an explicitly nonexistent device path.
+- The explicit release-artifact lifecycle case stages two private installs,
+  verifies both selection pointers, rolls back to the first, then uninstalls,
+  retaining settings and media. Privileged/system operations are stubbed and
+  no live owner is activated in this offline lifecycle. The normal staging
+  verification test also passes. The artifact-selection harness and lifecycle
+  case pass on Rust 1.88; targeted strict Clippy passes. They are test-harness
+  additions after the pinned product source, not extra code in the artifact.
+- Installed only in the disposable build chroot, the native pacman copy refuses
+  `uninstall --purge --keep-udev --keep-linger` before creating private data.
+  A second case retains existing config/media markers and the packaged binary
+  checksum. Pacman reports 373 package files, zero missing. Host Lumi remains rc20.
+- Payload has no Python source/bytecode/wheels/interpreter environment and
+  retains 338 dependency notice files plus manifest. ELF needs the declared
+  text/runtime libraries, with no C codec linkage, RPATH or RUNPATH.
+- Host SPDX data remains unchanged. Read-only pinned official SPDX 3.27.0
+  namcap has no E records; normal namcap still encounters stale license data,
+  and documented loader/dlopen warnings remain. Checkpkg has no official
+  repository package baseline. Reproducible bytes, official repository entry,
+  actual privileged host cleanup and native physical lifecycle remain unproven.
+
+Evidence: `/home/sam/dev/lumi-qualification-20261224/uninstall/alpha12-*`,
+including build/buildinfo/payload/ELF outputs, CLI and private lifecycle logs,
+installed-package guard/integrity log, pinned-SPDX namcap and package JSON.
+The current host owner was not stopped or replaced for any of these checks.
