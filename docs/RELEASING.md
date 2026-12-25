@@ -97,6 +97,25 @@ launchers are not automatically executed. Pacman installations use pacman.
 - [ ] Verify the published download installs using the user-facing instructions.
 - [ ] Announce the release with a link to reporting and contribution instructions.
 
+## Deterministic Face capture
+
+The Rust port replaces `tools/capture_face_frames.py` with:
+
+```sh
+cargo run --release --locked -p lumi-app -- capture-face-frames /new/frames.json
+```
+
+This captures every embedded Face/font combination across MHz/GHz, 12h/24h,
+clock boundaries, extreme readings and missing sensors. The JSON object maps
+`builtin:ID/font/unit/clock/sample` to RGBA and combined color/mask SHA-256
+hashes, matching the historical Python capture structure. Use a new filename;
+existing files and dangling links are refused. The completed output is private
+(mode 0600) and appears only after all cases succeed. No panel, user library,
+real sensors or external commands are used. Compare parsed JSON objects rather
+than serialized bytes: whitespace differs from the historical Python tool.
+Keep the independent recorded reference fixture unchanged when testing a port.
+The existing `compare_font_variants` example remains the strict reference gate.
+
 ## Automated native preview publication
 
 The tag workflow now builds the native desktop executable and runs its isolated
