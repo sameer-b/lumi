@@ -6,20 +6,23 @@ and hardware testing. Stability and reliable installation come first. See the
 
 ## Development setup
 
-Use an isolated environment; development does not require root or a panel:
+This branch is the Rust port in progress; see [port status](docs/RUST_PORT_STATUS.md).
+Use Rust 1.88 or newer, FreeType/Harfbuzz development packages and pkg-config.
+Development checks do not require root or a panel:
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e '.[gui,sensors,test]'
-QT_QPA_PLATFORM=offscreen python -m pytest -q
-python -m lumi.cli doctor --desktop --no-device
+cargo test --workspace --all-features --locked
+cargo run --locked -p lumi-build-tools -- check
+cargo run --locked -p lumi-build-tools -- catalog --check
+cargo run --locked -p lumi-app -- artifact-info
 ```
 
-Install your distribution's ffmpeg package for media conversion. Tests mock
-USB and sensor tools. Core-only installations may skip optional GUI tests;
-desktop CI jobs require Qt and run them. CI tests built wheels using the tests
-shipped in the source archive, outside the checkout.
+Use isolated profiles for application/installer tests. Keep the stable installed
+Python release as the production panel owner until native parity and hardware
+qualification pass. Historical Python qualification lives in the stable source
+revision; the native CI jobs compile/test Rust and compare recorded rendering
+fixtures without a Python interpreter. See the [release checklist](docs/RELEASING.md)
+for artifact, installation and physical gates.
 
 ## Making a change
 
@@ -61,10 +64,12 @@ the vendored transport's upstream credits.
 
 ### Static correctness and security checks
 
-Install the pinned analysis extra (`python -m pip install -e '.[analysis]'`) and
-run `python tools/static_audit.py`. This checks Python 3.9 parsing, selected Ruff
-correctness rules and Bandit medium/high findings. Investigate findings rather
-than suppressing a whole rule. The desktop CI job repeats the same check.
+Run `cargo run --locked -p lumi-build-tools -- check` for formatting and strict
+workspace Clippy, and `cargo test --workspace --all-features --locked` for
+regressions. Investigate findings rather than suppressing a whole rule. Native
+CI repeats these checks on stable Rust and tests the 1.88 minimum toolchain.
+The native source audit deliberately fails while reference Python files remain;
+that final removal gate must pass before native publication.
 
 Theme contributions should include attributed assets, a deterministic generator
 where appropriate, and fit the mask budget across the bundled fonts and time/unit

@@ -36,7 +36,9 @@ The preceding [reliability evidence](reviews/RELIABILITY_2026-12-01.md) records
 native handoffs, panel cycles and controlled interval measurements. Tests execute against installed wheels
 outside the checkout, including real isolated staged upgrade/rollback checks.
 Python 3.9 AST, pinned Ruff correctness and Bandit medium/high checks are repeatable
-through `tools/static_audit.py`. Offscreen captures are distinct from physical
+through the historical `tools/static_audit.py` at the stable Python revision.
+The Rust port replaces this with `cargo run --locked -p lumi-build-tools -- check`;
+see [port status](RUST_PORT_STATUS.md) for its separate qualification. Offscreen captures are distinct from physical
 panel observations.
 
 ## Native evidence
